@@ -53,6 +53,7 @@ class DatabaseSeeder extends Seeder
             // MemberSeeder::class,             // Tambah: standalone, tidak ada dependency
             // PelangganSeeder::class,
             // RentalSeeder::class,
+            SopirSeeder::class,              // Tambah: Data Sopir
             // // KeuanganSeeder::class,
             // HutangVendorSeeder::class,
             // BupotSeeder::class,

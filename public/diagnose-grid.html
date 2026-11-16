@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Grid Diagnostic</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .debug-border {
+            border: 3px solid red !important;
+        }
+        .debug-bg-left {
+            background: rgba(0, 255, 0, 0.2) !important;
+        }
+        .debug-bg-right {
+            background: rgba(255, 0, 0, 0.2) !important;
+        }
+    </style>
+</head>
+<body class="p-4">
+    <div class="bg-white p-4 rounded shadow mb-4">
+        <h1 class="text-2xl font-bold mb-2">Grid Layout Diagnostic</h1>
+        <div id="info" class="text-sm space-y-1">
+            <p>Screen Width: <span id="width" class="font-bold"></span>px</p>
+            <p>Grid Status: <span id="status" class="font-bold"></span></p>
+            <p>Expected: 3 columns at ≥768px (md), 1 column below</p>
+        </div>
+    </div>
+
+    <!-- TEST 1: Basic Grid -->
+    <h2 class="text-xl font-bold mb-2">Test 1: Basic Tailwind Grid</h2>
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8 debug-border">
+        <div class="md:col-span-2 bg-green-200 p-4 rounded">
+            <h3 class="font-bold">LEFT (md:col-span-2)</h3>
+            <p>Should take 2/3 width</p>
+        </div>
+        <div class="bg-red-200 p-4 rounded">
+            <h3 class="font-bold">RIGHT</h3>
+            <p>Should take 1/3 width</p>
+        </div>
+    </div>
+
+    <!-- TEST 2: Mimicking Your Structure -->
+    <h2 class="text-xl font-bold mb-2">Test 2: Your Structure</h2>
+    <div class="space-y-6 pb-8">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 debug-border">
+            <div class="md:col-span-2 space-y-6 debug-bg-left">
+                <div class="bg-white border rounded p-4">
+                    <h3 class="font-bold">LEFT COLUMN Content 1</h3>
+                    <p>Data Rental</p>
+                </div>
+                <div class="bg-white border rounded p-4">
+                    <h3 class="font-bold">LEFT COLUMN Content 2</h3>
+                    <p>Timeline Status</p>
+                </div>
+            </div>
+            
+            <div class="space-y-6 debug-bg-right">
+                <div class="bg-white border rounded p-4">
+                    <h3 class="font-bold">RIGHT COLUMN</h3>
+                    <p>Ringkasan Biaya</p>
+                </div>
+                <div class="bg-white border rounded p-4">
+                    <h3 class="font-bold">RIGHT COLUMN</h3>
+                    <p>Update Status</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TEST 3: Force Grid Always -->
+    <h2 class="text-xl font-bold mb-2">Test 3: Force Grid (Always 3 cols)</h2>
+    <div class="grid grid-cols-3 gap-4 mb-8 debug-border">
+        <div class="col-span-2 bg-green-200 p-4 rounded">
+            <h3 class="font-bold">LEFT (col-span-2)</h3>
+            <p>Always 2/3 width</p>
+        </div>
+        <div class="bg-red-200 p-4 rounded">
+            <h3 class="font-bold">RIGHT</h3>
+            <p>Always 1/3 width</p>
+        </div>
+    </div>
+
+    <script>
+        function updateInfo() {
+            const width = window.innerWidth;
+            document.getElementById('width').textContent = width;
+            
+            let status = '';
+            if (width < 768) {
+                status = '❌ Single column (below md breakpoint)';
+            } else {
+                status = '✅ Should be 3 columns (md+ breakpoint)';
+            }
+            document.getElementById('status').textContent = status;
+        }
+        
+        updateInfo();
+        window.addEventListener('resize', updateInfo);
+        
+        // Check computed styles
+        setTimeout(() => {
+            const grid1 = document.querySelector('.grid.grid-cols-1.md\\:grid-cols-3');
+            if (grid1) {
+                const computed = window.getComputedStyle(grid1);
+                console.log('Grid display:', computed.display);
+                console.log('Grid template columns:', computed.gridTemplateColumns);
+            }
+        }, 1000);
+    </script>
+</body>
+</html>

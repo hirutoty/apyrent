@@ -567,7 +567,21 @@ Route::middleware(['auth', 'check.status'])->prefix('admin')->group(function () 
   Route::post('/rental/{id}/update-status', [RentalController::class, 'updateStatus'])
     ->name('rental.update-status');
   Route::post('/rental/{id}/update-status2', [RentalController::class, 'toogletatus'])->name('rental.update-status2');
-
+  
+  // Status workflow management
+  Route::get('/rental/{id}/status-actions', [RentalController::class, 'getStatusActions'])
+    ->name('rental.status-actions');
+  Route::get('/rental/{id}/validate-completion', [RentalController::class, 'validateCompletion'])
+    ->name('rental.validate-completion');
+  
+  Route::post('/rental/{id}/update-pembayaran-dokumen', [RentalController::class, 'updatePembayaranDokumen'])
+    ->name('rental.updatePembayaranDokumen');
+  Route::post('/rental/{id}/update-pelunasan', [RentalController::class, 'updatePelunasan'])
+    ->name('rental.updatePelunasan');
+  Route::post('/rental/{id}/update-biaya-sopir', [RentalController::class, 'updateBiayaSopir'])
+    ->name('rental.updateBiayaSopir');
+  Route::post('/rental/{id}/update-total-biaya', [RentalController::class, 'updateTotalBiaya'])
+    ->name('rental.updateTotalBiaya');
 
 
   Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
@@ -631,6 +645,15 @@ Route::middleware(['auth', 'check.status'])->prefix('admin')->group(function () 
   Route::resource('kir', KirController::class);
 
   Route::resource('pelanggan', PelangganController::class)->except(['show']);
+
+  // ── Sopir Routes ──────────────────────────────────────────
+  Route::get('/sopir/search', [App\Http\Controllers\Admin\SopirController::class, 'searchSopir'])
+      ->name('sopir.search');
+  Route::get('/api/sopir/{id}', [App\Http\Controllers\Admin\SopirController::class, 'getSopirData'])
+      ->name('sopir.get');
+  Route::post('/sopir/{id}/delete-attachment', [App\Http\Controllers\Admin\SopirController::class, 'deleteAttachment'])
+      ->name('sopir.delete-attachment');
+  Route::resource('sopir', App\Http\Controllers\Admin\SopirController::class);
 
   Route::get('/members/search', [MemberController::class, 'search'])->name('members.search');
   Route::resource('members', MemberController::class)->except(['create', 'edit']);
@@ -791,6 +814,22 @@ Route::middleware(['auth', 'check.status'])->prefix('admin')->group(function () 
   Route::post('rental/{id}/status', [RentalController::class, 'updateStatus'])
     ->name('rental.updateStatus');
 
+  Route::post('/rental/{id}/update-pembayaran-dokumen', [RentalController::class, 'updatePembayaranDokumen'])
+    ->name('rental.updatePembayaranDokumen');
+
+  // Routes lama (masih bisa dipakai jika mau per item)
+  Route::post('/rental/{id}/update-metode-pembayaran', [RentalController::class, 'updateMetodePembayaran'])
+    ->name('rental.updateMetodePembayaran');
+
+  Route::post('/rental/{id}/update-jenis-pembayaran', [RentalController::class, 'updateJenisPembayaran'])
+    ->name('rental.updateJenisPembayaran');
+
+  Route::post('/rental/{id}/update-invoice', [RentalController::class, 'updateInvoice'])
+    ->name('rental.updateInvoice');
+
+  Route::post('/rental/{id}/update-kelayakan', [RentalController::class, 'updateKelayakan'])
+    ->name('rental.updateKelayakan');
+
   Route::post('/rental/{id}/pelunasan', [RentalController::class, 'pelunasan'])
     ->name('rental.pelunasan');
 
@@ -805,6 +844,59 @@ Route::middleware(['auth', 'check.status'])->prefix('admin')->group(function () 
 
   Route::resource('rental', RentalController::class)
     ->except(['create', 'edit']);
+
+  // Laporan Booking - Scoped to specific rental
+  Route::get('/rental/{rentalId}/laporan-booking', [RentalController::class, 'laporanBooking'])
+    ->name('rental.laporan-booking');
+  Route::get('/rental/{rentalId}/laporan-booking/create', [RentalController::class, 'laporanBookingCreate'])
+    ->name('rental.laporan-booking.create');
+
+  // ── LAPORAN BOOKING ────────────────────────────────────────
+  Route::resource('laporan-booking', \App\Http\Controllers\Admin\LaporanBookingController::class)
+    ->except(['index', 'create']);
+  Route::delete('/laporan-booking/{id}/delete-lampiran', [\App\Http\Controllers\Admin\LaporanBookingController::class, 'deleteLampiran'])
+    ->name('laporan-booking.delete-lampiran');
+
+  // ── SOPIR (Driver Management) ────────────────────────────────────────
+  Route::resource('sopir', \App\Http\Controllers\Admin\SopirController::class);
+  Route::delete('/sopir/{id}/delete-attachment', [\App\Http\Controllers\Admin\SopirController::class, 'deleteAttachment'])
+    ->name('sopir.delete-attachment');
+  
+  // API endpoints for sopir autosuggest
+  Route::get('/admin/sopir/search', [\App\Http\Controllers\Admin\SopirController::class, 'searchSopir'])
+    ->name('sopir.search');
+  Route::get('/admin/sopir/{id}/data', [\App\Http\Controllers\Admin\SopirController::class, 'getSopirData'])
+    ->name('sopir.get-data');
+  
+  // API endpoint for keluarga data (for edit modal)
+  Route::get('/sopir/{id}/keluarga', [\App\Http\Controllers\Admin\SopirController::class, 'getKeluargaData'])
+    ->name('sopir.keluarga');
+
+  // ── SOPIR KELUARGA ────────────────────────────────────────
+  Route::post('/sopir-keluarga', [\App\Http\Controllers\Admin\SopirKeluargaController::class, 'store'])
+    ->name('sopir-keluarga.store');
+  Route::get('/sopir-keluarga/{id}', [\App\Http\Controllers\Admin\SopirKeluargaController::class, 'show'])
+    ->name('sopir-keluarga.show');
+  Route::put('/sopir-keluarga/{id}', [\App\Http\Controllers\Admin\SopirKeluargaController::class, 'update'])
+    ->name('sopir-keluarga.update');
+  Route::delete('/sopir-keluarga/{id}', [\App\Http\Controllers\Admin\SopirKeluargaController::class, 'destroy'])
+    ->name('sopir-keluarga.destroy');
+  Route::post('/sopir-keluarga/{id}/delete-attachment', [\App\Http\Controllers\Admin\SopirKeluargaController::class, 'deleteAttachment'])
+    ->name('sopir-keluarga.delete-attachment');
+
+  // ── PEMBAYARAN SOPIR ────────────────────────────────────────
+  Route::post('/rental/{rentalId}/sopir/pembayaran', [\App\Http\Controllers\Admin\PembayaranSopirController::class, 'store'])
+    ->name('pembayaran-sopir.store');
+  Route::get('/pembayaran-sopir', [\App\Http\Controllers\Admin\PembayaranSopirController::class, 'index'])
+    ->name('pembayaran-sopir.index');
+  Route::get('/pembayaran-sopir/{id}', [\App\Http\Controllers\Admin\PembayaranSopirController::class, 'show'])
+    ->name('pembayaran-sopir.show');
+
+  // ── BATAS ZONA ────────────────────────────────────────
+  Route::post('/rental/{rentalId}/batas-zona', [\App\Http\Controllers\Admin\BatasZonaController::class, 'store'])
+    ->name('batas-zona.store');
+  Route::delete('/batas-zona/{id}', [\App\Http\Controllers\Admin\BatasZonaController::class, 'destroy'])
+    ->name('batas-zona.destroy');
 
   // ── SERAH TERIMA ────────────────────────────────────────
   Route::get('serahterima', [App\Http\Controllers\Admin\SerahterimaController::class, 'index'])
@@ -915,6 +1007,10 @@ Route::middleware(['auth', 'check.status'])->prefix('admin')->group(function () 
   // ── PENAWARAN ─── custom routes HARUS sebelum resource ──────────────
   Route::get('/penawaran/customer-search', [InvPenawaranController::class, 'customerSearch'])
     ->name('penawaran.customer-search');
+  Route::get('/penawaran/rental-bookings', [InvPenawaranController::class, 'getRentalBookings'])
+    ->name('penawaran.rental-bookings');
+  Route::get('/penawaran/rental/{noRental}', [InvPenawaranController::class, 'getRentalByNoRental'])
+    ->name('penawaran.rental-detail');
   Route::get('/admin/penawaran/pdf', [InvPenawaranController::class, 'exportPdf'])
     ->name('penawaran.pdf');
   Route::get('/penawaran/export/excel', [InvPenawaranController::class, 'exportExcel'])
@@ -1185,4 +1281,32 @@ Route::middleware(['auth', 'check.status'])->prefix('admin')->group(function () 
   Route::post('/laporan-kehilangan/{id}/status',         [LaporanKehilanganController::class, 'updateStatus'])      ->name('laporan-kehilangan.update-status');
   Route::post('/laporan-kehilangan/{id}/tambah-laporan', [LaporanKehilanganController::class, 'tambahLaporan'])     ->name('laporan-kehilangan.tambah-laporan');
   Route::delete('/laporan-kehilangan/{id}',              [LaporanKehilanganController::class, 'destroy'])           ->name('laporan-kehilangan.destroy');
+});
+
+
+// DEBUG ROUTE - HAPUS SETELAH SELESAI
+Route::get('/debug-booking-data', function() {
+    $items = DB::table('inv_penawaran_items')
+        ->select('id', 'penawaran_id', 'rental_id', 'kendaraan_id')
+        ->latest('id')
+        ->take(5)
+        ->get();
+    
+    $rentals = DB::table('rentals')
+        ->select('id', 'no_rental', 'status', 'kendaraan_id', 'member_id')
+        ->latest('id')
+        ->take(5)
+        ->get();
+    
+    $penawarans = DB::table('inv_penawarans')
+        ->select('id', 'no_penawaran', 'status')
+        ->latest('id')
+        ->take(5)
+        ->get();
+    
+    return response()->json([
+        'inv_penawaran_items' => $items,
+        'rentals' => $rentals,
+        'penawarans' => $penawarans,
+    ], 200, [], JSON_PRETTY_PRINT);
 });

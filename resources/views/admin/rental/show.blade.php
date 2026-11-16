@@ -4,6 +4,58 @@
 
 @push('styles')
     <style>
+        /* FORCE OVERRIDE: Flexbox 2-column layout */
+        .final-grid-container {
+            display: flex !important;
+            flex-direction: row !important;
+            gap: 1.5rem !important;
+            width: 100% !important;
+            align-items: flex-start !important;
+            /* OVERRIDE parent .space-y-6 */
+            margin-top: 0 !important;
+        }
+        
+        /* LEFT COLUMN: 65% width */
+        .final-grid-container > div:nth-child(1) {
+            flex: 0 0 65% !important;
+            max-width: 65% !important;
+            min-width: 0 !important;
+            /* KILL all spacing from .space-y-6 */
+            margin-top: 0 !important;
+            margin-bottom: 0 !important;
+        }
+        
+        /* RIGHT COLUMN: 33% width */
+        .final-grid-container > div:nth-child(2) {
+            flex: 0 0 33% !important;
+            max-width: 33% !important;
+            min-width: 0 !important;
+            /* KILL all spacing from .space-y-6 - THIS IS THE KEY! */
+            margin-top: 0 !important;
+            margin-bottom: 0 !important;
+        }
+        
+        /* Additional safety: prevent ANY children from inheriting space-y */
+        .final-grid-container > div > * {
+            margin-top: 0 !important;
+        }
+        .final-grid-container > div > *:not(:first-child) {
+            margin-top: 1.5rem !important; /* Restore space INSIDE columns */
+        }
+        
+        /* Mobile: Stack vertically */
+        @media (max-width: 899px) {
+            .final-grid-container {
+                flex-direction: column !important;
+            }
+            
+            .final-grid-container > div:nth-child(1),
+            .final-grid-container > div:nth-child(2) {
+                flex: 0 0 100% !important;
+                max-width: 100% !important;
+            }
+        }
+        
         .badge-Pending {
             background: #6B7280;
             color: #fff;
@@ -231,10 +283,10 @@
         @endif
 
         {{-- ── MAIN GRID ──────────────────────────────────────── --}}
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="final-grid-container">
 
             {{-- ════════════════ LEFT COLUMN ════════════════ --}}
-            <div class="lg:col-span-2 space-y-6">
+            <div class="space-y-6">
 
                 {{-- DATA RENTAL --}}
                 <div class="section-card">
@@ -323,90 +375,650 @@
                             </p>
                         </div>
 
+                        {{-- Status Kunci (Lepas Kunci / Dengan Sopir) --}}
+                        <div class="info-tile {{ $rental->status_kunci === 'dengan_sopir' ? 'bg-teal-50' : 'bg-orange-50' }} rounded-xl p-3.5">
+                            <p class="text-xs font-semibold {{ $rental->status_kunci === 'dengan_sopir' ? 'text-teal-400' : 'text-orange-400' }} uppercase tracking-wide mb-2">
+                                <i class="fa {{ $rental->status_kunci === 'dengan_sopir' ? 'fa-user-tie' : 'fa-key' }} mr-1"></i> Status Kunci
+                            </p>
+                            <p class="text-sm font-bold text-gray-800">
+                                {{ $rental->status_kunci === 'dengan_sopir' ? 'Dengan Sopir' : 'Lepas Kunci' }}
+                            </p>
+                            @if($rental->status_kunci === 'dengan_sopir' && $rental->sopir)
+                                <p class="text-xs {{ $rental->status_kunci === 'dengan_sopir' ? 'text-teal-600' : 'text-orange-600' }} mt-0.5">
+                                    {{ $rental->sopir->nama }}
+                                </p>
+                            @else
+                                <p class="text-xs text-gray-400 mt-0.5">
+                                    Self Drive
+                                </p>
+                            @endif
+                        </div>
+
                     </div>
                 </div>
 
-                {{-- DATA DRIVER & TUJUAN --}}
-                @if ($rental->tujuan_perjalanan || $rental->nama_driver || $rental->kontak_driver || $rental->biaya_driver || $rental->alamat_pengantaran || $rental->alamat_penjemputan)
+                {{-- LAMPIRAN RENTAL --}}
+                @php
+                    $lampiranArray = null;
+                    
+                    // Parse lampiran - bisa berupa JSON string atau array
+                    if (!empty($rental->lampiran)) {
+                        if (is_string($rental->lampiran)) {
+                            $lampiranArray = json_decode($rental->lampiran, true);
+                        } elseif (is_array($rental->lampiran)) {
+                            $lampiranArray = $rental->lampiran;
+                        }
+                    }
+                    
+                    // Pastikan array valid dan tidak kosong
+                    $hasLampiran = is_array($lampiranArray) && count($lampiranArray) > 0;
+                @endphp
+
+                @if ($hasLampiran)
                     <div class="section-card">
                         <div class="section-header">
                             <div class="flex items-center gap-3">
-                                <div class="section-icon bg-amber-100 text-amber-600">
-                                    <i class="fa fa-car-side"></i>
+                                <div class="section-icon bg-purple-100 text-purple-600">
+                                    <i class="fa fa-paperclip"></i>
                                 </div>
                                 <div>
-                                    <h2 class="font-bold text-gray-800 text-sm">Perjalanan & Driver</h2>
-                                    <p class="text-xs text-gray-400">Info tujuan, driver, dan antar-jemput</p>
+                                    <h2 class="font-bold text-gray-800 text-sm">Lampiran Rental</h2>
+                                    <p class="text-xs text-gray-400">Dokumen pendukung rental ({{ count($lampiranArray) }} file)</p>
                                 </div>
                             </div>
-                            <span class="text-xs font-medium px-2 py-1 rounded-full bg-amber-100 text-amber-700">Per
-                                Hari</span>
+                                <span class="text-xs font-medium px-2 py-1 rounded-full bg-purple-100 text-purple-700">
+                                    <i class="fa fa-file"></i> {{ count($lampiranArray) }} File
+                                </span>
                         </div>
 
-                        <div class="p-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
-
-                            {{-- Tujuan Perjalanan --}}
-                            @if ($rental->tujuan_perjalanan)
-                            <div class="sm:col-span-2 info-tile bg-amber-50 rounded-xl p-3.5">
-                                <p class="text-xs font-semibold text-amber-500 uppercase tracking-wide mb-1.5">
-                                    <i class="fa fa-map-marker-alt mr-1"></i> Tujuan Perjalanan
-                                </p>
-                                <p class="text-sm font-bold text-gray-800">
-                                    {{ $rental->tujuan_perjalanan === 'dalam_kota' ? 'Dalam Kota' : 'Luar Kota' }}
-                                </p>
-                            </div>
-                            @endif
-
-                            {{-- Nama Driver --}}
-                            <div class="info-tile bg-gray-50 rounded-xl p-3.5">
-                                <p class="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1.5">
-                                    <i class="fa fa-user mr-1 text-gray-400"></i> Nama Driver
-                                </p>
-                                <p class="text-sm font-bold text-gray-800">{{ $rental->nama_driver ?: 'Tidak ada driver' }}</p>
-                            </div>
-
-                            {{-- Kontak Driver --}}
-                            <div class="info-tile bg-gray-50 rounded-xl p-3.5">
-                                <p class="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1.5">
-                                    <i class="fa fa-phone mr-1 text-gray-400"></i> Kontak Driver
-                                </p>
-                                <p class="text-sm font-bold text-gray-800">{{ $rental->kontak_driver ?: '-' }}</p>
-                            </div>
-
-                            {{-- Biaya Driver --}}
-                            <div class="sm:col-span-2 info-tile bg-blue-50 rounded-xl p-3.5">
-                                <p class="text-xs font-semibold text-blue-400 uppercase tracking-wide mb-1.5">
-                                    <i class="fa fa-money-bill-wave mr-1"></i> Biaya Driver
-                                </p>
-                                <p class="text-sm font-bold text-blue-700">
-                                    Rp {{ number_format($rental->biaya_driver ?? 0) }}
-                                </p>
-                            </div>
-
-                            {{-- Pengantaran & Penjemputan --}}
-                            @if ($rental->alamat_pengantaran || $rental->alamat_penjemputan)
-                                <div class="info-tile bg-green-50 rounded-xl p-3.5">
-                                    <p class="text-xs font-semibold text-green-500 uppercase tracking-wide mb-1.5">
-                                        <i class="fa fa-arrow-right mr-1 text-green-500"></i> Pengantaran
-                                    </p>
-                                    <p class="text-sm font-bold text-gray-800">
-                                        {{ $rental->alamat_pengantaran ?: '-' }}
-                                    </p>
-                                </div>
-
-                                <div class="info-tile bg-orange-50 rounded-xl p-3.5">
-                                    <p class="text-xs font-semibold text-orange-500 uppercase tracking-wide mb-1.5">
-                                        <i class="fa fa-arrow-left mr-1 text-orange-500"></i> Penjemputan
-                                    </p>
-                                    <p class="text-sm font-bold text-gray-800">
-                                        {{ $rental->alamat_penjemputan ?: '-' }}
-                                    </p>
-                                </div>
-                            @endif
-
+                        <div class="p-6">
+                            <ul class="space-y-2">
+                                @foreach ($lampiranArray as $index => $fileData)
+                                    @php
+                                        // Skip jika fileData kosong
+                                        if (empty($fileData)) continue;
+                                        
+                                        // Support both old format (string path) and new format (array with path/name/type)
+                                        if (is_string($fileData)) {
+                                            $filePath = $fileData;
+                                            $fileName = basename($filePath);
+                                            $displayName = $fileName;
+                                        } else {
+                                            $filePath = $fileData['path'] ?? '';
+                                            $displayName = $fileData['name'] ?? basename($filePath);
+                                            $fileName = basename($filePath);
+                                        }
+                                        
+                                        if (empty($filePath)) continue;
+                                        
+                                        $fileExt = strtolower(pathinfo($fileName, PATHINFO_EXTENSION));
+                                        $isPdf = $fileExt === 'pdf';
+                                        $isImage = in_array($fileExt, ['jpg', 'jpeg', 'png', 'gif', 'webp']);
+                                        
+                                        // Cek apakah file ada
+                                        $fileExists = file_exists(public_path($filePath));
+                                    @endphp
+                                    
+                                    <li class="flex items-center gap-2">
+                                        <i class="fa {{ $isPdf ? 'fa-file-pdf text-red-500' : ($isImage ? 'fa-file-image text-blue-500' : 'fa-file text-gray-500') }} text-sm"></i>
+                                        
+                                        @if($fileExists)
+                                            <a href="{{ asset($filePath) }}" 
+                                               target="_blank" 
+                                               class="text-sm text-blue-600 hover:text-blue-700 hover:underline transition-colors">
+                                                {{ $displayName }}
+                                            </a>
+                                            
+                                        @else
+                                            <span class="text-sm text-gray-400 line-through">{{ $displayName }}</span>
+                                            <span class="text-xs text-red-500">(File tidak ditemukan)</span>
+                                        @endif
+                                    </li>
+                                @endforeach
+                            </ul>
                         </div>
                     </div>
                 @endif
+
+                
+
+                {{-- DATA BIAYA SOPIR (HANYA MUNCUL JIKA DENGAN SOPIR) --}}
+                @if ($rental->status_kunci === 'dengan_sopir')
+                    <div class="section-card">
+                        <div class="section-header">
+                            <div class="flex items-center gap-3">
+                                <div class="section-icon bg-teal-100 text-teal-600">
+                                    <i class="fa fa-user-tie"></i>
+                                </div>
+                                <div>
+                                    <h2 class="font-bold text-gray-800 text-sm">Data Biaya Sopir</h2>
+                                    <p class="text-xs text-gray-400">Bensin, Tol, Parkir, Uang Makan & Alamat</p>
+                                </div>
+                            </div>
+                            <span class="text-xs font-medium px-2 py-1 rounded-full 
+                                {{ $rental->status_sopir === 'lunas' ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700' }}">
+                                <i class="fa {{ $rental->status_sopir === 'lunas' ? 'fa-check-circle' : 'fa-clock' }}"></i> 
+                                {{ ucfirst($rental->status_sopir ?? 'belum') }}
+                            </span>
+                        </div>
+
+                        {{-- DATA SOPIR (READONLY) --}}
+                        @if($rental->sopir)
+                            <div class="bg-gradient-to-r from-blue-50 to-indigo-50 border-b border-blue-100 px-6 py-4">
+                                <p class="text-xs font-bold text-gray-700 mb-3 flex items-center gap-2">
+                                    <i class="fa fa-user-circle text-blue-500"></i> 
+                                    Informasi Sopir
+                                </p>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                                    <div class="bg-white rounded-lg px-3 py-2 border border-blue-100">
+                                        <p class="text-xs text-gray-500 mb-0.5">Nama Sopir</p>
+                                        <p class="text-sm font-bold text-gray-800">{{ $rental->sopir->nama }}</p>
+                                    </div>
+                                    <div class="bg-white rounded-lg px-3 py-2 border border-blue-100">
+                                        <p class="text-xs text-gray-500 mb-0.5">No. Telepon</p>
+                                        <p class="text-sm font-bold text-gray-800">{{ $rental->sopir->no_telepon ?? '-' }}</p>
+                                    </div>
+                                    <div class="bg-white rounded-lg px-3 py-2 border border-blue-100">
+                                        <p class="text-xs text-gray-500 mb-0.5">Alamat</p>
+                                        <p class="text-sm font-bold text-gray-800">{{ Str::limit($rental->sopir->alamat ?? '-', 30) }}</p>
+                                    </div>
+                                    <div class="bg-white rounded-lg px-3 py-2 border border-blue-100">
+                                        <p class="text-xs text-gray-500 mb-0.5">Nama Bank</p>
+                                        <p class="text-sm font-bold text-gray-800">{{ $rental->sopir->nama_bank ?? '-' }}</p>
+                                    </div>
+                                    <div class="bg-white rounded-lg px-3 py-2 border border-blue-100">
+                                        <p class="text-xs text-gray-500 mb-0.5">No. Rekening</p>
+                                        <p class="text-sm font-bold text-gray-800">{{ $rental->sopir->no_rekening ?? '-' }}</p>
+                                    </div>
+                                    <div class="bg-white rounded-lg px-3 py-2 border border-blue-100">
+                                        <p class="text-xs text-gray-500 mb-0.5">Status Kerja</p>
+                                        <p class="text-sm font-bold {{ $rental->sopir->status_aktif === 'aktif' ? 'text-green-600' : 'text-gray-600' }}">
+                                            {{ ucfirst($rental->sopir->status_aktif ?? 'tidak aktif') }}
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+                        @endif
+
+                        {{-- CEK APAKAH SUDAH LUNAS (READ-ONLY) ATAU MASIH BISA EDIT --}}
+                        {{-- Define variable untuk hide/show biaya sopir (untuk bulanan/tahunan exclude) --}}
+                        @php
+                            $isBulananTahunan = $rental->durasi_bulan || $rental->durasi_tahun;
+                            $isExclude = $rental->status_pembookingan === 'exclude';
+                            $shouldHideBiayaSopir = $isBulananTahunan && $isExclude;
+                        @endphp
+                        
+                        @if($rental->status_sopir === 'lunas')
+                            {{-- MODE READ-ONLY: DATA SUDAH TERSIMPAN --}}
+                            <div class="p-6 space-y-4">
+                                
+                                {{-- Display Readonly: Tujuan & Alamat --}}
+                                @if($rental->tujuan_perjalanan || $rental->alamat_pengantaran || $rental->alamat_penjemputan)
+                                    <div class="bg-gradient-to-r from-amber-50 to-yellow-50 border border-amber-200 rounded-xl p-4 space-y-3">
+                                        <p class="text-xs font-bold text-amber-700 mb-2 flex items-center gap-2">
+                                            <i class="fa fa-map-marked-alt text-amber-600"></i> 
+                                            Informasi Perjalanan
+                                        </p>
+                                        
+                                        @if($rental->tujuan_perjalanan)
+                                            <div class="bg-white rounded-lg px-3 py-2 border border-amber-100">
+                                                <p class="text-xs text-gray-500 mb-0.5">Tujuan Perjalanan</p>
+                                                <p class="text-sm font-bold text-gray-800">
+                                                    {{ $rental->tujuan_perjalanan === 'dalam_kota' ? 'Dalam Kota' : 'Luar Kota' }}
+                                                </p>
+                                            </div>
+                                        @endif
+                                        
+                                        @if($rental->alamat_pengantaran)
+                                            <div class="bg-white rounded-lg px-3 py-2 border border-amber-100">
+                                                <p class="text-xs text-gray-500 mb-0.5">Alamat Pengantaran</p>
+                                                <p class="text-sm font-bold text-gray-800">{{ $rental->alamat_pengantaran }}</p>
+                                            </div>
+                                        @endif
+                                        
+                                        @if($rental->alamat_penjemputan)
+                                            <div class="bg-white rounded-lg px-3 py-2 border border-amber-100">
+                                                <p class="text-xs text-gray-500 mb-0.5">Alamat Penjemputan</p>
+                                                <p class="text-sm font-bold text-gray-800">{{ $rental->alamat_penjemputan }}</p>
+                                            </div>
+                                        @endif
+                                    </div>
+                                @endif
+
+                                {{-- Data Biaya Sopir (Read-Only) --}}
+                                {{-- HIDE untuk rental bulanan/tahunan dengan status exclude --}}
+                                
+                                @if(!$shouldHideBiayaSopir)
+                                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                                    
+                                    @if($rental->zona)
+                                        <div class="bg-gradient-to-br from-indigo-50 to-purple-50 border border-indigo-200 rounded-xl px-4 py-3">
+                                            <div class="flex items-center gap-2 mb-2">
+                                                <i class="fa fa-map-marked-alt text-indigo-500"></i>
+                                                <p class="text-xs font-semibold text-indigo-600">Zona</p>
+                                            </div>
+                                            <p class="text-sm font-bold text-gray-800">{{ $rental->zona }}</p>
+                                        </div>
+                                    @endif
+                                    
+                                    <div class="bg-gradient-to-br from-pink-50 to-rose-50 border border-pink-200 rounded-xl px-4 py-3">
+                                        <div class="flex items-center gap-2 mb-2">
+                                            <i class="fa fa-tags text-pink-500"></i>
+                                            <p class="text-xs font-semibold text-pink-600">Harga Zona</p>
+                                        </div>
+                                        <p class="text-base font-black text-gray-800">Rp {{ number_format($rental->harga_zona ?? 0, 0, ',', '.') }}</p>
+                                    </div>
+                                    
+                                    <div class="bg-gradient-to-br from-red-50 to-orange-50 border border-red-200 rounded-xl px-4 py-3">
+                                        <div class="flex items-center gap-2 mb-2">
+                                            <i class="fa fa-gas-pump text-red-500"></i>
+                                            <p class="text-xs font-semibold text-red-600">Bensin</p>
+                                        </div>
+                                        <p class="text-base font-black text-gray-800">Rp {{ number_format($rental->biaya_bensin ?? 0, 0, ',', '.') }}</p>
+                                    </div>
+                                    
+                                    <div class="bg-gradient-to-br from-blue-50 to-cyan-50 border border-blue-200 rounded-xl px-4 py-3">
+                                        <div class="flex items-center gap-2 mb-2">
+                                            <i class="fa fa-road text-blue-500"></i>
+                                            <p class="text-xs font-semibold text-blue-600">Tol</p>
+                                        </div>
+                                        <p class="text-base font-black text-gray-800">Rp {{ number_format($rental->biaya_toll ?? 0, 0, ',', '.') }}</p>
+                                    </div>
+                                    
+                                    <div class="bg-gradient-to-br from-purple-50 to-violet-50 border border-purple-200 rounded-xl px-4 py-3">
+                                        <div class="flex items-center gap-2 mb-2">
+                                            <i class="fa fa-parking text-purple-500"></i>
+                                            <p class="text-xs font-semibold text-purple-600">Parkir</p>
+                                        </div>
+                                        <p class="text-base font-black text-gray-800">Rp {{ number_format($rental->biaya_parkir ?? 0, 0, ',', '.') }}</p>
+                                    </div>
+                                    
+                                    <div class="bg-gradient-to-br from-amber-50 to-yellow-50 border border-amber-200 rounded-xl px-4 py-3">
+                                        <div class="flex items-center gap-2 mb-2">
+                                            <i class="fa fa-utensils text-amber-500"></i>
+                                            <p class="text-xs font-semibold text-amber-600">Uang Makan</p>
+                                        </div>
+                                        <p class="text-base font-black text-gray-800">Rp {{ number_format($rental->uang_makan ?? 0, 0, ',', '.') }}</p>
+                                    </div>
+                                    
+                                </div>
+
+                                {{-- Total Biaya Sopir (Read-Only) --}}
+                                <div class="bg-gradient-to-r from-green-50 to-emerald-50 border-2 border-green-300 rounded-xl px-5 py-4">
+                                    <div class="flex items-center justify-between">
+                                        <div class="flex items-center gap-3">
+                                            <div class="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center">
+                                                <i class="fa fa-lock text-green-600 text-xl"></i>
+                                            </div>
+                                            <div>
+                                                <p class="text-xs text-green-600 font-semibold mb-0.5 flex items-center gap-2">
+                                                    <i class="fa fa-check-circle"></i> Total Biaya Sopir (Tersimpan)
+                                                </p>
+                                                <p class="text-xs text-gray-500">Harga Zona + Bensin + Tol + Parkir + Uang Makan</p>
+                                            </div>
+                                        </div>
+                                        <p class="text-3xl font-black text-green-700">Rp {{ number_format($rental->total_biaya_sopir ?? 0, 0, ',', '.') }}</p>
+                                    </div>
+                                </div>
+                                @else
+                                    {{-- Pesan untuk rental bulanan/tahunan exclude --}}
+                                    <div class="bg-amber-50 border border-amber-200 rounded-xl px-5 py-4">
+                                        <div class="flex items-center gap-3">
+                                            <div class="w-12 h-12 bg-amber-100 rounded-full flex items-center justify-center flex-shrink-0">
+                                                <i class="fa fa-info-circle text-amber-600 text-xl"></i>
+                                            </div>
+                                            <div>
+                                                <p class="text-sm font-bold text-amber-800 mb-1">
+                                                    Status Pembookingan: <span class="text-amber-700">EXCLUDE</span>
+                                                </p>
+                                                <p class="text-xs text-gray-600">
+                                                    Untuk rental <strong>{{ $rental->durasi_bulan ? 'BULANAN' : 'TAHUNAN' }}</strong> dengan status <strong>Exclude</strong>, 
+                                                    detail biaya sopir tidak ditampilkan karena sifatnya hanya untuk laporan internal.
+                                                </p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                @endif
+
+                            </div>
+
+                        @else
+                            {{-- MODE EDIT: FORM MASIH BISA DIISI --}}
+                            {{-- HIDE form edit untuk rental bulanan/tahunan exclude --}}
+                            @if($shouldHideBiayaSopir)
+                                <div class="p-6">
+                                    <div class="bg-amber-50 border border-amber-200 rounded-xl px-5 py-4">
+                                        <div class="flex items-center gap-3">
+                                            <div class="w-12 h-12 bg-amber-100 rounded-full flex items-center justify-center flex-shrink-0">
+                                                <i class="fa fa-info-circle text-amber-600 text-xl"></i>
+                                            </div>
+                                            <div>
+                                                <p class="text-sm font-bold text-amber-800 mb-1">
+                                                    Status Pembookingan: <span class="text-amber-700">EXCLUDE</span>
+                                                </p>
+                                                <p class="text-xs text-gray-600">
+                                                    Untuk rental <strong>{{ $rental->durasi_bulan ? 'BULANAN' : 'TAHUNAN' }}</strong> dengan status <strong>Exclude</strong>, 
+                                                    form biaya sopir tidak dapat diisi karena sifatnya hanya untuk laporan internal.
+                                                </p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            @else
+                            {{-- RENTAL BULANAN/TAHUNAN: Tampilkan Tombol Laporan Booking --}}
+                            @if($rental->durasi_bulan || $rental->durasi_tahun)
+                                <div class="p-8 text-center">
+                                    <div class="max-w-md mx-auto">
+                                        <div class="w-20 h-20 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                                            <i class="fa fa-clipboard-list text-blue-600 text-3xl"></i>
+                                        </div>
+                                        <h3 class="text-lg font-bold text-gray-800 mb-2">Laporan Booking</h3>
+                                        <p class="text-sm text-gray-600 mb-6">
+                                            Untuk rental bulanan/tahunan, kelola biaya sopir melalui sistem laporan booking.
+                                            Klik tombol di bawah untuk menambah dan melihat laporan.
+                                        </p>
+                                        <a href="{{ url('/admin/rental/' . $rental->id . '/laporan-booking') }}" 
+                                           class="inline-flex items-center gap-3 bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white px-8 py-4 rounded-xl text-base font-bold shadow-lg hover:shadow-xl transition-all">
+                                            <i class="fa fa-clipboard-list text-xl"></i>
+                                            <span>Kelola Laporan Booking</span>
+                                            <i class="fa fa-arrow-right text-sm"></i>
+                                        </a>
+                                    </div>
+                                </div>
+                            @else
+                            {{-- RENTAL HARIAN: Tampilkan Form Biaya Sopir --}}
+                            <form action="{{ route('rental.updateBiayaSopir', $rental->id) }}" method="POST" enctype="multipart/form-data" class="p-6 space-y-4">
+                                @csrf
+
+                                {{-- Display Readonly: Tujuan & Alamat --}}
+                                @if($rental->tujuan_perjalanan || $rental->alamat_pengantaran || $rental->alamat_penjemputan)
+                                    <div class="bg-gradient-to-r from-amber-50 to-yellow-50 border border-amber-200 rounded-xl p-4 space-y-3">
+                                        <p class="text-xs font-bold text-amber-700 mb-2 flex items-center gap-2">
+                                            <i class="fa fa-map-marked-alt text-amber-600"></i> 
+                                            Informasi Perjalanan (Diisi saat buat rental)
+                                        </p>
+                                        
+                                        @if($rental->tujuan_perjalanan)
+                                            <div class="bg-white rounded-lg px-3 py-2 border border-amber-100">
+                                                <p class="text-xs text-gray-500 mb-0.5">Tujuan Perjalanan</p>
+                                                <p class="text-sm font-bold text-gray-800">
+                                                    {{ $rental->tujuan_perjalanan === 'dalam_kota' ? 'Dalam Kota' : 'Luar Kota' }}
+                                                </p>
+                                            </div>
+                                        @endif
+                                        
+                                        @if($rental->alamat_pengantaran)
+                                            <div class="bg-white rounded-lg px-3 py-2 border border-amber-100">
+                                                <p class="text-xs text-gray-500 mb-0.5">Alamat Pengantaran</p>
+                                                <p class="text-sm font-bold text-gray-800">{{ $rental->alamat_pengantaran }}</p>
+                                            </div>
+                                        @endif
+                                        
+                                        @if($rental->alamat_penjemputan)
+                                            <div class="bg-white rounded-lg px-3 py-2 border border-amber-100">
+                                                <p class="text-xs text-gray-500 mb-0.5">Alamat Penjemputan</p>
+                                                <p class="text-sm font-bold text-gray-800">{{ $rental->alamat_penjemputan }}</p>
+                                            </div>
+                                        @endif
+                                    </div>
+                                @endif
+
+                                {{-- Checkbox Aktif/Nonaktif untuk EXCLUDE --}}
+                                @if($rental->status_pembookingan === 'exclude')
+                                <div class="bg-gradient-to-r from-blue-50 to-indigo-50 border-2 border-blue-200 rounded-xl px-5 py-4">
+                                    <div class="flex items-center gap-4">
+                                        <div class="flex items-center">
+                                            <input type="checkbox" 
+                                                   id="biaya_sopir_aktif" 
+                                                   name="biaya_sopir_aktif" 
+                                                   value="1"
+                                                   {{ old('biaya_sopir_aktif', $rental->biaya_sopir_aktif ?? true) ? 'checked' : '' }}
+                                                   class="w-5 h-5 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500 focus:ring-2">
+                                        </div>
+                                        <div class="flex-1">
+                                            <label for="biaya_sopir_aktif" class="text-sm font-bold text-blue-800 cursor-pointer flex items-center gap-2">
+                                                
+                                                Aktifkan Input Biaya Sopir Tambahan
+                                            </label>
+                                            <p class="text-xs text-gray-600 mt-1">
+                                                Centang untuk mengisi Bensin, Tol, Parkir, dan Uang Makan. 
+                                                Jika tidak dicentang, hanya Zona dan Harga Zona yang bisa diisi.
+                                            </p>
+                                        </div>
+                                    </div>
+                                </div>
+                                @endif
+
+                                {{-- Grid 2 Kolom untuk Biaya --}}
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                
+                                {{-- Tarif Sopir --}}
+                                <div>
+                                    <label class="block text-xs font-bold text-gray-700 mb-2">
+                                        <i class="fa fa-user-tie text-teal-500"></i> Tarif Sopir (Rp/hari)
+                                    </label>
+                                    <div class="relative">
+                                        <span class="absolute left-4 top-1/2 -translate-y-1/2 text-sm text-gray-500 font-semibold">Rp</span>
+                                        <input type="number" name="tarif_sopir" 
+                                            value="{{ old('tarif_sopir', $rental->tarif_sopir ?? ($rental->sopir->tarif ?? 0)) }}" 
+                                            placeholder="0"
+                                            class="w-full border-2 border-gray-200 focus:border-teal-400 focus:ring-2 focus:ring-teal-100 rounded-xl pl-12 pr-4 py-2.5 text-sm bg-white transition-all">
+                                    </div>
+                                    <p class="text-xs text-gray-400 mt-1.5">
+                                        <i class="fa fa-info-circle"></i> 
+                                        
+                                        
+                                    </p>
+                                </div>
+                                
+                                {{-- Zona --}}
+                                <div>
+                                    <label class="block text-xs font-bold text-gray-700 mb-2">
+                                        <i class="fa fa-map-marked-alt text-indigo-500"></i> Zona
+                                    </label>
+                                    <input type="text" name="zona" value="{{ old('zona', $rental->zona) }}" 
+                                        placeholder="Contoh: Jakarta Pusat"
+                                        class="w-full border-2 border-gray-200 focus:border-teal-400 focus:ring-2 focus:ring-teal-100 rounded-xl px-4 py-2.5 text-sm bg-white transition-all">
+                                </div>
+                                
+                                {{-- Harga Zona --}}
+                                <div>
+                                    <label class="block text-xs font-bold text-gray-700 mb-2">
+                                        <i class="fa fa-tags text-pink-500"></i> Harga Zona
+                                    </label>
+                                    <div class="relative">
+                                        <span class="absolute left-4 top-1/2 -translate-y-1/2 text-sm text-gray-500 font-semibold">Rp</span>
+                                        <input type="number" name="harga_zona" value="{{ old('harga_zona', $rental->harga_zona ?? 0) }}" 
+                                            placeholder="0"
+                                            class="w-full border-2 border-gray-200 focus:border-teal-400 focus:ring-2 focus:ring-teal-100 rounded-xl pl-12 pr-4 py-2.5 text-sm bg-white transition-all">
+                                    </div>
+                                </div>
+                                
+                                {{-- Biaya Bensin --}}
+                                <div class="biaya-tambahan-field" data-field="bensin">
+                                    <label class="block text-xs font-bold text-gray-700 mb-2">
+                                        <i class="fa fa-gas-pump text-red-500"></i> Bensin
+                                        @if($rental->status_pembookingan === 'include')
+                                            <span class="text-red-500">*</span>
+                                        @else
+                                            <span class="required-if-aktif text-red-500" style="display: {{ old('biaya_sopir_aktif', $rental->biaya_sopir_aktif ?? true) ? 'inline' : 'none' }}">*</span>
+                                        @endif
+                                    </label>
+                                    <div class="relative">
+                                        <span class="absolute left-4 top-1/2 -translate-y-1/2 text-sm text-gray-500 font-semibold">Rp</span>
+                                        <input type="number" name="biaya_bensin" value="{{ old('biaya_bensin', $rental->biaya_bensin ?? 0) }}" 
+                                            placeholder="0"
+                                            class="biaya-bensin-input w-full border-2 border-gray-200 focus:border-teal-400 focus:ring-2 focus:ring-teal-100 rounded-xl pl-12 pr-4 py-2.5 text-sm bg-white transition-all"
+                                            {{ $rental->status_pembookingan === 'include' ? 'required' : '' }}>
+                                    </div>
+                                </div>
+
+                                {{-- Biaya Tol --}}
+                                <div class="biaya-tambahan-field" data-field="tol">
+                                    <label class="block text-xs font-bold text-gray-700 mb-2">
+                                        <i class="fa fa-road text-blue-500"></i> Tol
+                                        @if($rental->status_pembookingan === 'include')
+                                            <span class="text-red-500">*</span>
+                                        @else
+                                            <span class="required-if-aktif text-red-500" style="display: {{ old('biaya_sopir_aktif', $rental->biaya_sopir_aktif ?? true) ? 'inline' : 'none' }}">*</span>
+                                        @endif
+                                    </label>
+                                    <div class="relative">
+                                        <span class="absolute left-4 top-1/2 -translate-y-1/2 text-sm text-gray-500 font-semibold">Rp</span>
+                                        <input type="number" name="biaya_toll" value="{{ old('biaya_toll', $rental->biaya_toll ?? 0) }}" 
+                                            placeholder="0"
+                                            class="biaya-toll-input w-full border-2 border-gray-200 focus:border-teal-400 focus:ring-2 focus:ring-teal-100 rounded-xl pl-12 pr-4 py-2.5 text-sm bg-white transition-all"
+                                            {{ $rental->status_pembookingan === 'include' ? 'required' : '' }}>
+                                    </div>
+                                </div>
+
+                                {{-- Biaya Parkir --}}
+                                <div class="biaya-tambahan-field" data-field="parkir">
+                                    <label class="block text-xs font-bold text-gray-700 mb-2">
+                                        <i class="fa fa-parking text-purple-500"></i> Parkir
+                                        @if($rental->status_pembookingan === 'include')
+                                            <span class="text-red-500">*</span>
+                                        @else
+                                            <span class="required-if-aktif text-red-500" style="display: {{ old('biaya_sopir_aktif', $rental->biaya_sopir_aktif ?? true) ? 'inline' : 'none' }}">*</span>
+                                        @endif
+                                    </label>
+                                    <div class="relative">
+                                        <span class="absolute left-4 top-1/2 -translate-y-1/2 text-sm text-gray-500 font-semibold">Rp</span>
+                                        <input type="number" name="biaya_parkir" value="{{ old('biaya_parkir', $rental->biaya_parkir ?? 0) }}" 
+                                            placeholder="0"
+                                            class="biaya-parkir-input w-full border-2 border-gray-200 focus:border-teal-400 focus:ring-2 focus:ring-teal-100 rounded-xl pl-12 pr-4 py-2.5 text-sm bg-white transition-all"
+                                            {{ $rental->status_pembookingan === 'include' ? 'required' : '' }}>
+                                    </div>
+                                </div>
+
+                                {{-- Uang Makan --}}
+                                <div class="biaya-tambahan-field" data-field="makan">
+                                    <label class="block text-xs font-bold text-gray-700 mb-2">
+                                        <i class="fa fa-utensils text-amber-500"></i> Uang Makan
+                                        @if($rental->status_pembookingan === 'include')
+                                            <span class="text-red-500">*</span>
+                                        @else
+                                            <span class="required-if-aktif text-red-500" style="display: {{ old('biaya_sopir_aktif', $rental->biaya_sopir_aktif ?? true) ? 'inline' : 'none' }}">*</span>
+                                        @endif
+                                    </label>
+                                    <div class="relative">
+                                        <span class="absolute left-4 top-1/2 -translate-y-1/2 text-sm text-gray-500 font-semibold">Rp</span>
+                                        <input type="number" name="uang_makan" value="{{ old('uang_makan', $rental->uang_makan ?? 0) }}" 
+                                            placeholder="0"
+                                            class="uang-makan-input w-full border-2 border-gray-200 focus:border-teal-400 focus:ring-2 focus:ring-teal-100 rounded-xl pl-12 pr-4 py-2.5 text-sm bg-white transition-all"
+                                            {{ $rental->status_pembookingan === 'include' ? 'required' : '' }}>
+                                    </div>
+                                </div>
+
+                            </div>
+                            
+                            {{-- Upload Lampiran Sopir --}}
+                            <div>
+                                <label class="block text-xs font-bold text-gray-700 mb-2">
+                                    <i class="fa fa-paperclip text-teal-500"></i> Lampiran Bukti Biaya Sopir <span class="text-gray-400 font-normal">(opsional, multiple files)</span>
+                                </label>
+                                <input type="file" name="lampiran_sopir[]" class="w-full border-2 border-gray-200 focus:border-teal-400 focus:ring-2 focus:ring-teal-100 rounded-xl px-4 py-2.5 text-sm bg-white transition-all" multiple accept=".jpg,.jpeg,.png,.pdf,.doc,.docx">
+                                <p class="text-xs text-gray-500 mt-1.5">Format: JPG, PNG, PDF, DOC, DOCX. Max: 5MB per file</p>
+                            </div>
+
+                            {{-- Total Biaya Sopir --}}
+                            @php
+                                $totalBiayaSopir = ($rental->harga_zona ?? 0) + ($rental->biaya_bensin ?? 0) + ($rental->biaya_toll ?? 0) + ($rental->biaya_parkir ?? 0) + ($rental->uang_makan ?? 0);
+                            @endphp
+                            <div class="bg-gradient-to-r from-teal-50 to-cyan-50 border-2 border-teal-200 rounded-xl px-5 py-4">
+                                <div class="flex items-center justify-between">
+                                    <div class="flex items-center gap-3">
+                                        <div class="w-10 h-10 bg-teal-100 rounded-full flex items-center justify-center">
+                                            <i class="fa fa-calculator text-teal-600 text-lg"></i>
+                                        </div>
+                                        <div>
+                                            <p class="text-xs text-teal-600 font-semibold mb-0.5">Total Biaya Sopir Saat Ini</p>
+                                            <p class="text-xs text-gray-500">Harga Zona + Bensin + Tol + Parkir + Uang Makan</p>
+                                        </div>
+                                    </div>
+                                    <p class="text-2xl font-black text-teal-700" id="totalBiayaSopirDisplay">Rp {{ number_format($totalBiayaSopir, 0, ',', '.') }}</p>
+                                </div>
+                            </div>
+
+
+
+                            {{-- Tombol Simpan --}}
+                            <div class="pt-2">
+                                <button type="submit" class="w-full inline-flex items-center justify-center gap-3 bg-gradient-to-r from-teal-600 to-teal-700 hover:from-teal-700 hover:to-teal-800 text-white text-sm font-bold py-3 rounded-xl shadow-lg hover:shadow-xl transition-all">
+                                    <i class="fa fa-save text-lg"></i>
+                                    <span>Simpan Data Biaya Sopir</span>
+                                </button>
+                            </div>
+
+                        </form>
+                        @endif {{-- End Harian form / Bulanan-Tahunan button --}}
+                        @endif {{-- End hide form untuk bulanan/tahunan exclude --}}
+                        
+                        {{-- Display Lampiran Sopir --}}
+                        @php
+                            $lampiranSopirArray = null;
+                            
+                            if (!empty($rental->lampiran_sopir)) {
+                                if (is_string($rental->lampiran_sopir)) {
+                                    $lampiranSopirArray = json_decode($rental->lampiran_sopir, true);
+                                } elseif (is_array($rental->lampiran_sopir)) {
+                                    $lampiranSopirArray = $rental->lampiran_sopir;
+                                }
+                            }
+                            
+                            $hasLampiranSopir = is_array($lampiranSopirArray) && count($lampiranSopirArray) > 0;
+                        @endphp
+
+                        @if ($hasLampiranSopir)
+                            <div class="border-t border-gray-100 px-6 py-4 bg-gray-50">
+                                <p class="text-xs font-bold text-gray-700 mb-3 flex items-center gap-2">
+                                    <i class="fa fa-paperclip text-teal-500"></i> 
+                                    Lampiran Bukti ({{ count($lampiranSopirArray) }} file)
+                                </p>
+                                <ul class="space-y-2">
+                                    @foreach ($lampiranSopirArray as $index => $fileData)
+                                        @php
+                                            if (empty($fileData)) continue;
+                                            
+                                            if (is_string($fileData)) {
+                                                $filePath = $fileData;
+                                                $displayName = basename($filePath);
+                                            } else {
+                                                $filePath = $fileData['path'] ?? '';
+                                                $displayName = $fileData['name'] ?? basename($filePath);
+                                            }
+                                            
+                                            if (empty($filePath)) continue;
+                                            
+                                            $fileExt = strtolower(pathinfo($displayName, PATHINFO_EXTENSION));
+                                            $isPdf = $fileExt === 'pdf';
+                                            $isImage = in_array($fileExt, ['jpg', 'jpeg', 'png', 'gif', 'webp']);
+                                            $fileExists = file_exists(public_path($filePath));
+                                        @endphp
+                                        
+                                        <li class="flex items-center gap-2">
+                                            <i class="fa {{ $isPdf ? 'fa-file-pdf text-red-500' : ($isImage ? 'fa-file-image text-blue-500' : 'fa-file text-gray-500') }} text-sm"></i>
+                                            
+                                            @if($fileExists)
+                                                <a href="{{ asset($filePath) }}" 
+                                                   target="_blank" 
+                                                   class="text-sm text-blue-600 hover:text-blue-700 hover:underline transition-colors">
+                                                    {{ $displayName }}
+                                                </a>
+                                                <span class="text-xs text-gray-400">({{ strtoupper($fileExt) }})</span>
+                                            @else
+                                                <span class="text-sm text-gray-400 line-through">{{ $displayName }}</span>
+                                                <span class="text-xs text-red-500">(File tidak ditemukan)</span>
+                                            @endif
+                                        </li>
+                                    @endforeach
+                                </ul>
+                            </div>
+                        @endif
+                        @endif
+                        
+                    </div>
+                @endif {{-- Close @if($rental->status_kunci === 'dengan_sopir') from line 438 --}}
 
                 {{-- TIMELINE STATUS --}}
                 <div class="section-card">
@@ -546,7 +1158,7 @@
                     </div>
                 </div>
 
-            </div>
+            </div> {{-- Close LEFT COLUMN lg:w-[65%] --}}
 
             {{-- ════════════════ RIGHT COLUMN ════════════════ --}}
             <div class="space-y-6">
@@ -569,11 +1181,29 @@
                             <span class="text-sm font-semibold text-gray-800">Rp
                                 {{ number_format($rental->biaya_dasar) }}</span>
                         </div>
+                        @php
+                            // Hitung biaya sopir yang masuk ke ringkasan biaya
+                            $biayaSopirDisplay = 0;
+                            if ($rental->status_kunci === 'dengan_sopir' && $rental->total_biaya_sopir) {
+                                if ($rental->status_pembookingan === 'include') {
+                                    // INCLUDE: Semua biaya masuk ke total
+                                    $biayaSopirDisplay = $rental->total_biaya_sopir ?? 0;
+                                } else {
+                                    // EXCLUDE (atau null/default): Hanya zona masuk
+                                    $biayaSopirDisplay = $rental->harga_zona ?? 0;
+                                }
+                            }
+                        @endphp
                         <div class="flex justify-between items-center py-2 border-b border-dashed border-gray-100">
-                            <span class="text-sm text-gray-500">Biaya Driver</span>
+                            <span class="text-sm text-gray-500">
+                                Biaya Driver
+                                @if($rental->status_pembookingan === 'exclude')
+                                    <span class="text-xs text-amber-600">(Zona saja)</span>
+                                @endif
+                            </span>
                             <span
-                                class="text-sm font-semibold {{ ($rental->biaya_driver ?? 0) > 0 ? 'text-orange-600' : 'text-gray-800' }}">
-                                Rp {{ number_format($rental->biaya_driver ?? 0) }}
+                                class="text-sm font-semibold {{ $biayaSopirDisplay > 0 ? 'text-orange-600' : 'text-gray-800' }}">
+                                Rp {{ number_format($biayaSopirDisplay, 0, ',', '.') }}
                             </span>
                         </div>
                         @if ($rental->nominal_dp)
@@ -583,11 +1213,61 @@
                                     {{ number_format($rental->nominal_dp) }}</span>
                             </div>
                         @endif
-                        <div
-                            class="pt-2 rounded-xl bg-gradient-to-br from-green-50 to-emerald-50 px-4 py-3 flex justify-between items-center">
-                            <span class="text-sm font-bold text-gray-700">Total</span>
-                            <span class="text-2xl font-black text-green-600">Rp
-                                {{ number_format($rental->total_biaya) }}</span>
+                        
+                        {{-- Pelunasan Terbayar (jika ada) --}}
+                        @if ($rental->nominal_pelunasan)
+                            <div class="flex justify-between items-center py-2 border-b border-dashed border-gray-100">
+                                <span class="text-sm text-gray-500">Pelunasan Terbayar</span>
+                                <span class="text-sm font-semibold text-green-600">- Rp
+                                    {{ number_format($rental->nominal_pelunasan) }}</span>
+                            </div>
+                        @endif
+                        
+                        <div class="pt-2 rounded-xl bg-gradient-to-br from-green-50 to-emerald-50 px-4 py-3">
+                            <div class="flex justify-between items-center" id="totalBiayaDisplay">
+                                <span class="text-sm font-bold text-gray-700">Total</span>
+                                <div class="flex items-center gap-3">
+                                    <span class="text-2xl font-black text-green-600">Rp {{ number_format($rental->total_biaya) }}</span>
+                                    
+                                    {{-- Badge LUNAS (jika lunas atau pelunasan sudah diisi) - REPLACE tombol Ubah --}}
+                                    @if ($rental->jenis_pembayaran === 'lunas' || ($rental->jenis_pembayaran === 'dp' && $rental->bukti_pelunasan))
+                                        <span class="inline-flex items-center gap-2 px-3 py-1.5 bg-green-100 border-2 border-green-400 rounded-lg text-xs font-bold text-green-700">
+                                            <i class="fa fa-check-circle"></i>
+                                            LUNAS
+                                        </span>
+                                    @else
+                                        {{-- Tombol Ubah - hanya muncul jika belum lunas --}}
+                                        <button type="button" onclick="toggleEditTotalBiaya()" class="text-xs bg-blue-500 hover:bg-blue-600 text-white px-3 py-1 rounded-lg transition-colors">
+                                            <i class="fa fa-edit"></i> Ubah
+                                        </button>
+                                    @endif
+                                </div>
+                            </div>
+                            
+                            <!-- FORM EDIT TOTAL BIAYA (hidden by default) -->
+                            <form action="{{ route('rental.updateTotalBiaya', $rental->id) }}" method="POST" id="editTotalBiayaForm" style="display: none;" class="mt-3 pt-3 border-t border-green-200">
+                                @csrf
+                                <div class="flex items-end gap-2">
+                                    <div class="flex-1">
+                                        <label class="block text-xs font-semibold text-gray-700 mb-1.5">Edit Total Biaya Manual</label>
+                                        <div class="relative">
+                                            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-500 font-semibold">Rp</span>
+                                            <input type="number" name="total_biaya" value="{{ $rental->total_biaya }}" required min="0" 
+                                                class="w-full border-2 border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 rounded-lg pl-10 pr-4 py-2 text-sm">
+                                        </div>
+                                        <p class="text-xs text-gray-500 mt-1">
+                                            <i class="fa fa-info-circle"></i> Auto: Rp {{ number_format(($rental->biaya_dasar ?? 0) + ($rental->total_biaya_sopir ?? 0), 0, ',', '.') }} 
+                                            (Kendaraan + Driver)
+                                        </p>
+                                    </div>
+                                    <button type="submit" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg text-sm font-semibold transition-colors">
+                                        <i class="fa fa-save"></i> Simpan
+                                    </button>
+                                    <button type="button" onclick="toggleEditTotalBiaya()" class="bg-gray-400 hover:bg-gray-500 text-white px-4 py-2 rounded-lg text-sm font-semibold transition-colors">
+                                        Batal
+                                    </button>
+                                </div>
+                            </form>
                         </div>
                         @if ($sisa > 0)
                             <div class="flex justify-between items-center bg-red-50 px-3 py-2.5 rounded-xl">
@@ -598,7 +1278,7 @@
                     </div>
                 </div>
 
-                {{-- BUKTI PEMBAYARAN --}}
+                {{-- PEMBAYARAN & DOKUMEN (1 FORM, 1 TOMBOL SIMPAN) --}}
                 <div class="section-card">
                     <div class="section-header">
                         <div class="flex items-center gap-3">
@@ -606,216 +1286,388 @@
                                 <i class="fa fa-file-invoice"></i>
                             </div>
                             <div>
-                                <h2 class="font-bold text-gray-800 text-sm">Bukti Pembayaran</h2>
-                                <p class="text-xs text-gray-400">
-                                    {{ strtoupper($rental->jenis_pembayaran ?? '-') }} &bull;
-                                    {{ strtoupper($rental->metode_pembayaran ?? '-') }}
-                                </p>
+                                <h2 class="font-bold text-gray-800 text-sm">Pembayaran & Dokumen</h2>
+                                <p class="text-xs text-gray-400">Isi yang diperlukan, simpan kapan saja</p>
                             </div>
                         </div>
-                    </div>
-                    <div class="px-5 py-4 space-y-4">
-
-                        @if ($rental->jenis_pembayaran == 'lunas')
-
-                            @if ($rental->bukti_lunas)
-                                <div>
-                                    <p class="text-xs font-bold text-green-600 mb-2 flex items-center gap-1">
-                                        <i class="fa fa-check-circle"></i> Bukti Lunas
-                                    </p>
-                                    <button type="button"
-                                        onclick="openSlideshow([{path:'{{ asset($rental->bukti_lunas) }}', name:'{{ basename($rental->bukti_lunas) }}'}], 0)"
-                                        class="proof-link inline-flex items-center gap-1.5">
-                                        <i class="bi bi-image"></i> {{ basename($rental->bukti_lunas) }}
-                                    </button>
-                                    <p class="text-xs text-gray-400 mt-1">Klik untuk perbesar</p>
-                                </div>
-                            @else
-                                <div
-                                    class="flex flex-col items-center gap-2 py-4 bg-yellow-50 rounded-xl border border-yellow-100">
-                                    <i class="fa fa-exclamation-triangle text-yellow-400 text-xl"></i>
-                                    <p class="text-xs text-yellow-600 font-semibold">Belum upload bukti lunas</p>
-                                </div>
-                                <form action="{{ route('rental.uploadBuktiTf', $rental->id) }}" method="POST"
-                                    enctype="multipart/form-data" class="space-y-3">
-                                    @csrf
-                                    <input type="hidden" name="jenis_pembayaran" value="lunas">
-                                    <div class="upload-box p-3">
-                                        <label class="block text-xs font-semibold text-gray-600 mb-1">Upload Bukti
-                                            Lunas</label>
-                                        <input type="file" name="bukti_lunas" required
-                                            accept="image/*,application/pdf"
-                                            class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white">
-                                    </div>
-                                    <button type="submit"
-                                        class="btn-modern w-full inline-flex items-center justify-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white text-sm py-2.5 shadow-sm">
-                                        <i class="fa fa-upload text-xs"></i> Upload Bukti Lunas
-                                    </button>
-                                </form>
-                            @endif
-
-                        @elseif($rental->jenis_pembayaran == 'dp')
-                            {{-- Bukti DP --}}
-                            <div>
-                                <p class="text-xs font-bold text-blue-600 mb-2 flex items-center gap-1">
-                                    <i class="fa fa-credit-card"></i> Bukti DP
-                                    @if ($rental->nominal_dp)
-                                        <span class="ml-auto text-blue-500 font-normal">Rp
-                                            {{ number_format($rental->nominal_dp) }}</span>
-                                    @endif
-                                </p>
-                                @if ($rental->bukti_dp)
-                                    <button type="button"
-                                        onclick="openSlideshow([{path:'{{ asset($rental->bukti_dp) }}', name:'{{ basename($rental->bukti_dp) }}'}], 0)"
-                                        class="proof-link inline-flex items-center gap-1.5">
-                                        <i class="bi bi-image"></i> {{ basename($rental->bukti_dp) }}
-                                    </button>
-                                @else
-                                    <div
-                                        class="flex flex-col items-center gap-2 py-4 bg-yellow-50 rounded-xl border border-yellow-100 mb-3">
-                                        <i class="fa fa-exclamation-triangle text-yellow-400 text-xl"></i>
-                                        <p class="text-xs text-yellow-600 font-semibold">Belum upload bukti DP</p>
-                                    </div>
-                                    <form action="{{ route('rental.uploadBuktiTf', $rental->id) }}" method="POST"
-                                        enctype="multipart/form-data" class="space-y-3">
-                                        @csrf
-                                        <input type="hidden" name="jenis_pembayaran" value="dp">
-                                        <div class="upload-box p-3">
-                                            <label class="block text-xs font-semibold text-gray-600 mb-1">Nominal
-                                                DP</label>
-                                            <input type="number" name="nominal_dp" required placeholder="Nominal DP"
-                                                class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white">
-                                        </div>
-                                        <div class="upload-box p-3">
-                                            <label class="block text-xs font-semibold text-gray-600 mb-1">Upload Bukti
-                                                DP</label>
-                                            <input type="file" name="bukti_dp" required
-                                                class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white">
-                                        </div>
-                                        <button type="submit"
-                                            class="btn-modern w-full inline-flex items-center justify-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white text-sm py-2.5 shadow-sm">
-                                            <i class="fa fa-upload text-xs"></i> Upload Bukti DP
-                                        </button>
-                                    </form>
-                                @endif
-                            </div>
+                        @php
+                            $allFilled = $rental->metode_pembayaran && $rental->jenis_pembayaran && 
+                                         ($rental->bukti_lunas || $rental->bukti_dp) && 
+                                         $rental->invoice && $rental->kelayakan;
+                        @endphp
+                        @if($allFilled)
+                            <span class="text-xs px-2 py-1 rounded-full bg-green-100 text-green-600 font-semibold">
+                                <i class="fa fa-check-circle"></i> Semua Lengkap
+                            </span>
+                        @else
+                            <span class="text-xs px-2 py-1 rounded-full bg-yellow-100 text-yellow-600 font-semibold">
+                                <i class="fa fa-exclamation-circle"></i> Belum Lengkap
+                            </span>
                         @endif
                     </div>
+                    
+                    <form action="{{ route('rental.updatePembayaranDokumen', $rental->id) }}" method="POST" enctype="multipart/form-data">
+                        @csrf
+                        <div class="px-5 py-4 space-y-4">
 
-                    {{-- Bukti Pelunasan — hanya untuk jenis pembayaran DP --}}
-                    @if ($rental->jenis_pembayaran == 'dp')
-                        <div class="border-t border-gray-100 pt-4 px-5 pb-5">
-                            <p class="text-xs font-bold text-green-600 mb-2 flex items-center gap-1">
-                                <i class="fa fa-check-circle"></i> Bukti Pelunasan
-                                @if ($rental->nominal_pelunasan)
-                                    <span class="ml-auto text-green-500 font-normal">Rp
-                                        {{ number_format($rental->nominal_pelunasan) }}</span>
-                                @endif
-                            </p>
-                            @if ($rental->bukti_pelunasan)
-                                <button type="button"
-                                    onclick="openSlideshow([{path:'{{ asset($rental->bukti_pelunasan) }}', name:'{{ basename($rental->bukti_pelunasan) }}'}], 0)"
-                                    class="proof-link mb-3 inline-flex items-center gap-1.5">
-                                    <i class="bi bi-image"></i> {{ basename($rental->bukti_pelunasan) }}
-                                </button>
-                            @endif
-
-                            @if ($rental->status == 'aktif')
-                                @php $sisaPelunasan = $rental->total_biaya - ($rental->nominal_dp ?? 0); @endphp
-                                @if (empty($rental->bukti_pelunasan))
-                                    <div class="bg-blue-50 rounded-xl px-3 py-2 mb-3 flex justify-between items-center">
-                                        <span class="text-xs text-blue-500">Sisa Pelunasan</span>
-                                        <span class="text-sm font-bold text-blue-700">Rp
-                                            {{ number_format($sisaPelunasan) }}</span>
+                            {{-- 1. METODE PEMBAYARAN --}}
+                            <div class="border border-gray-200 rounded-xl overflow-hidden">
+                                <div class="bg-gray-50 px-4 py-2.5 flex items-center justify-between border-b border-gray-200">
+                                    <div class="flex items-center gap-2">
+                                        <i class="fa fa-credit-card text-indigo-500"></i>
+                                        <span class="text-sm font-bold text-gray-700">1. Metode Pembayaran</span>
                                     </div>
-                                    <form action="{{ route('rental.pelunasan', $rental->id) }}" method="POST"
-                                        enctype="multipart/form-data" class="space-y-3">
-                                        @csrf
-
-                                        <input type="hidden" name="nominal_pelunasan" value="{{ $sisaPelunasan }}">
-
-                                        <div class="upload-box p-3">
-                                            <label class="block text-xs font-semibold text-gray-600 mb-1">
-                                                Upload Bukti Pelunasan
-                                            </label>
-
-                                            <input type="file" name="bukti_pelunasan" required
-                                                class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white">
+                                    @if($rental->metode_pembayaran)
+                                        <span class="text-xs px-2 py-1 rounded-full bg-green-100 text-green-600 font-semibold">
+                                            <i class="fa fa-check-circle"></i> Tersimpan
+                                        </span>
+                                    @else
+                                        <span class="text-xs px-2 py-1 rounded-full bg-gray-100 text-gray-500">
+                                            <i class="fa fa-circle"></i> Belum Diisi
+                                        </span>
+                                    @endif
+                                </div>
+                                <div class="p-4">
+                                    @if($rental->metode_pembayaran)
+                                        {{-- READ ONLY --}}
+                                        <div class="bg-green-50 border border-green-200 rounded-lg px-4 py-3 flex items-center gap-3">
+                                            <i class="fa fa-lock text-green-600 text-lg"></i>
+                                            <div class="flex-1">
+                                                <p class="text-xs text-green-600 font-semibold mb-0.5">Tersimpan:</p>
+                                                <p class="text-sm font-bold text-gray-800">{{ strtoupper($rental->metode_pembayaran) }}</p>
+                                            </div>
                                         </div>
+                                    @else
+                                        {{-- INPUT --}}
+                                        <select name="metode_pembayaran" class="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-sm bg-white">
+                                            <option value="">-- Pilih Metode Pembayaran --</option>
+                                            <option value="tunai">Tunai</option>
+                                            <option value="transfer">Transfer</option>
+                                        </select>
+                                    @endif
+                                </div>
+                            </div>
 
-                                        <button type="submit"
-                                            class="btn-modern w-full inline-flex items-center justify-center gap-1.5 bg-green-600 hover:bg-green-700 text-white text-sm py-2.5 shadow-sm">
-                                            <i class="fa fa-upload text-xs"></i>
-                                            Upload Pelunasan
-                                        </button>
-                                    </form>
-                                @endif
-                            @elseif(empty($rental->bukti_pelunasan))
-                                <div class="flex flex-col items-center gap-2 py-4 bg-gray-50 rounded-xl">
-                                    <i class="fa fa-image text-gray-300 text-xl"></i>
-                                    <p class="text-xs text-gray-400">Belum upload bukti pelunasan</p>
+                            {{-- 2. JENIS PEMBAYARAN & BUKTI --}}
+                            <div class="border border-gray-200 rounded-xl overflow-hidden">
+                                <div class="bg-gray-50 px-4 py-2.5 flex items-center justify-between border-b border-gray-200">
+                                    <div class="flex items-center gap-2">
+                                        <i class="fa fa-money-bill-wave text-green-500"></i>
+                                        <span class="text-sm font-bold text-gray-700">2. Jenis Pembayaran & Bukti Transfer</span>
+                                    </div>
+                                    @if($rental->jenis_pembayaran && ($rental->bukti_lunas || $rental->bukti_dp))
+                                        <span class="text-xs px-2 py-1 rounded-full bg-green-100 text-green-600 font-semibold">
+                                            <i class="fa fa-check-circle"></i> Tersimpan
+                                        </span>
+                                    @else
+                                        <span class="text-xs px-2 py-1 rounded-full bg-gray-100 text-gray-500">
+                                            <i class="fa fa-circle"></i> Belum Diisi
+                                        </span>
+                                    @endif
+                                </div>
+                                <div class="p-4">
+                                    @if($rental->jenis_pembayaran)
+                                        {{-- READ ONLY --}}
+                                        <div class="space-y-3">
+                                            <div class="bg-green-50 border border-green-200 rounded-lg px-4 py-3">
+                                                <p class="text-xs text-green-600 font-semibold mb-0.5">Jenis: <span class="text-sm font-bold text-gray-800">{{ strtoupper($rental->jenis_pembayaran) }}</span></p>
+                                            </div>
+                                            @if($rental->jenis_pembayaran === 'lunas' && $rental->bukti_lunas)
+                                                <div class="bg-white border border-gray-200 rounded-lg p-3">
+                                                    <p class="text-xs font-bold text-green-600 mb-2">Bukti Lunas:</p>
+                                                    <button type="button" onclick="openSlideshow([{path:'{{ asset($rental->bukti_lunas) }}', name:'{{ basename($rental->bukti_lunas) }}'}], 0)" class="proof-link">
+                                                        <i class="bi bi-image"></i> {{ basename($rental->bukti_lunas) }}
+                                                    </button>
+                                                </div>
+                                            @endif
+                                            @if($rental->jenis_pembayaran === 'dp')
+                                                @if($rental->nominal_dp)
+                                                    <div class="bg-blue-50 border border-blue-200 rounded-lg px-4 py-3">
+                                                        <p class="text-xs text-blue-600 mb-1">Nominal DP: <span class="text-sm font-bold text-blue-700">Rp {{ number_format($rental->nominal_dp, 0, ',', '.') }}</span></p>
+                                                    </div>
+                                                @endif
+                                                @if($rental->bukti_dp)
+                                                    <div class="bg-white border border-gray-200 rounded-lg p-3">
+                                                        <p class="text-xs font-bold text-blue-600 mb-2">Bukti DP:</p>
+                                                        <button type="button" onclick="openSlideshow([{path:'{{ asset($rental->bukti_dp) }}', name:'{{ basename($rental->bukti_dp) }}'}], 0)" class="proof-link">
+                                                            <i class="bi bi-image"></i> {{ basename($rental->bukti_dp) }}
+                                                        </button>
+                                                    </div>
+                                                @endif
+                                                
+                                                {{-- Bukti Pelunasan --}}
+                                                @if($rental->bukti_pelunasan)
+                                                    <div class="bg-white border border-green-200 rounded-lg p-3">
+                                                        <p class="text-xs font-bold text-green-600 mb-2"><i class="fa fa-check-circle"></i> Bukti Pelunasan:</p>
+                                                        <button type="button" onclick="openSlideshow([{path:'{{ asset($rental->bukti_pelunasan) }}', name:'{{ basename($rental->bukti_pelunasan) }}'}], 0)" class="proof-link">
+                                                            <i class="bi bi-image"></i> {{ basename($rental->bukti_pelunasan) }}
+                                                        </button>
+                                                        @if($rental->nominal_pelunasan)
+                                                            <p class="text-xs text-green-600 mt-2">Nominal: Rp {{ number_format($rental->nominal_pelunasan, 0, ',', '.') }}</p>
+                                                        @endif
+                                                    </div>
+                                                @else
+                                                    {{-- Info: Pelunasan bisa diupload di section bawah --}}
+                                                    <div class="bg-yellow-50 border border-yellow-200 rounded-lg px-4 py-3">
+                                                        <div class="flex items-center gap-3">
+                                                            <i class="fa fa-arrow-down text-yellow-600 text-xl"></i>
+                                                            <div class="flex-1">
+                                                                <p class="text-xs font-bold text-yellow-700 mb-1"><i class="fa fa-exclamation-triangle"></i> Pelunasan Belum Diupload</p>
+                                                                @php $sisaPelunasan = $rental->total_biaya - ($rental->nominal_dp ?? 0); @endphp
+                                                                <p class="text-xs text-gray-600">Sisa: <span class="font-bold text-red-600">Rp {{ number_format($sisaPelunasan, 0, ',', '.') }}</span></p>
+                                                                <p class="text-xs text-blue-600 mt-1"><i class="fa fa-info-circle"></i> Scroll ke bawah untuk upload pelunasan</p>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                @endif
+                                            @endif
+                                        </div>
+                                    @else
+                                        {{-- INPUT --}}
+                                        <div class="space-y-3">
+                                            <div>
+                                                <label class="block text-xs font-semibold text-gray-700 mb-1.5">Jenis Pembayaran</label>
+                                                <select name="jenis_pembayaran" id="jenis_pembayaran_select" class="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-sm bg-white">
+                                                    <option value="">-- Pilih Jenis --</option>
+                                                    <option value="lunas">Lunas</option>
+                                                    <option value="dp">DP (Down Payment)</option>
+                                                </select>
+                                            </div>
+
+                                            {{-- Nominal DP --}}
+                                            <div id="nominal_dp_wrapper" style="display: none;">
+                                                <label class="block text-xs font-semibold text-gray-700 mb-1.5">Nominal DP</label>
+                                                <input type="number" name="nominal_dp" id="nominal_dp_input" placeholder="Masukkan nominal DP" class="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-sm bg-white">
+                                                <p class="text-xs text-gray-500 mt-1">Total biaya: Rp {{ number_format($rental->total_biaya, 0, ',', '.') }}</p>
+                                            </div>
+
+                                            {{-- Upload Bukti Lunas --}}
+                                            <div id="bukti_lunas_wrapper" style="display: none;">
+                                                <label class="block text-xs font-semibold text-gray-700 mb-1.5">Upload Bukti Lunas</label>
+                                                <input type="file" name="bukti_lunas" id="bukti_lunas_input" accept="image/*,application/pdf" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white">
+                                            </div>
+
+                                            {{-- Upload Bukti DP --}}
+                                            <div id="bukti_dp_wrapper" style="display: none;">
+                                                <label class="block text-xs font-semibold text-gray-700 mb-1.5">Upload Bukti DP</label>
+                                                <input type="file" name="bukti_dp" id="bukti_dp_input" accept="image/*,application/pdf" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white">
+                                            </div>
+
+                                            {{-- Upload Bukti Pelunasan (untuk DP) --}}
+                                            <div id="bukti_pelunasan_wrapper" style="display: none;">
+                                                <label class="block text-xs font-semibold text-gray-700 mb-1.5">Upload Bukti Pelunasan (opsional)</label>
+                                                <input type="file" name="bukti_pelunasan" id="bukti_pelunasan_input" accept="image/*,application/pdf" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white">
+                                                <p class="text-xs text-gray-500 mt-1">Upload jika pelunasan sudah selesai</p>
+                                            </div>
+                                        </div>
+                                    @endif
+                                </div>
+                            </div>
+
+                            {{-- 3. INVOICE --}}
+                            <div class="border border-gray-200 rounded-xl overflow-hidden">
+                                <div class="bg-gray-50 px-4 py-2.5 flex items-center justify-between border-b border-gray-200">
+                                    <div class="flex items-center gap-2">
+                                        <i class="fa fa-file-invoice text-indigo-500"></i>
+                                        <span class="text-sm font-bold text-gray-700">3. Invoice</span>
+                                    </div>
+                                    @if($rental->invoice)
+                                        <span class="text-xs px-2 py-1 rounded-full bg-green-100 text-green-600 font-semibold">
+                                            <i class="fa fa-check-circle"></i> Tersimpan
+                                        </span>
+                                    @else
+                                        <span class="text-xs px-2 py-1 rounded-full bg-gray-100 text-gray-500">
+                                            <i class="fa fa-circle"></i> Belum Diisi
+                                        </span>
+                                    @endif
+                                </div>
+                                <div class="p-4">
+                                    @if($rental->invoice)
+                                        <div class="bg-white border border-gray-200 rounded-lg p-3">
+                                            <p class="text-xs font-bold text-indigo-600 mb-2">File Invoice:</p>
+                                            <button type="button" onclick="openSlideshow([{path:'{{ asset($rental->invoice) }}', name:'{{ basename($rental->invoice) }}'}], 0)" class="proof-link">
+                                                <i class="bi bi-image"></i> {{ basename($rental->invoice) }}
+                                            </button>
+                                        </div>
+                                    @else
+                                        <div>
+                                            <label class="block text-xs font-semibold text-gray-700 mb-1.5">Upload Invoice</label>
+                                            <input type="file" name="invoice" accept="image/*,application/pdf" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white">
+                                            <p class="text-xs text-gray-400 mt-1">Format: JPG, PNG, PDF (Max 5MB)</p>
+                                        </div>
+                                    @endif
+                                </div>
+                            </div>
+
+                            {{-- 4. SURAT KELAYAKAN --}}
+                            <div class="border border-gray-200 rounded-xl overflow-hidden">
+                                <div class="bg-gray-50 px-4 py-2.5 flex items-center justify-between border-b border-gray-200">
+                                    <div class="flex items-center gap-2">
+                                        <i class="fa fa-file-shield text-teal-500"></i>
+                                        <span class="text-sm font-bold text-gray-700">4. Surat Kelayakan</span>
+                                    </div>
+                                    @if($rental->kelayakan)
+                                        <span class="text-xs px-2 py-1 rounded-full bg-green-100 text-green-600 font-semibold">
+                                            <i class="fa fa-check-circle"></i> Tersimpan
+                                        </span>
+                                    @else
+                                        <span class="text-xs px-2 py-1 rounded-full bg-gray-100 text-gray-500">
+                                            <i class="fa fa-circle"></i> Belum Diisi
+                                        </span>
+                                    @endif
+                                </div>
+                                <div class="p-4">
+                                    @if($rental->kelayakan)
+                                        <div class="bg-white border border-gray-200 rounded-lg p-3">
+                                            <p class="text-xs font-bold text-teal-600 mb-2">File Kelayakan:</p>
+                                            <button type="button" onclick="openSlideshow([{path:'{{ asset($rental->kelayakan) }}', name:'{{ basename($rental->kelayakan) }}'}], 0)" class="proof-link">
+                                                <i class="bi bi-image"></i> {{ basename($rental->kelayakan) }}
+                                            </button>
+                                        </div>
+                                    @else
+                                        <div>
+                                            <label class="block text-xs font-semibold text-gray-700 mb-1.5">Upload Surat Kelayakan</label>
+                                            <input type="file" name="kelayakan" accept="image/*,application/pdf" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white">
+                                            <p class="text-xs text-gray-400 mt-1">Format: JPG, PNG, PDF (Max 5MB)</p>
+                                        </div>
+                                    @endif
+                                </div>
+                            </div>
+
+                            {{-- TOMBOL SIMPAN (hanya muncul jika masih ada yang belum diisi) --}}
+                            @if(!$allFilled)
+                                <div class="pt-2">
+                                    <button type="submit" class="w-full inline-flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm py-3 rounded-lg font-bold shadow-sm transition-colors">
+                                        <i class="fa fa-save"></i> Simpan Data Yang Diisi
+                                    </button>
+                                    <p class="text-xs text-gray-500 mt-2 text-center italic">
+                                        <i class="fa fa-info-circle"></i> Isi yang diperlukan saja, yang sudah disimpan tidak akan berubah
+                                    </p>
                                 </div>
                             @endif
+
                         </div>
-                    @endif
+                    </form>
+
+                    {{-- JavaScript untuk toggle jenis pembayaran --}}
+                    <script>
+                        document.addEventListener('DOMContentLoaded', function() {
+                            const jenisSelect = document.getElementById('jenis_pembayaran_select');
+                            if (!jenisSelect) return;
+
+                            jenisSelect.addEventListener('change', function() {
+                                const jenis = this.value;
+                                const nominalDpWrapper = document.getElementById('nominal_dp_wrapper');
+                                const buktiLunasWrapper = document.getElementById('bukti_lunas_wrapper');
+                                const buktiDpWrapper = document.getElementById('bukti_dp_wrapper');
+                                const buktiPelunasanWrapper = document.getElementById('bukti_pelunasan_wrapper');
+                                const nominalDpInput = document.getElementById('nominal_dp_input');
+                                const buktiLunasInput = document.getElementById('bukti_lunas_input');
+                                const buktiDpInput = document.getElementById('bukti_dp_input');
+
+                                if (jenis === 'lunas') {
+                                    nominalDpWrapper.style.display = 'none';
+                                    buktiDpWrapper.style.display = 'none';
+                                    buktiPelunasanWrapper.style.display = 'none';
+                                    buktiLunasWrapper.style.display = 'block';
+                                    if (nominalDpInput) nominalDpInput.removeAttribute('required');
+                                    if (buktiDpInput) buktiDpInput.removeAttribute('required');
+                                    if (buktiLunasInput) buktiLunasInput.setAttribute('required', 'required');
+                                } else if (jenis === 'dp') {
+                                    nominalDpWrapper.style.display = 'block';
+                                    buktiDpWrapper.style.display = 'block';
+                                    buktiPelunasanWrapper.style.display = 'block';
+                                    buktiLunasWrapper.style.display = 'none';
+                                    if (nominalDpInput) nominalDpInput.setAttribute('required', 'required');
+                                    if (buktiDpInput) buktiDpInput.setAttribute('required', 'required');
+                                    if (buktiLunasInput) buktiLunasInput.removeAttribute('required');
+                                } else {
+                                    nominalDpWrapper.style.display = 'none';
+                                    buktiLunasWrapper.style.display = 'none';
+                                    buktiDpWrapper.style.display = 'none';
+                                    buktiPelunasanWrapper.style.display = 'none';
+                                    if (nominalDpInput) nominalDpInput.removeAttribute('required');
+                                    if (buktiLunasInput) buktiLunasInput.removeAttribute('required');
+                                    if (buktiDpInput) buktiDpInput.removeAttribute('required');
+                                }
+                            });
+                        });
+                    </script>
 
                 </div>
 
-                {{-- DOKUMEN PENDUKUNG (Invoice & Kelayakan) --}}
-                <div class="section-card">
-                    <div class="section-header">
-                        <div class="flex items-center gap-3">
-                            <div class="section-icon bg-indigo-100 text-indigo-600">
-                                <i class="fa fa-folder-open"></i>
-                            </div>
-                            <div>
-                                <h2 class="font-bold text-gray-800 text-sm">Dokumen Pendukung</h2>
-                                <p class="text-xs text-gray-400">Invoice & Surat Kelayakan</p>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="px-5 py-4 space-y-4">
-                        {{-- Invoice --}}
-                        <div>
-                            <p class="text-xs font-bold text-indigo-600 mb-2 flex items-center gap-1">
-                                <i class="fa fa-file-invoice"></i> Invoice
-                            </p>
-                            @if ($rental->invoice)
-                                <button type="button"
-                                    onclick="openSlideshow([{path:'{{ asset($rental->invoice) }}', name:'{{ basename($rental->invoice) }}'}], 0)"
-                                    class="proof-link inline-flex items-center gap-1.5">
-                                    <i class="bi bi-image"></i> {{ basename($rental->invoice) }}
-                                </button>
-                                <p class="text-xs text-gray-400 mt-1">Klik untuk perbesar</p>
-                            @else
-                                <div class="flex flex-col items-center gap-2 py-4 bg-gray-50 rounded-xl">
-                                    <i class="fa fa-image text-gray-300 text-xl"></i>
-                                    <p class="text-xs text-gray-400">Belum upload invoice</p>
+                {{-- FORM PELUNASAN (TERPISAH, HANYA MUNCUL JIKA DP BELUM LUNAS) --}}
+                @if($rental->jenis_pembayaran === 'dp' && $rental->bukti_dp && !$rental->bukti_pelunasan)
+                    <div class="section-card">
+                        <div class="section-header">
+                            <div class="flex items-center gap-3">
+                                <div class="section-icon bg-yellow-100 text-yellow-600">
+                                    <i class="fa fa-exclamation-triangle"></i>
                                 </div>
-                            @endif
+                                <div>
+                                    <h2 class="font-bold text-gray-800 text-sm">Upload Pelunasan</h2>
+                                    <p class="text-xs text-gray-400">Sisa pembayaran dari DP</p>
+                                </div>
+                            </div>
+                            <span class="text-xs px-2 py-1 rounded-full bg-red-100 text-red-600 font-semibold">
+                                <i class="fa fa-clock"></i> Menunggu Pelunasan
+                            </span>
                         </div>
 
-                        {{-- Surat Kelayakan --}}
-                        <div>
-                            <p class="text-xs font-bold text-teal-600 mb-2 flex items-center gap-1">
-                                <i class="fa fa-file-shield"></i> Surat Kelayakan
-                            </p>
-                            @if ($rental->kelayakan)
-                                <button type="button"
-                                    onclick="openSlideshow([{path:'{{ asset($rental->kelayakan) }}', name:'{{ basename($rental->kelayakan) }}'}], 0)"
-                                    class="proof-link inline-flex items-center gap-1.5">
-                                    <i class="bi bi-image"></i> {{ basename($rental->kelayakan) }}
-                                </button>
-                                <p class="text-xs text-gray-400 mt-1">Klik untuk perbesar</p>
-                            @else
-                                <div class="flex flex-col items-center gap-2 py-4 bg-gray-50 rounded-xl">
-                                    <i class="fa fa-image text-gray-300 text-xl"></i>
-                                    <p class="text-xs text-gray-400">Belum upload surat kelayakan</p>
+                        <div class="p-5">
+                            @php $sisaPelunasan = $rental->total_biaya - ($rental->nominal_dp ?? 0); @endphp
+                            
+                            <div class="bg-gradient-to-r from-red-50 to-orange-50 border border-red-200 rounded-xl p-4 mb-4">
+                                <div class="flex items-center gap-3 mb-3">
+                                    <div class="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center">
+                                        <i class="fa fa-money-bill-wave text-red-600 text-xl"></i>
+                                    </div>
+                                    <div class="flex-1">
+                                        <p class="text-xs text-red-600 font-semibold mb-1">Sisa Tagihan</p>
+                                        <p class="text-2xl font-black text-red-700">Rp {{ number_format($sisaPelunasan, 0, ',', '.') }}</p>
+                                    </div>
                                 </div>
-                            @endif
+                                <div class="grid grid-cols-2 gap-2 text-xs">
+                                    <div class="bg-white bg-opacity-50 rounded-lg px-3 py-2">
+                                        <p class="text-gray-600 mb-0.5">Total Biaya</p>
+                                        <p class="font-bold text-gray-800">Rp {{ number_format($rental->total_biaya, 0, ',', '.') }}</p>
+                                    </div>
+                                    <div class="bg-white bg-opacity-50 rounded-lg px-3 py-2">
+                                        <p class="text-gray-600 mb-0.5">DP Dibayar</p>
+                                        <p class="font-bold text-green-600">Rp {{ number_format($rental->nominal_dp ?? 0, 0, ',', '.') }}</p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <form action="{{ route('rental.updatePelunasan', $rental->id) }}" method="POST" enctype="multipart/form-data" class="space-y-4">
+                                @csrf
+                                <input type="hidden" name="nominal_pelunasan" value="{{ $sisaPelunasan }}">
+                                
+                                <div>
+                                    <label class="block text-sm font-bold text-gray-700 mb-2">
+                                        <i class="fa fa-file-upload"></i> Upload Bukti Pelunasan
+                                    </label>
+                                    <p class="text-xs text-blue-600 mb-2 bg-blue-50 border border-blue-200 rounded-lg px-3 py-2">
+                                        <i class="fa fa-info-circle"></i> 
+                                        <strong>Nominal Pelunasan yang akan dikirim ke Cashflow:</strong> 
+                                        <span class="font-bold text-blue-700">Rp {{ number_format($sisaPelunasan, 0, ',', '.') }}</span>
+                                    </p>
+                                    <input type="file" 
+                                           name="bukti_pelunasan" 
+                                           required 
+                                           accept="image/*,application/pdf" 
+                                           class="w-full border-2 border-gray-300 hover:border-green-400 focus:border-green-500 focus:ring-2 focus:ring-green-200 rounded-xl px-4 py-3 text-sm bg-white transition-all">
+                                    <p class="text-xs text-gray-500 mt-2"><i class="fa fa-info-circle"></i> Format: JPG, PNG, PDF (Max 5MB)</p>
+                                </div>
+
+                                <button type="submit" class="w-full inline-flex items-center justify-center gap-3 bg-gradient-to-r from-green-600 to-green-700 hover:from-green-700 hover:to-green-800 text-white text-sm font-bold py-3.5 rounded-xl shadow-lg hover:shadow-xl transition-all">
+                                    <i class="fa fa-check-circle text-lg"></i> 
+                                    <span>Konfirmasi Pelunasan</span>
+                                </button>
+                            </form>
                         </div>
                     </div>
-                </div>
+                @endif
 
                 {{-- UPDATE STATUS (dipindah ke bawah Bukti Pembayaran, kolom kanan) --}}
                 <div class="section-card">
@@ -833,85 +1685,92 @@
                     <div class="px-5 py-4 space-y-3">
 
                         @if ($rental->status == 'selesai')
-                            <div
-                                class="flex items-center gap-3 bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-xl">
+                            <div class="flex items-center gap-3 bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-xl">
                                 <i class="fa fa-check-circle text-green-500 text-lg"></i>
                                 <p class="text-sm font-semibold">Rental sudah selesai</p>
                             </div>
                         @elseif($rental->status == 'batal')
-                            <div
-                                class="flex items-center gap-3 bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-xl">
+                            <div class="flex items-center gap-3 bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-xl">
                                 <i class="fa fa-times-circle text-red-500 text-lg"></i>
                                 <p class="text-sm font-semibold">Rental telah dibatalkan</p>
                             </div>
                         @else
-                            {{-- Pending → BOOKING --}}
-                            @if ($rental->status == 'Pending')
-                                @php
-                                    $sudahBayarKonfirmasi =
-                                        ($rental->jenis_pembayaran == 'lunas' && $rental->bukti_lunas) ||
-                                        ($rental->jenis_pembayaran == 'dp' && $rental->bukti_dp);
-                                @endphp
-                                @if ($sudahBayarKonfirmasi)
-                                    <form action="{{ route('rental.updateStatus', $rental->id) }}" method="POST">
-                                        @csrf
-                                        <input type="hidden" name="status" value="booking">
-                                        <button type="submit"
-                                            class="btn-modern w-full inline-flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white text-sm py-2.5 shadow-sm">
-                                            <i class="bi bi-calendar-check"></i> Konfirmasi Booking
-                                        </button>
-                                    </form>
-                                @else
-                                    <div
-                                        class="flex items-start gap-3 bg-yellow-50 border border-yellow-200 text-yellow-700 px-4 py-3 rounded-xl">
-                                        <i class="fa fa-exclamation-triangle mt-0.5 flex-shrink-0"></i>
-                                        <p class="text-xs">Upload bukti pembayaran terlebih dahulu sebelum konfirmasi
-                                            booking.</p>
-                                    </div>
-                                @endif
-                            @endif
+                            {{-- Validasi Kelengkapan Dokumen untuk Selesai --}}
+                            @php
+                                $readyToFinish = true;
+                                $missingDocs = [];
+                                
+                                if (!$rental->metode_pembayaran) { $missingDocs[] = 'Metode Pembayaran'; $readyToFinish = false; }
+                                if (!$rental->jenis_pembayaran) { $missingDocs[] = 'Jenis Pembayaran'; $readyToFinish = false; }
+                                
+                                if ($rental->jenis_pembayaran === 'lunas' && !$rental->bukti_lunas) {
+                                    $missingDocs[] = 'Bukti Lunas';
+                                    $readyToFinish = false;
+                                }
+                                if ($rental->jenis_pembayaran === 'dp') {
+                                    if (!$rental->bukti_dp) { $missingDocs[] = 'Bukti DP'; $readyToFinish = false; }
+                                    if (!$rental->bukti_pelunasan) { $missingDocs[] = 'Bukti Pelunasan'; $readyToFinish = false; }
+                                }
+                                
+                                if (!$rental->invoice) { $missingDocs[] = 'Invoice'; $readyToFinish = false; }
+                                if (!$rental->kelayakan) { $missingDocs[] = 'Surat Kelayakan'; $readyToFinish = false; }
+                            @endphp
 
                             {{-- BOOKING → AKTIF --}}
                             @if ($rental->status == 'booking')
-                                <form action="{{ route('rental.updateStatus', $rental->id) }}" method="POST">
-                                    @csrf
-                                    <input type="hidden" name="status" value="aktif">
-                                    <button type="submit"
-                                        class="btn-modern w-full inline-flex items-center justify-center gap-2 bg-green-600 hover:bg-green-700 text-white text-sm py-2.5 shadow-sm">
-                                        <i class="bi bi-check-circle"></i> Aktifkan Rental
-                                    </button>
-                                </form>
+                                @if($rental->metode_pembayaran && $rental->jenis_pembayaran)
+                                    <form action="{{ route('rental.updateStatus', $rental->id) }}" method="POST">
+                                        @csrf
+                                        <input type="hidden" name="status" value="aktif">
+                                        <button type="submit" class="btn-modern w-full inline-flex items-center justify-center gap-2 bg-green-600 hover:bg-green-700 text-white text-sm py-2.5 shadow-sm">
+                                            <i class="bi bi-check-circle"></i> Aktifkan Rental
+                                        </button>
+                                    </form>
+                                @else
+                                    <div class="flex items-start gap-3 bg-yellow-50 border border-yellow-200 text-yellow-700 px-4 py-3 rounded-xl">
+                                        <i class="fa fa-exclamation-triangle mt-0.5 flex-shrink-0"></i>
+                                        <p class="text-xs">Lengkapi data pembayaran terlebih dahulu sebelum mengaktifkan rental.</p>
+                                    </div>
+                                @endif
                             @endif
 
                             {{-- AKTIF → SELESAI --}}
                             @if ($rental->status == 'aktif')
-                                @if ($rental->jenis_pembayaran == 'dp' && !$rental->bukti_pelunasan)
-                                    <div
-                                        class="flex items-start gap-3 bg-yellow-50 border border-yellow-200 text-yellow-700 px-4 py-3 rounded-xl">
-                                        <i class="fa fa-exclamation-triangle mt-0.5 flex-shrink-0"></i>
-                                        <p class="text-xs">Upload bukti pelunasan terlebih dahulu sebelum menyelesaikan
-                                            rental.</p>
-                                    </div>
-                                @else
+                                @if($readyToFinish)
                                     <form action="{{ route('rental.updateStatus', $rental->id) }}" method="POST">
                                         @csrf
                                         <input type="hidden" name="status" value="selesai">
-                                        <button type="submit"
-                                            class="btn-modern w-full inline-flex items-center justify-center gap-2 bg-gray-800 hover:bg-gray-900 text-white text-sm py-2.5 shadow-sm">
+                                        <button type="submit" class="btn-modern w-full inline-flex items-center justify-center gap-2 bg-gray-800 hover:bg-gray-900 text-white text-sm py-2.5 shadow-sm">
                                             <i class="bi bi-flag"></i> Selesaikan Rental
                                         </button>
                                     </form>
+                                @else
+                                    <div class="bg-red-50 border border-red-200 rounded-xl p-4">
+                                        <div class="flex items-start gap-3 mb-3">
+                                            <i class="fa fa-exclamation-circle text-red-500 mt-0.5 flex-shrink-0"></i>
+                                            <div class="flex-1">
+                                                <p class="text-sm font-bold text-red-700">Belum Bisa Diselesaikan</p>
+                                                <p class="text-xs text-red-600 mt-1">Lengkapi dokumen berikut:</p>
+                                            </div>
+                                        </div>
+                                        <ul class="space-y-1 ml-6">
+                                            @foreach($missingDocs as $doc)
+                                                <li class="text-xs text-red-600 flex items-center gap-2">
+                                                    <i class="fa fa-times-circle text-[10px]"></i>
+                                                    {{ $doc }}
+                                                </li>
+                                            @endforeach
+                                        </ul>
+                                    </div>
                                 @endif
                             @endif
 
                             {{-- BATALKAN --}}
-                            @if (in_array($rental->status, ['Pending', 'booking', 'aktif']))
-                                <form action="{{ route('rental.updateStatus', $rental->id) }}" method="POST"
-                                    onsubmit="return confirm('Yakin ingin membatalkan rental ini?')">
+                            @if (in_array($rental->status, ['booking', 'aktif']))
+                                <form action="{{ route('rental.updateStatus', $rental->id) }}" method="POST" onsubmit="return confirm('Yakin ingin membatalkan rental ini?')">
                                     @csrf
                                     <input type="hidden" name="status" value="batal">
-                                    <button type="submit"
-                                        class="btn-modern w-full inline-flex items-center justify-center gap-2 bg-red-50 hover:bg-red-100 text-red-600 text-sm py-2.5 border border-red-200">
+                                    <button type="submit" class="btn-modern w-full inline-flex items-center justify-center gap-2 bg-red-50 hover:bg-red-100 text-red-600 text-sm py-2.5 border border-red-200">
                                         <i class="bi bi-x-circle"></i> Batalkan Rental
                                     </button>
                                 </form>
@@ -921,10 +1780,11 @@
                     </div>
                 </div>
 
-            </div>
+            </div> {{-- Close RIGHT COLUMN .space-y-6 --}}
 
-        </div>
-    </div>
+        </div> {{-- Close MAIN GRID .final-grid-container --}}
+
+    </div> {{-- Close .space-y-6.pb-8 wrapper @section('content') --}}
 
     {{-- ── POPUP ALERT ──────────────────────────────────────── --}}
     @if (session('success') || session('error') || $errors->any())
@@ -967,7 +1827,9 @@
             </div>
         </div>
     @endif
+@endsection
 
+@push('scripts')
     <script>
         (function() {
             var o = document.getElementById('alertOverlay');
@@ -1000,6 +1862,94 @@
                 const sisa = totalBiaya - dp;
                 pelunasanInput.value = (sisa > 0 ? sisa : 0);
             }
+
+            // Auto-calculate Total Biaya Sopir (INCLUDING harga_zona)
+            const inputHargaZona = document.querySelector('input[name="harga_zona"]');
+            const inputBensin = document.querySelector('input[name="biaya_bensin"]');
+            const inputTol = document.querySelector('input[name="biaya_toll"]');
+            const inputParkir = document.querySelector('input[name="biaya_parkir"]');
+            const inputMakan = document.querySelector('input[name="uang_makan"]');
+            const displayTotal = document.getElementById('totalBiayaSopirDisplay');
+            
+            if (inputHargaZona && inputBensin && inputTol && inputParkir && inputMakan && displayTotal) {
+                function hitungTotalSopir() {
+                    const hargaZona = parseInt(inputHargaZona.value) || 0;
+                    const bensin = parseInt(inputBensin.value) || 0;
+                    const tol = parseInt(inputTol.value) || 0;
+                    const parkir = parseInt(inputParkir.value) || 0;
+                    const makan = parseInt(inputMakan.value) || 0;
+                    
+                    const total = hargaZona + bensin + tol + parkir + makan;
+                    displayTotal.textContent = 'Rp ' + total.toLocaleString('id-ID');
+                }
+                
+                inputHargaZona.addEventListener('input', hitungTotalSopir);
+                inputBensin.addEventListener('input', hitungTotalSopir);
+                inputTol.addEventListener('input', hitungTotalSopir);
+                inputParkir.addEventListener('input', hitungTotalSopir);
+                inputMakan.addEventListener('input', hitungTotalSopir);
+                
+                // Trigger calculation saat halaman load (untuk memastikan nilai awal)
+                hitungTotalSopir();
+            }
         });
+
+        // Toggle Edit Total Biaya Form
+        function toggleEditTotalBiaya() {
+            const displayDiv = document.getElementById('totalBiayaDisplay');
+            const formDiv = document.getElementById('editTotalBiayaForm');
+            
+            if (formDiv.style.display === 'none') {
+                formDiv.style.display = 'block';
+            } else {
+                formDiv.style.display = 'none';
+            }
+        }
+
+        // Toggle Biaya Tambahan Fields (EXCLUDE checkbox)
+        const checkboxBiayaSopirAktif = document.getElementById('biaya_sopir_aktif');
+        if (checkboxBiayaSopirAktif) {
+            checkboxBiayaSopirAktif.addEventListener('change', function() {
+                const isAktif = this.checked;
+                const biayaTambahanFields = document.querySelectorAll('.biaya-tambahan-field');
+                const requiredStars = document.querySelectorAll('.required-if-aktif');
+                const biayaInputs = [
+                    document.querySelector('.biaya-bensin-input'),
+                    document.querySelector('.biaya-toll-input'),
+                    document.querySelector('.biaya-parkir-input'),
+                    document.querySelector('.uang-makan-input')
+                ];
+
+                if (isAktif) {
+                    // AKTIF: Show all fields, make required
+                    biayaTambahanFields.forEach(field => {
+                        field.style.display = 'block';
+                    });
+                    requiredStars.forEach(star => {
+                        star.style.display = 'inline';
+                    });
+                    biayaInputs.forEach(input => {
+                        if (input) input.setAttribute('required', 'required');
+                    });
+                } else {
+                    // NONAKTIF: Hide fields, remove required, reset values to 0
+                    biayaTambahanFields.forEach(field => {
+                        field.style.display = 'none';
+                    });
+                    requiredStars.forEach(star => {
+                        star.style.display = 'none';
+                    });
+                    biayaInputs.forEach(input => {
+                        if (input) {
+                            input.removeAttribute('required');
+                            input.value = 0;
+                        }
+                    });
+                }
+            });
+
+            // Trigger on page load
+            checkboxBiayaSopirAktif.dispatchEvent(new Event('change'));
+        }
     </script>
-@endsection
+@endpush

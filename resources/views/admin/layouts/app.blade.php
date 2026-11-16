@@ -648,6 +648,10 @@
                                     class="nav-link flex items-center gap-3 px-4 py-2.5 rounded-lg text-sidebar-text hover:bg-sidebar-hover hover:text-white transition-all font-medium">
                                     <i class="bi bi-people-fill w-4 text-center shrink-0"></i> Pelanggan
                                 </a>
+                                <a href="/admin/sopir"
+                                    class="nav-link flex items-center gap-3 px-4 py-2.5 rounded-lg text-sidebar-text hover:bg-sidebar-hover hover:text-white transition-all font-medium">
+                                    <i class="bi bi-person-badge w-4 text-center shrink-0"></i> Data Sopir
+                                </a>
                                 <a href="/admin/rental"
                                     class="nav-link flex items-center gap-3 px-4 py-2.5 rounded-lg text-sidebar-text hover:bg-sidebar-hover hover:text-white transition-all font-medium">
                                     <i class="bi bi-calendar2-check-fill w-4 text-center shrink-0"></i> Booking

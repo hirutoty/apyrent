@@ -13,6 +13,7 @@ class Rental extends Model
     protected $table = 'rentals';
 
     protected $fillable = [
+        'no_rental',
         'user_id',
         'kendaraan_id',
         'member_id',
@@ -52,6 +53,22 @@ class Rental extends Model
 
         'status_pembayaran',
         'status',
+        
+        // New fields for sopir feature
+        'status_kunci',
+        'sopir_id',
+        'status_sopir',
+        'status_pembookingan',
+        'biaya_sopir_aktif',
+        'zona',
+        'harga_zona',
+        'biaya_bensin',
+        'biaya_toll',
+        'biaya_parkir',
+        'uang_makan',
+        'total_biaya_sopir',
+        'tarif_sopir',
+        'lampiran_sopir',
     ];
 
     /*
@@ -109,4 +126,37 @@ class Rental extends Model
     {
         return $this->hasMany(DendaRental::class);
     }
+
+    /**
+     * Relasi ke Sopir
+     */
+    public function sopir()
+    {
+        return $this->belongsTo(Sopir::class, 'sopir_id');
+    }
+
+    /**
+     * Relasi ke Batas Zona (one to many)
+     */
+    public function batasZonas()
+    {
+        return $this->hasMany(BatasZona::class, 'rental_id');
+    }
+
+    /**
+     * Relasi ke Pembayaran Sopir
+     */
+    public function pembayaranSopir()
+    {
+        return $this->hasOne(PembayaranSopir::class, 'rental_id');
+    }
+
+    /**
+     * Cast lampiran sebagai array (JSON)
+     */
+    protected $casts = [
+        'lampiran' => 'array',
+        'lampiran_sopir' => 'array',
+        'tujuan_perjalanan' => 'string',
+    ];
 }
