@@ -856,6 +856,60 @@ class InvoicesController extends Controller
     {
         $invoice = Invoice::with(['periodes.remaks', 'kendaraan', 'kendaraans', 'penawaran.items', 'kontrak', 'penawarans', 'kontraks'])->findOrFail($id);
         $setting = Setting::first();
+        
+        // DEBUG: Log invoice details
+        \Log::info("Invoice ID: {$id}, Customer: {$invoice->customer_name}");
+        
+        // Cari rental terkait dengan prioritas:
+        // 1. Match kendaraan_id yang sama dengan invoice
+        // 2. Match customer_name
+        // 3. Rental terbaru yang aktif/selesai
+        $rental = null;
+        
+        // Kumpulkan kendaraan_ids dari invoice
+        $kendaraanIds = [];
+        if ($invoice->kendaraan_id) {
+            $kendaraanIds[] = $invoice->kendaraan_id;
+        }
+        foreach ($invoice->kendaraans as $kendaraan) {
+            $kendaraanIds[] = $kendaraan->id;
+        }
+        $kendaraanIds = array_unique($kendaraanIds);
+        
+        if (!empty($kendaraanIds) && $invoice->customer_name) {
+            // Prioritas 1: Match kendaraan + customer
+            $rental = \App\Models\Rental::with('member', 'kendaraan', 'sopir')
+                ->whereHas('member', function($q) use ($invoice) {
+                    $q->where('nama_pelanggan', $invoice->customer_name);
+                })
+                ->whereIn('kendaraan_id', $kendaraanIds)
+                ->whereIn('status', ['aktif', 'selesai', 'booking'])
+                ->orderByRaw("FIELD(status, 'aktif', 'selesai', 'booking')")
+                ->orderBy('id', 'desc')
+                ->first();
+        }
+        
+        // Fallback: hanya match customer (seperti kode lama)
+        if (!$rental && $invoice->customer_name) {
+            $rental = \App\Models\Rental::with('member', 'kendaraan', 'sopir')
+                ->whereHas('member', function($q) use ($invoice) {
+                    $q->where('nama_pelanggan', $invoice->customer_name);
+                })
+                ->whereIn('status', ['aktif', 'selesai', 'booking'])
+                ->orderBy('id', 'desc')
+                ->first();
+        }
+        
+        // DEBUG: Log rental details
+        if ($rental) {
+            \Log::info("Rental found - ID: {$rental->id}, Status: {$rental->status}, Driver: " . ($rental->nama_driver ?? 'NULL') . ", Biaya Driver: " . ($rental->biaya_driver ?? 0));
+            \Log::info("Zona: " . ($rental->harga_zona ?? 0) . ", Akomodasi: " . ($rental->harga_akomodasi ?? 0));
+            \Log::info("Uang Makan: " . ($rental->uang_makan ?? 0) . ", Bensin: " . ($rental->biaya_bensin ?? 0));
+            \Log::info("Tol: " . ($rental->biaya_toll ?? 0) . ", Parkir: " . ($rental->biaya_parkir ?? 0));
+        } else {
+            \Log::warning("Rental NOT found for customer: {$invoice->customer_name}, Kendaraan IDs: " . implode(',', $kendaraanIds));
+        }
+
 
         // Ambil hanya periode PERTAMA dari invoice ini untuk ditampilkan di PDF
         $periodeUntukPdf = $invoice->periodes->sortBy('periode_awal')->first();
@@ -953,6 +1007,7 @@ class InvoicesController extends Controller
 
         $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('admin.invoice.print', [
             'invoice'        => $invoice,
+            'rental'         => $rental, // Pass rental untuk ambil biaya sopir
             'setting'        => $setting,
             'ppn_pct'        => $ppnPct,
             'pph_pct'        => $pphPct,

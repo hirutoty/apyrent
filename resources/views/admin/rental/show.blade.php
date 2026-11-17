@@ -609,6 +609,16 @@
                                         <p class="text-base font-black text-gray-800">Rp {{ number_format($rental->harga_zona ?? 0, 0, ',', '.') }}</p>
                                     </div>
                                     
+                                    @if($rental->harga_akomodasi)
+                                        <div class="bg-gradient-to-br from-purple-50 to-indigo-50 border border-purple-200 rounded-xl px-4 py-3">
+                                            <div class="flex items-center gap-2 mb-2">
+                                                <i class="fa fa-bed text-purple-500"></i>
+                                                <p class="text-xs font-semibold text-purple-600">Akomodasi</p>
+                                            </div>
+                                            <p class="text-base font-black text-gray-800">Rp {{ number_format($rental->harga_akomodasi ?? 0, 0, ',', '.') }}</p>
+                                        </div>
+                                    @endif
+                                    
                                     <div class="bg-gradient-to-br from-red-50 to-orange-50 border border-red-200 rounded-xl px-4 py-3">
                                         <div class="flex items-center gap-2 mb-2">
                                             <i class="fa fa-gas-pump text-red-500"></i>
@@ -654,7 +664,7 @@
                                                 <p class="text-xs text-green-600 font-semibold mb-0.5 flex items-center gap-2">
                                                     <i class="fa fa-check-circle"></i> Total Biaya Sopir (Tersimpan)
                                                 </p>
-                                                <p class="text-xs text-gray-500">Harga Zona + Bensin + Tol + Parkir + Uang Makan</p>
+                                                <p class="text-xs text-gray-500">Harga Zona + Akomodasi + Bensin + Tol + Parkir + Uang Makan</p>
                                             </div>
                                         </div>
                                         <p class="text-3xl font-black text-green-700">Rp {{ number_format($rental->total_biaya_sopir ?? 0, 0, ',', '.') }}</p>
@@ -834,6 +844,19 @@
                                     </div>
                                 </div>
                                 
+                                {{-- Akomodasi --}}
+                                <div>
+                                    <label class="block text-xs font-bold text-gray-700 mb-2">
+                                        <i class="fa fa-bed text-purple-500"></i> Akomodasi
+                                    </label>
+                                    <div class="relative">
+                                        <span class="absolute left-4 top-1/2 -translate-y-1/2 text-sm text-gray-500 font-semibold">Rp</span>
+                                        <input type="number" name="akomodasi" value="{{ old('akomodasi', $rental->akomodasi ?? 0) }}" 
+                                            placeholder="0"
+                                            class="w-full border-2 border-gray-200 focus:border-teal-400 focus:ring-2 focus:ring-teal-100 rounded-xl pl-12 pr-4 py-2.5 text-sm bg-white transition-all">
+                                    </div>
+                                </div>
+                                
                                 {{-- Biaya Bensin --}}
                                 <div class="biaya-tambahan-field" data-field="bensin">
                                     <label class="block text-xs font-bold text-gray-700 mb-2">
@@ -933,7 +956,7 @@
                                         </div>
                                         <div>
                                             <p class="text-xs text-teal-600 font-semibold mb-0.5">Total Biaya Sopir Saat Ini</p>
-                                            <p class="text-xs text-gray-500">Harga Zona + Bensin + Tol + Parkir + Uang Makan</p>
+                                            <p class="text-xs text-gray-500">Harga Zona + Akomodasi + Bensin + Tol + Parkir + Uang Makan</p>
                                         </div>
                                     </div>
                                     <p class="text-2xl font-black text-teal-700" id="totalBiayaSopirDisplay">Rp {{ number_format($totalBiayaSopir, 0, ',', '.') }}</p>
@@ -953,6 +976,7 @@
                         </form>
                         @endif {{-- End Harian form / Bulanan-Tahunan button --}}
                         @endif {{-- End hide form untuk bulanan/tahunan exclude --}}
+                        @endif {{-- Close @else from line 551 (status_sopir lunas vs MODE EDIT) --}}
                         
                         {{-- Display Lampiran Sopir --}}
                         @php
@@ -1014,8 +1038,7 @@
                                     @endforeach
                                 </ul>
                             </div>
-                        @endif
-                        @endif
+                        @endif {{-- Close @else from line 1008 (MODE EDIT) --}}
                         
                     </div>
                 @endif {{-- Close @if($rental->status_kunci === 'dengan_sopir') from line 438 --}}
@@ -1189,8 +1212,8 @@
                                     // INCLUDE: Semua biaya masuk ke total
                                     $biayaSopirDisplay = $rental->total_biaya_sopir ?? 0;
                                 } else {
-                                    // EXCLUDE (atau null/default): Hanya zona masuk
-                                    $biayaSopirDisplay = $rental->harga_zona ?? 0;
+                                    // EXCLUDE (atau null/default): Hanya zona + akomodasi masuk
+                                    $biayaSopirDisplay = ($rental->harga_zona ?? 0) + ($rental->akomodasi ?? 0);
                                 }
                             }
                         @endphp
@@ -1198,7 +1221,7 @@
                             <span class="text-sm text-gray-500">
                                 Biaya Driver
                                 @if($rental->status_pembookingan === 'exclude')
-                                    <span class="text-xs text-amber-600">(Zona saja)</span>
+                                    <span class="text-xs text-amber-600">(Zona + Akomodasi)</span>
                                 @endif
                             </span>
                             <span
@@ -1863,27 +1886,30 @@
                 pelunasanInput.value = (sisa > 0 ? sisa : 0);
             }
 
-            // Auto-calculate Total Biaya Sopir (INCLUDING harga_zona)
+            // Auto-calculate Total Biaya Sopir (INCLUDING harga_zona + akomodasi)
             const inputHargaZona = document.querySelector('input[name="harga_zona"]');
+            const inputAkomodasi = document.querySelector('input[name="akomodasi"]');
             const inputBensin = document.querySelector('input[name="biaya_bensin"]');
             const inputTol = document.querySelector('input[name="biaya_toll"]');
             const inputParkir = document.querySelector('input[name="biaya_parkir"]');
             const inputMakan = document.querySelector('input[name="uang_makan"]');
             const displayTotal = document.getElementById('totalBiayaSopirDisplay');
             
-            if (inputHargaZona && inputBensin && inputTol && inputParkir && inputMakan && displayTotal) {
+            if (inputHargaZona && inputAkomodasi && inputBensin && inputTol && inputParkir && inputMakan && displayTotal) {
                 function hitungTotalSopir() {
                     const hargaZona = parseInt(inputHargaZona.value) || 0;
+                    const akomodasi = parseInt(inputAkomodasi.value) || 0;
                     const bensin = parseInt(inputBensin.value) || 0;
                     const tol = parseInt(inputTol.value) || 0;
                     const parkir = parseInt(inputParkir.value) || 0;
                     const makan = parseInt(inputMakan.value) || 0;
                     
-                    const total = hargaZona + bensin + tol + parkir + makan;
+                    const total = hargaZona + akomodasi + bensin + tol + parkir + makan;
                     displayTotal.textContent = 'Rp ' + total.toLocaleString('id-ID');
                 }
                 
                 inputHargaZona.addEventListener('input', hitungTotalSopir);
+                inputAkomodasi.addEventListener('input', hitungTotalSopir);
                 inputBensin.addEventListener('input', hitungTotalSopir);
                 inputTol.addEventListener('input', hitungTotalSopir);
                 inputParkir.addEventListener('input', hitungTotalSopir);

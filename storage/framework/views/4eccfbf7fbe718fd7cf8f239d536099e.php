@@ -1,4 +1,8 @@
 <!doctype html>
+<!-- ============================================ -->
+<!-- UPDATED v3.0 - INVOICE RENTAL WITH DRIVER COSTS -->
+<!-- Last Modified: 2026-11-16 -->
+<!-- ============================================ -->
 <html lang="id">
 <head>
   <meta charset="utf-8">
@@ -102,9 +106,8 @@
 
   
   <?php
-    $kendaraanList = $rental->kendaraan
-        ? ($rental->kendaraan->merk . ' ' . $rental->kendaraan->nopol)
-        : '-';
+    $kendaraanMerk = $rental->kendaraan ? $rental->kendaraan->merk : '-';
+    $kendaraanNopol = $rental->kendaraan ? $rental->kendaraan->nopol : '';
   ?>
 
   <table class="info-table">
@@ -113,7 +116,7 @@
     <tr><td class="lbl">Alamat</td><td class="sep">:</td><td><?php echo e($rental->member->alamat ?? '-'); ?></td></tr>
     <tr><td class="lbl">Contact Person</td><td class="sep">:</td><td><?php echo e($rental->member->kontak_pelanggan ?? '-'); ?></td></tr>
     <tr><td class="lbl">Telephone</td><td class="sep">:</td><td><?php echo e($rental->member->kontak_pelanggan ?? '-'); ?></td></tr>
-    <tr><td class="lbl">Kendaraan</td><td class="sep">:</td><td><?php echo e($kendaraanList); ?></td></tr>
+    <tr><td class="lbl">Kendaraan</td><td class="sep">:</td><td><?php echo e($kendaraanMerk); ?> <?php echo e($kendaraanNopol); ?></td></tr>
   </table>
 
   
@@ -122,9 +125,22 @@
 
     $durasi = null;
     $satuanLabel = '';
-    if ($rental->durasi_tahun)       { $durasi = $rental->durasi_tahun;  $satuanLabel = 'Tahun'; }
-    elseif ($rental->durasi_bulan)   { $durasi = $rental->durasi_bulan;  $satuanLabel = 'Bulan'; }
-    elseif ($rental->durasi_hari)    { $durasi = $rental->durasi_hari;   $satuanLabel = 'Hari'; }
+    $satuanSingkat = ''; // Untuk QTY column
+    if ($rental->durasi_tahun)       { 
+        $durasi = $rental->durasi_tahun;  
+        $satuanLabel = 'Tahun'; 
+        $satuanSingkat = 'Thn';
+    }
+    elseif ($rental->durasi_bulan)   { 
+        $durasi = $rental->durasi_bulan;  
+        $satuanLabel = 'Bulan'; 
+        $satuanSingkat = 'Bln';
+    }
+    elseif ($rental->durasi_hari)    { 
+        $durasi = $rental->durasi_hari;   
+        $satuanLabel = 'Hari'; 
+        $satuanSingkat = 'Hr';
+    }
 
     $periodeMulai = $rental->tanggal_mulai
         ? \Carbon\Carbon::parse($rental->tanggal_mulai)->translatedFormat('d F Y')
@@ -140,36 +156,92 @@
 
     // 1. Sewa kendaraan
     // Ambil harga sesuai satuan durasi
-    $hargaSatuan = 0;
+    $hargaPerSatuan = 0; // Harga PER satuan (hari/bulan/tahun)
     if ($rental->durasi_bulan) {
-        $hargaSatuan = (float) ($rental->kendaraan->harga_sewa_per_jam ?? 0); // Jam = Bulan (per kesepakatan)
+        $hargaPerSatuan = (float) ($rental->kendaraan->harga_sewa_per_jam ?? 0); // Jam = Bulan (per kesepakatan)
     } elseif ($rental->durasi_hari) {
-        $hargaSatuan = (float) ($rental->kendaraan->harga_sewa_per_hari ?? 0);
+        $hargaPerSatuan = (float) ($rental->kendaraan->harga_sewa_per_hari ?? 0);
     } elseif ($rental->durasi_tahun) {
         $hargaBulan = (float) ($rental->kendaraan->harga_sewa_per_jam ?? 0);
-        $hargaSatuan = $hargaBulan * 12; // Tahun = Bulan × 12
+        $hargaPerSatuan = $hargaBulan * 12; // Tahun = Bulan × 12
     }
     
     $biayaDasar   = (float) ($rental->biaya_dasar ?? 0);
     $subTotal    += $biayaDasar;
     $items[] = [
-        'remaks'   => 'Sewa Kendaraan: ' . $kendaraanList
-                      . ($durasi ? "\nDurasi: {$durasi} {$satuanLabel}" : ''),
-        'qty'      => 1,
-        'price'    => $hargaSatuan,
+        'remaks'   => "Sewa Mobil {$kendaraanMerk}\nNopol {$kendaraanNopol}",
+        'qty'      => $durasi . ' ' . $satuanSingkat, // Format: "4 Hr", "2 Bln", "1 Thn"
+        'price'    => $hargaPerSatuan,
         'subtotal' => $biayaDasar,
     ];
 
-    // 2. Driver (jika ada)
+    // 2. Driver (jika ada) - Setiap biaya jadi baris tersendiri, Car Rent kosong
     if ($rental->nama_driver || ($rental->biaya_driver ?? 0) > 0) {
-        $biayaDriver = (float) ($rental->biaya_driver ?? 0); // Sudah total dari database
-        $subTotal   += $biayaDriver;
-        $items[] = [
-            'remaks'   => 'Biaya Driver' . ($rental->nama_driver ? ': ' . $rental->nama_driver : ''),
-            'qty'      => 1, // QTY driver selalu 1
-            'price'    => $biayaDriver, // Total biaya driver
-            'subtotal' => $biayaDriver,
-        ];
+        // Zona
+        if (($rental->harga_zona ?? 0) > 0) {
+            $subTotal += $rental->harga_zona;
+            $items[] = [
+                'remaks'   => 'Zona',
+                'qty'      => 1,
+                'price'    => null, // Kosongkan Car Rent untuk biaya sopir
+                'subtotal' => $rental->harga_zona,
+            ];
+        }
+        
+        // Akomodasi
+        if (($rental->harga_akomodasi ?? 0) > 0) {
+            $subTotal += $rental->harga_akomodasi;
+            $items[] = [
+                'remaks'   => 'Akomodasi',
+                'qty'      => 1,
+                'price'    => null, // Kosongkan Car Rent
+                'subtotal' => $rental->harga_akomodasi,
+            ];
+        }
+        
+        // Uang Makan
+        if (($rental->uang_makan ?? 0) > 0) {
+            $subTotal += $rental->uang_makan;
+            $items[] = [
+                'remaks'   => 'Uang Makan',
+                'qty'      => 1,
+                'price'    => null, // Kosongkan Car Rent
+                'subtotal' => $rental->uang_makan,
+            ];
+        }
+        
+        // Bensin
+        if (($rental->biaya_bensin ?? 0) > 0) {
+            $subTotal += $rental->biaya_bensin;
+            $items[] = [
+                'remaks'   => 'Bensin',
+                'qty'      => 1,
+                'price'    => null, // Kosongkan Car Rent
+                'subtotal' => $rental->biaya_bensin,
+            ];
+        }
+        
+        // Tol
+        if (($rental->biaya_toll ?? 0) > 0) {
+            $subTotal += $rental->biaya_toll;
+            $items[] = [
+                'remaks'   => 'Tol',
+                'qty'      => 1,
+                'price'    => null, // Kosongkan Car Rent
+                'subtotal' => $rental->biaya_toll,
+            ];
+        }
+        
+        // Parkir
+        if (($rental->biaya_parkir ?? 0) > 0) {
+            $subTotal += $rental->biaya_parkir;
+            $items[] = [
+                'remaks'   => 'Parkir',
+                'qty'      => 1,
+                'price'    => null, // Kosongkan Car Rent
+                'subtotal' => $rental->biaya_parkir,
+            ];
+        }
     }
 
     // 3. Biaya tambahan (jika ada)
@@ -211,18 +283,24 @@
       <?php $__currentLoopData = $items; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $i => $item): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
         <tr>
           <?php if($i === 0): ?>
-            <td class="c" rowspan="<?php echo e(count($items)); ?>" style="font-size:9.5pt; border:1px solid #000;">
-              <?php echo e($periodeMulai); ?>
-
+            <td class="c" rowspan="<?php echo e(count($items)); ?>" style="font-size:9.5pt; border:1px solid #000; line-height:1.6;">
+              <?php echo e($periodeMulai); ?><br>
               <?php if($periodeAkhir !== $periodeMulai): ?>
-                –<br><?php echo e($periodeAkhir); ?>
+                s/d<br><?php echo e($periodeAkhir); ?>
 
               <?php endif; ?>
             </td>
           <?php endif; ?>
           <td class="l" style="border:1px solid #000;"><?php echo nl2br(e($item['remaks'])); ?></td>
           <td class="c" style="border:1px solid #000;"><?php echo e($item['qty']); ?></td>
-          <td class="r" style="border:1px solid #000;">Rp &nbsp;<?php echo e(number_format($item['price'], 0, ',', '.')); ?></td>
+          <td class="r" style="border:1px solid #000;">
+            <?php if($item['price'] !== null): ?>
+              Rp &nbsp;<?php echo e(number_format($item['price'], 0, ',', '.')); ?>
+
+            <?php else: ?>
+              -
+            <?php endif; ?>
+          </td>
           <td class="r" style="border:1px solid #000;">Rp &nbsp;<?php echo e(number_format($item['subtotal'], 0, ',', '.')); ?></td>
         </tr>
       <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>

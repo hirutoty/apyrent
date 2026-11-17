@@ -808,6 +808,11 @@ class RentalController extends Controller
     */
     private function catatPembayaranLunas($rental)
     {
+        // Tentukan status sopir
+        $statusSopir = ($rental->sopir_id || $rental->nama_driver || $rental->status_kunci === 'dengan_sopir') 
+            ? '(Dengan Sopir)' 
+            : '(Tanpa Sopir)';
+        
         $kodeJurnal = 'PYM-' . $rental->id;
         if (!Keuangan::where('reference', $kodeJurnal)->exists()) {
             $lastSaldo = (float) DB::table('keuangans')->lockForUpdate()->orderBy('id', 'desc')->value('saldo') ?? 0;
@@ -818,7 +823,7 @@ class RentalController extends Controller
                 'divisi'      => 'Keuangan',
                 'kategori'    => 'Pemasukan',
                 'metode'      => ucfirst($rental->metode_pembayaran),
-                'keterangan'  => 'Pembayaran Lunas Rental #' . $rental->id . ' - ' . optional($rental->kendaraan)->merk . ' ' . optional($rental->kendaraan)->nopol,
+                'keterangan'  => 'Pembayaran Lunas Rental #' . $rental->id . ' - ' . optional($rental->kendaraan)->merk . ' ' . optional($rental->kendaraan)->nopol . ' ' . $statusSopir,
                 'pemasukan'   => $rental->total_biaya,
                 'pengeluaran' => 0,
                 'saldo'       => $lastSaldo + $rental->total_biaya,
@@ -837,7 +842,7 @@ class RentalController extends Controller
                 'kredit'      => $rental->total_biaya,
                 'saldo'       => $saldoBB + $rental->total_biaya,
                 'aktivitas'   => 'Operasi',
-                'keterangan'  => 'Pembayaran Lunas - ' . optional($rental->kendaraan)->merk,
+                'keterangan'  => 'Pembayaran Lunas - ' . optional($rental->kendaraan)->merk . ' (' . optional($rental->kendaraan)->nopol . ') - ' . ($rental->sopir_id || $rental->nama_driver || $rental->status_kunci === 'dengan_sopir' ? 'Dengan Sopir' : 'Tanpa Sopir'),
             ]);
         }
     }
@@ -849,6 +854,11 @@ class RentalController extends Controller
     */
     private function catatPembayaranDP($rental, $nominalDp)
     {
+        // Tentukan status sopir
+        $statusSopir = ($rental->sopir_id || $rental->nama_driver || $rental->status_kunci === 'dengan_sopir') 
+            ? '(Dengan Sopir)' 
+            : '(Tanpa Sopir)';
+        
         $kodeJurnal = 'DP-' . $rental->id;
         if (!Keuangan::where('reference', $kodeJurnal)->exists()) {
             $lastSaldo = (float) DB::table('keuangans')->lockForUpdate()->orderBy('id', 'desc')->value('saldo') ?? 0;
@@ -859,7 +869,7 @@ class RentalController extends Controller
                 'divisi'      => 'Keuangan',
                 'kategori'    => 'Pemasukan',
                 'metode'      => ucfirst($rental->metode_pembayaran),
-                'keterangan'  => 'DP Rental #' . $rental->id . ' - ' . optional($rental->kendaraan)->merk . ' ' . optional($rental->kendaraan)->nopol,
+                'keterangan'  => 'DP Rental #' . $rental->id . ' - ' . optional($rental->kendaraan)->merk . ' ' . optional($rental->kendaraan)->nopol . ' ' . $statusSopir,
                 'pemasukan'   => $nominalDp,
                 'pengeluaran' => 0,
                 'saldo'       => $lastSaldo + $nominalDp,
@@ -878,7 +888,7 @@ class RentalController extends Controller
                 'kredit'      => $nominalDp,
                 'saldo'       => $saldoBB + $nominalDp,
                 'aktivitas'   => 'Operasi',
-                'keterangan'  => 'DP Rental - ' . optional($rental->kendaraan)->merk,
+                'keterangan'  => 'DP Rental - ' . optional($rental->kendaraan)->merk . ' (' . optional($rental->kendaraan)->nopol . ') - ' . ($rental->sopir_id || $rental->nama_driver || $rental->status_kunci === 'dengan_sopir' ? 'Dengan Sopir' : 'Tanpa Sopir'),
             ]);
         }
     }
@@ -950,6 +960,12 @@ class RentalController extends Controller
 
             // Catat pelunasan ke Keuangan
             $kodeJurnal = 'PLS-' . $rental->id;
+            
+            // Tentukan status sopir
+            $statusSopir = ($rental->sopir_id || $rental->nama_driver || $rental->status_kunci === 'dengan_sopir') 
+                ? '(Dengan Sopir)' 
+                : '(Tanpa Sopir)';
+            
             if (!Keuangan::where('reference', $kodeJurnal)->exists()) {
                 $lastSaldo = (float) DB::table('keuangans')->lockForUpdate()->orderBy('id', 'desc')->value('saldo') ?? 0;
                 Keuangan::create([
@@ -959,7 +975,7 @@ class RentalController extends Controller
                     'divisi'      => 'Keuangan',
                     'kategori'    => 'Pemasukan',
                     'metode'      => ucfirst($rental->metode_pembayaran ?? 'Cash'),
-                    'keterangan'  => 'Pelunasan Rental #' . $rental->id . ' - ' . optional($rental->kendaraan)->merk . ' ' . optional($rental->kendaraan)->nopol,
+                    'keterangan'  => 'Pelunasan Rental #' . $rental->id . ' - ' . optional($rental->kendaraan)->merk . ' ' . optional($rental->kendaraan)->nopol . ' ' . $statusSopir,
                     'pemasukan'   => $request->nominal_pelunasan,
                     'pengeluaran' => 0,
                     'saldo'       => $lastSaldo + $request->nominal_pelunasan,
@@ -979,7 +995,7 @@ class RentalController extends Controller
                     'kredit'      => $request->nominal_pelunasan,
                     'saldo'       => $saldoBBTerakhir + $request->nominal_pelunasan,
                     'aktivitas'   => 'Operasi',
-                    'keterangan'  => 'Pelunasan Rental - ' . optional($rental->kendaraan)->merk . ' (' . optional($rental->kendaraan)->nopol . ')',
+                    'keterangan'  => 'Pelunasan Rental - ' . optional($rental->kendaraan)->merk . ' (' . optional($rental->kendaraan)->nopol . ') - ' . ($rental->sopir_id || $rental->nama_driver || $rental->status_kunci === 'dengan_sopir' ? 'Dengan Sopir' : 'Tanpa Sopir'),
                 ]);
             }
 
@@ -1020,6 +1036,8 @@ class RentalController extends Controller
         $request->validate([
             'zona'                => 'nullable|string|max:255',
             'harga_zona'          => 'nullable|integer|min:0',
+            'akomodasi'           => 'nullable|string|max:255',
+            'harga_akomodasi'     => 'nullable|integer|min:0',
             'tarif_sopir'         => 'nullable|numeric|min:0',
             'tujuan_perjalanan'   => 'nullable|in:dalam_kota,luar_kota',
             'alamat_pengantaran'  => 'nullable|string|max:500',
@@ -1033,6 +1051,8 @@ class RentalController extends Controller
         ], [
             'zona.max'              => 'Zona maksimal 255 karakter',
             'harga_zona.integer'    => 'Harga zona harus berupa angka',
+            'akomodasi.max'         => 'Akomodasi maksimal 255 karakter',
+            'harga_akomodasi.integer' => 'Harga akomodasi harus berupa angka',
             'tarif_sopir.numeric'   => 'Tarif sopir harus berupa angka',
             'tujuan_perjalanan.in'  => 'Tujuan perjalanan harus Dalam Kota atau Luar Kota',
             'biaya_bensin.numeric'  => 'Biaya bensin harus berupa angka',
@@ -1079,7 +1099,7 @@ class RentalController extends Controller
             }
             
             // Hitung total biaya sopir untuk LAPORAN (semua biaya)
-            $totalBiayaSopirLaporan = ($request->harga_zona ?? 0) + ($request->biaya_bensin ?? 0) + ($request->biaya_toll ?? 0) + ($request->biaya_parkir ?? 0) + ($request->uang_makan ?? 0);
+            $totalBiayaSopirLaporan = ($request->harga_zona ?? 0) + ($request->harga_akomodasi ?? 0) + ($request->biaya_bensin ?? 0) + ($request->biaya_toll ?? 0) + ($request->biaya_parkir ?? 0) + ($request->uang_makan ?? 0);
             
             // Hitung yang MASUK ke total biaya rental
             if ($rental->status_pembookingan === 'include') {
@@ -1087,14 +1107,16 @@ class RentalController extends Controller
                 $biayaSopirMasukTotal = $totalBiayaSopirLaporan;
             } else {
                 // EXCLUDE (atau null/default)
-                // Jika biaya_sopir_aktif = false (nonaktif), hanya zona yang masuk
-                // Jika biaya_sopir_aktif = true (aktif), hanya zona yang masuk
-                $biayaSopirMasukTotal = ($request->harga_zona ?? 0); // Hanya zona
+                // Jika biaya_sopir_aktif = false (nonaktif), hanya zona dan akomodasi yang masuk
+                // Jika biaya_sopir_aktif = true (aktif), hanya zona dan akomodasi yang masuk
+                $biayaSopirMasukTotal = ($request->harga_zona ?? 0) + ($request->harga_akomodasi ?? 0); // Zona + Akomodasi
             }
             
             // Update field-field biaya sopir
             $rental->zona               = $request->zona;
             $rental->harga_zona         = $request->harga_zona ?? 0;
+            $rental->akomodasi          = $request->akomodasi;
+            $rental->harga_akomodasi    = $request->harga_akomodasi ?? 0;
             $rental->tarif_sopir        = $request->tarif_sopir ?? 0;
             $rental->tujuan_perjalanan  = $request->tujuan_perjalanan;
             $rental->alamat_pengantaran = $request->alamat_pengantaran;
@@ -1221,6 +1243,12 @@ class RentalController extends Controller
 
             // Langsung catat pelunasan ke Keuangan (tidak perlu tunggu rental selesai)
             $kodeJurnal = 'PLS-' . $rental->id;
+            
+            // Tentukan status sopir
+            $statusSopir = ($rental->sopir_id || $rental->nama_driver || $rental->status_kunci === 'dengan_sopir') 
+                ? '(Dengan Sopir)' 
+                : '(Tanpa Sopir)';
+            
             if (!Keuangan::where('reference', $kodeJurnal)->exists()) {
                 $lastSaldo = (float) DB::table('keuangans')->lockForUpdate()->orderBy('id', 'desc')->value('saldo') ?? 0;
                 Keuangan::create([
@@ -1230,7 +1258,7 @@ class RentalController extends Controller
                     'divisi'      => 'Keuangan',
                     'kategori'    => 'Pemasukan',
                     'metode'      => 'Cash',
-                    'keterangan'  => 'Pelunasan Rental #' . $rental->id . ' - ' . optional($rental->kendaraan)->merk . ' ' . optional($rental->kendaraan)->nopol,
+                    'keterangan'  => 'Pelunasan Rental #' . $rental->id . ' - ' . optional($rental->kendaraan)->merk . ' ' . optional($rental->kendaraan)->nopol . ' ' . $statusSopir,
                     'pemasukan'   => $request->nominal_pelunasan,
                     'pengeluaran' => 0,
                     'saldo'       => $lastSaldo + $request->nominal_pelunasan,
@@ -1250,7 +1278,7 @@ class RentalController extends Controller
                     'kredit'      => $request->nominal_pelunasan,
                     'saldo'       => $saldoBBTerakhir + $request->nominal_pelunasan,
                     'aktivitas'   => 'Operasi',
-                    'keterangan'  => 'Pelunasan Rental - ' . optional($rental->kendaraan)->merk . ' (' . optional($rental->kendaraan)->nopol . ')',
+                    'keterangan'  => 'Pelunasan Rental - ' . optional($rental->kendaraan)->merk . ' (' . optional($rental->kendaraan)->nopol . ') - ' . ($rental->sopir_id || $rental->nama_driver || $rental->status_kunci === 'dengan_sopir' ? 'Dengan Sopir' : 'Tanpa Sopir'),
                 ]);
             }
 
@@ -1762,14 +1790,27 @@ class RentalController extends Controller
     */
     public function invoicePdf($id)
     {
+        // DEBUG: Force output to see if this method is called
+        error_log("=== invoicePdf called for ID: " . $id . " ===");
+        
         $rental = Rental::with(['member', 'kendaraan'])->findOrFail($id);
+        
+        // DEBUG: Log rental data
+        error_log("Rental nama_driver: " . ($rental->nama_driver ?? 'NULL'));
+        error_log("Rental harga_zona: " . ($rental->harga_zona ?? 'NULL'));
+        error_log("Rental harga_akomodasi: " . ($rental->harga_akomodasi ?? 'NULL'));
 
         // 1. Cek apakah rental punya file invoice langsung (upload manual)
+        // DISABLED: Selalu generate dari template, tidak pakai file upload
+        /*
         if ($rental->invoice && file_exists(public_path($rental->invoice))) {
             return response()->file(public_path($rental->invoice));
         }
+        */
 
         // 2. Cari Invoice record yang terhubung ke rental via customer_name
+        // DISABLED: Selalu gunakan template rental, tidak redirect ke invoice
+        /*
         $invoice = null;
         if ($rental->member) {
             $invoice = \App\Models\Invoice::with([
@@ -1786,6 +1827,7 @@ class RentalController extends Controller
             $ctrl = new \App\Http\Controllers\Admin\InvoicesController();
             return $ctrl->print($invoice->id);
         }
+        */
 
         // 3. Generate PDF invoice langsung dari data rental
         $setting = \App\Models\Setting::first();
@@ -1813,7 +1855,7 @@ class RentalController extends Controller
         $grandTotal      = (int) ($afterPpn - $nominalDp);
         $terbilang       = ucwords(trim($this->penyebutRental($grandTotal))) . ' Rupiah';
 
-        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('admin.rental.invoice-pdf', [
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('admin.rental.invoice-pdf-v2', [
             'rental'    => $rental,
             'setting'   => $setting,
             'logoSrc'   => $logoSrc,

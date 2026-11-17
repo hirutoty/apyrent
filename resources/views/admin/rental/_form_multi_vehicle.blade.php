@@ -458,8 +458,11 @@ function toggleSopirSection(radio) {
                 radio.checked = false;
             });
         }
-        // Reset sopir fields
-        item.querySelector('.sopir-id').value = '';
+        // Reset sopir fields - PENTING: Set empty string bukan hapus
+        const sopirIdInput = item.querySelector('.sopir-id');
+        if (sopirIdInput) {
+            sopirIdInput.value = ''; // Tetap kirim empty string ke server
+        }
         const sopirSelect = item.querySelector('.sopir-select');
         if (sopirSelect) sopirSelect.value = '';
         item.querySelector('.sopir-phone').value = '';
