@@ -583,6 +583,17 @@ Route::middleware(['auth', 'check.status'])->prefix('admin')->group(function () 
   Route::post('/rental/{id}/update-total-biaya', [RentalController::class, 'updateTotalBiaya'])
     ->name('rental.updateTotalBiaya');
 
+  // Booking routes
+  Route::get('/booking/{no_rental}', [App\Http\Controllers\Admin\BookingController::class, 'showBooking'])
+    ->name('booking.show');
+  Route::post('/booking/{no_rental}/update-pembayaran-dokumen', [App\Http\Controllers\Admin\BookingController::class, 'updatePembayaranDokumen'])
+    ->name('booking.updatePembayaranDokumen');
+  Route::post('/booking/{no_rental}/update-pelunasan', [App\Http\Controllers\Admin\BookingController::class, 'updatePelunasan'])
+    ->name('booking.updatePelunasan');
+  Route::post('/booking/{no_rental}/update-status-bulk', [App\Http\Controllers\Admin\BookingController::class, 'updateStatusBulk'])
+    ->name('booking.updateStatusBulk');
+  Route::get('/booking/{no_rental}/invoice-pdf', [App\Http\Controllers\Admin\BookingController::class, 'invoiceBookingPdf'])
+    ->name('booking.invoicePdf');
 
   Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 

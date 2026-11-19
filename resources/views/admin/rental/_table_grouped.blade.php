@@ -8,6 +8,7 @@
                 <th class="text-left text-xs font-semibold uppercase tracking-wide text-gray-500 px-4 py-3" style="width: 250px;">Pelanggan</th>
                 <th class="text-left text-xs font-semibold uppercase tracking-wide text-gray-500 px-4 py-3" style="width: 180px;">Jumlah Kendaraan</th>
                 <th class="text-left text-xs font-semibold uppercase tracking-wide text-gray-500 px-4 py-3" style="width: 200px;">Total Biaya</th>
+                <th class="text-center text-xs font-semibold uppercase tracking-wide text-gray-500 px-4 py-3" style="width: 150px;">Aksi</th>
             </tr>
         </thead>
         <tbody>
@@ -48,11 +49,18 @@
                     <td class="px-4 py-3" style="width: 200px;">
                         <span class="text-sm font-bold text-green-600">Rp {{ number_format($group->total_biaya, 0, ',', '.') }}</span>
                     </td>
+                    <td class="px-4 py-3 text-center" style="width: 150px;" onclick="event.stopPropagation();">
+                        <a href="{{ route('booking.show', $group->no_rental) }}" 
+                           class="inline-flex items-center gap-2 px-3 py-1.5 bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white text-xs font-semibold rounded-lg shadow-sm hover:shadow-md transition-all">
+                            <i class="fa fa-clipboard-list"></i>
+                            Detail Booking
+                        </a>
+                    </td>
                 </tr>
 
                 {{-- EXPAND ROW (Detail per Kendaraan) --}}
                 <tr class="expand-row hidden" data-no-rental="{{ $group->no_rental }}">
-                    <td colspan="5" class="px-0 py-0">
+                    <td colspan="6" class="px-0 py-0">
                         <div class="bg-gray-50 border-t border-b border-gray-200">
                             <div class="px-6 py-4">
                                 <h4 class="text-xs font-bold text-gray-700 uppercase tracking-wide mb-3 flex items-center gap-2">
@@ -243,7 +251,7 @@
                 </tr>
             @empty
                 <tr>
-                    <td colspan="5" class="px-4 py-12 text-center">
+                    <td colspan="6" class="px-4 py-12 text-center">
                         <div class="flex flex-col items-center gap-3">
                             <div class="w-14 h-14 rounded-full bg-gray-100 flex items-center justify-center">
                                 <i class="fa fa-inbox text-2xl text-gray-300"></i>

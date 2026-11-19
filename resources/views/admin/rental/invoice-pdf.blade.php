@@ -94,14 +94,9 @@
 <div class="paper">
 
   {{-- ============ HEADER ============ --}}
-  <div style="position:relative; margin-bottom:8px; min-height:90px;">
-    @if(!empty($logoSrc))
-      <img src="{{ $logoSrc }}" style="position:absolute; top:0; left:0; height:110px; max-width:260px; z-index:0; opacity:1;" alt="Logo">
-    @endif
-    <div style="position:relative; z-index:1; text-align:center; padding-top:4px;">
-      <div style="font-size:18pt; font-weight:bold; letter-spacing:3px; border-bottom:2.5px solid #000; display:inline-block; padding-bottom:3px;">INVOICE</div>
-      <div style="font-size:11pt; margin-top:5px;">No. INV-RENTAL-{{ str_pad($rental->id, 4, '0', STR_PAD_LEFT) }}</div>
-    </div>
+  <div style="text-align:center; margin-bottom:20px;">
+    <div style="font-size:18pt; font-weight:bold; letter-spacing:3px; border-bottom:2.5px solid #000; display:inline-block; padding-bottom:3px;">INVOICE</div>
+    <div style="font-size:11pt; margin-top:5px;">No. INV-RENTAL-{{ str_pad($rental->id, 4, '0', STR_PAD_LEFT) }}</div>
   </div>
 
   {{-- ============ CUSTOMER INFO ============ --}}
@@ -376,9 +371,7 @@
           <div style="font-size:11pt;">Jakarta, {{ \Carbon\Carbon::now()->translatedFormat('d F Y') }}</div>
           <div style="font-size:11pt; margin-bottom:6px;">{{ $setting?->nama_perusahaan ?? '' }}</div>
           <div style="font-style:italic; font-size:11pt;">Prepared By,</div>
-          <div class="sign-spacer left">
-            <img style="position: absolute; opacity: 40%;" src="{{ $logoSrc }}" alt="Logo">
-          </div>
+          <div class="sign-spacer left"></div>
           <div class="" style="text-align:left;">Administrasi</div>
           <div class="sign-pos" style="text-align:left;">{{ $setting?->nama_perusahaan ?? '' }}</div>
         </td>
@@ -394,15 +387,7 @@
     </table>
   </div>
 
-  {{-- ============ FOOTER ============ --}}
-  <div class="footer-wrapper">
-    <div class="footer-co">{{ $setting?->nama_perusahaan ?? 'PT. ANUGERAH PANCA YOGA' }}</div>
-    <div class="footnote">
-      <div>Head Office : Kompl. Transkop No.16, Jl. Prof. Supomo SH. Pancoran, Jakarta 12870 Ph. (+62-21) 835 4565</div>
-      <div>Branch : Jl. Dr. Saharjo No.131, Jakarta 12860 Ph (+62-21) 8379 2927, 8378 17151 Fax (+62-21) 8379 2927</div>
-      <div>{{ $setting?->website ?? 'www.apy-rentacar.com' }}</div>
-    </div>
-  </div>
+  {{-- Footer removed as per request --}}
 
 </div>
 </body>

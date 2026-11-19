@@ -205,6 +205,7 @@ class RentalController extends Controller
             'kendaraans'       => Kendaraan::all(),
             'sopirs'           => \App\Models\Sopir::where('status_aktif', 'aktif')->select('id', 'nama', 'no_telepon', 'alamat', 'nama_bank', 'no_rekening')->get(),
             'bookedDates'      => $bookedDates,
+            'setting'          => $setting,
             // Data chart pembayaran
             'totalLunas'       => $totalLunas,
             'totalDp'          => $totalDp,
@@ -255,6 +256,12 @@ class RentalController extends Controller
             // NEW: Biaya Dasar (editable manual dari form)
             'biaya_dasar'         => 'nullable|array',
             'biaya_dasar.*'       => 'nullable|integer|min:0',
+            
+            // NEW: PPN dan PPH (dalam persen)
+            'ppn'                 => 'nullable|array',
+            'ppn.*'               => 'nullable|numeric|min:0|max:100',
+            'pph'                 => 'nullable|array',
+            'pph.*'               => 'nullable|numeric|min:0|max:100',
             
             // Status Kunci & Sopir (NEW)
             'status_kunci'        => 'nullable|array',
@@ -310,6 +317,10 @@ class RentalController extends Controller
             'lampiran_kendaraan.*.file'  => 'Lampiran harus berupa file',
             'lampiran_kendaraan.*.mimes' => 'Lampiran harus berupa: jpg, jpeg, png, pdf, doc, docx',
             'lampiran_kendaraan.*.max'   => 'Ukuran lampiran maksimal 5MB',
+            'ppn.*.numeric'              => 'PPN harus berupa angka',
+            'ppn.*.max'                  => 'PPN maksimal 100%',
+            'pph.*.numeric'              => 'PPH harus berupa angka',
+            'pph.*.max'                  => 'PPH maksimal 100%',
         ]);
 
         // Validasi manual REMOVED - sudah ditangani Laravel validation
@@ -447,7 +458,19 @@ class RentalController extends Controller
                     : $biayaDasarCalculated;
                 
                 // ✅ Total biaya = biaya_dasar + biaya_driver + biaya_sopir
-                $totalBiayaItem = $biayaDasar + $biayaDriver + $biayaSopir;
+                $totalBiayaSebelumPajak = $biayaDasar + $biayaDriver + $biayaSopir;
+                
+                // ✅ NEW: Hitung PPN dan PPH
+                $ppnPct = isset($request->ppn[$index]) ? (float) $request->ppn[$index] : 0;
+                $pphPct = isset($request->pph[$index]) ? (float) $request->pph[$index] : 0;
+                
+                // Hitung nominal PPN (ditambahkan)
+                $ppnNominal = round($totalBiayaSebelumPajak * $ppnPct / 100);
+                $afterPpn = $totalBiayaSebelumPajak + $ppnNominal;
+                
+                // Hitung nominal PPH (dikurangkan dari total setelah PPN)
+                $pphNominal = round($afterPpn * $pphPct / 100);
+                $totalBiayaItem = $afterPpn - $pphNominal;
 
 
                 // Upload lampiran (multiple files, flat array)
@@ -518,6 +541,10 @@ class RentalController extends Controller
                     'biaya_dasar'          => $biayaDasar,
                     'biaya_tambahan_total' => 0,
                     'total_biaya'          => $totalBiayaItem,
+                    
+                    // NEW: PPN dan PPH
+                    'ppn'                  => $ppnPct,
+                    'pph'                  => $pphPct,
                     
                     'status'               => 'booking', // Status awal booking
                     'status_pembayaran'    => 'belum_bayar',
@@ -1098,8 +1125,8 @@ class RentalController extends Controller
                 $rental->biaya_sopir_aktif = $request->biaya_sopir_aktif == '1';
             }
             
-            // Hitung total biaya sopir untuk LAPORAN (semua biaya)
-            $totalBiayaSopirLaporan = ($request->harga_zona ?? 0) + ($request->harga_akomodasi ?? 0) + ($request->biaya_bensin ?? 0) + ($request->biaya_toll ?? 0) + ($request->biaya_parkir ?? 0) + ($request->uang_makan ?? 0);
+            // Hitung total biaya sopir untuk LAPORAN (SEMUA 7 KOMPONEN)
+            $totalBiayaSopirLaporan = ($request->tarif_sopir ?? 0) + ($request->harga_zona ?? 0) + ($request->akomodasi ?? 0) + ($request->biaya_bensin ?? 0) + ($request->biaya_toll ?? 0) + ($request->biaya_parkir ?? 0) + ($request->uang_makan ?? 0);
             
             // Hitung yang MASUK ke total biaya rental
             if ($rental->status_pembookingan === 'include') {
@@ -1109,7 +1136,7 @@ class RentalController extends Controller
                 // EXCLUDE (atau null/default)
                 // Jika biaya_sopir_aktif = false (nonaktif), hanya zona dan akomodasi yang masuk
                 // Jika biaya_sopir_aktif = true (aktif), hanya zona dan akomodasi yang masuk
-                $biayaSopirMasukTotal = ($request->harga_zona ?? 0) + ($request->harga_akomodasi ?? 0); // Zona + Akomodasi
+                $biayaSopirMasukTotal = ($request->harga_zona ?? 0) + ($request->akomodasi ?? 0); // Zona + Akomodasi
             }
             
             // Update field-field biaya sopir
@@ -1301,7 +1328,13 @@ class RentalController extends Controller
         $rental = Rental::with(['kendaraan', 'member', 'biayaTambahans', 'user'])
             ->findOrFail($id);
 
-        return view('admin.rental.show', compact('rental'));
+        // Load booking data untuk hierarchical payment logic
+        $booking = null;
+        if ($rental->no_rental) {
+            $booking = \App\Models\Booking::where('no_rental', $rental->no_rental)->first();
+        }
+
+        return view('admin.rental.show', compact('rental', 'booking'));
     }
 
     /**

@@ -7,14 +7,14 @@
   <style>
     body {
       font-family: "Times New Roman", Times, serif;
-      font-size: 12pt;
+      font-size: 10.5pt;
       color: #000;
       margin: 0;
       padding: 0;
     }
     
     @page { 
-      margin: 18mm 16mm 12mm 16mm; 
+      margin: 18mm 30mm 12mm 30mm; 
     }
     
     .paper {
@@ -22,7 +22,7 @@
     }
     /* INFO TABLE */
     .info-table { width: 100%; border-collapse: collapse; margin-top: 10px; }
-    .info-table td { padding: 1px 0; font-size: 11pt; vertical-align: top; }
+    .info-table td { padding: 1px 0; font-size: 9.5pt; vertical-align: top; }
     .info-table td.lbl { width: 140px; font-weight: bold; }
     .info-table td.sep { width: 10px; }
 
@@ -32,14 +32,14 @@
       border-collapse: collapse; 
       margin-top: 14px; 
       margin-bottom: 30px; 
-      font-size: 10.5pt;
+      font-size: 9pt;
       border: 1px solid #000;
     }
     .inv-table th {
       border: 1px solid #000;
-      padding: 5px 6px;
+      padding: 12px 6px;
       text-align: center;
-      background-color: #f0f0f0;
+      
       font-weight: bold;
     }
     .inv-table td {
@@ -61,10 +61,10 @@
     .inv-table tbody tr td { height: 80px; vertical-align: top; padding-top: 8px; }
 
     /* BANK INFO */
-    .bank-info { margin-top: 20px; font-size: 10.5pt; line-height: 1.6; }
+    .bank-info { margin-top: 20px; font-size: 9pt; line-height: 1.6; }
 
     /* PAYMENT NOTE */
-    .pay-note { margin-top: 8px; margin-bottom: 12px; font-size: 9.5pt; line-height: 1.5; }
+    .pay-note { margin-top: 8px; margin-bottom: 12px; font-size: 8pt; line-height: 1.5; }
 
     /* SIGNATURE TABLE */
     .sign-wrapper { page-break-inside: avoid; margin-top: 12px; }
@@ -74,16 +74,16 @@
     .sign-spacer { height: 50px; text-align: center; }
     .sign-spacer.left { text-align: left; }
     .sign-spacer img { max-height: 66px; max-width: 150px; }
-    .sign-line { border-top: 1px solid #000; padding-top: 3px; font-weight: bold; font-size: 11pt; margin-top: 4px; }
-    .sign-pos { font-size: 10.5pt; margin-top: 2px; }
+    .sign-line { border-top: 1px solid #000; padding-top: 3px; font-weight: bold; font-size: 9.5pt; margin-top: 4px; }
+    .sign-pos { font-size: 9pt; margin-top: 2px; }
 
     /* FOOTER (group terpisah dari signature) */
     .footer-wrapper { page-break-inside: avoid; margin-top: 30px; }
-    .footer-co { text-align: center; font-weight: bold; font-size: 11pt; }
-    .footnote { margin-top: 4px; text-align: center; font-size: 9pt; line-height: 1.6; }
+    .footer-co { text-align: center; font-weight: bold; font-size: 9.5pt; color: #000080; }
+    .footnote { margin-top: 4px; text-align: center; font-size: 7.5pt; line-height: 1.6; color: #000080; }
 
     @page { 
-      margin: 18mm 16mm 12mm 16mm; 
+      margin: 18mm 30mm 12mm 30mm; 
     }
   </style>
 </head>
@@ -91,29 +91,49 @@
 <div class="paper">
 
   
-  <div style="position:relative; margin-bottom:8px; min-height:90px;">
-    <?php if(!empty($logoSrc)): ?>
-      <img src="<?php echo e($logoSrc); ?>" style="position:absolute; top:0; left:0; height:110px; max-width:260px; z-index:0; opacity:1;" alt="Logo">
-    <?php endif; ?>
-    <div style="position:relative; z-index:1; text-align:center; padding-top:4px;">
-      <div style="font-size:18pt; font-weight:bold; letter-spacing:3px; border-bottom:2.5px solid #000; display:inline-block; padding-bottom:3px;">INVOICE</div>
-      <div style="font-size:11pt; margin-top:5px;">No. INV-RENTAL-<?php echo e(str_pad($rental->id, 4, '0', STR_PAD_LEFT)); ?></div>
-    </div>
-  </div>
-
-  
   <?php
     $kendaraanMerk = $rental->kendaraan ? $rental->kendaraan->merk : '-';
     $kendaraanNopol = $rental->kendaraan ? $rental->kendaraan->nopol : '';
   ?>
+  
+  
+  <div style="text-align:center; margin-bottom:20px; margin-top:0;">
+    <div style="font-size:19.5pt; font-weight:bold; letter-spacing:10px; margin-top:8px; text-decoration:underline;">INVOICE</div>
+    <div style="font-size:10pt; margin-top:4px; letter-spacing:2px;">No. <?php echo e(str_pad($rental->id, 4, '0', STR_PAD_LEFT)); ?>/Inv/APY/IX/<?php echo e(date('Y')); ?></div>
+  </div>
 
-  <table class="info-table">
-    <tr><td class="lbl">No. Order</td><td class="sep">:</td><td>INV-RENTAL-<?php echo e(str_pad($rental->id, 4, '0', STR_PAD_LEFT)); ?></td></tr>
-    <tr><td class="lbl">Nama Customer</td><td class="sep">:</td><td><strong><?php echo e($rental->member->nama_pelanggan ?? '-'); ?></strong></td></tr>
-    <tr><td class="lbl">Alamat</td><td class="sep">:</td><td><?php echo e($rental->member->alamat ?? '-'); ?></td></tr>
-    <tr><td class="lbl">Contact Person</td><td class="sep">:</td><td><?php echo e($rental->member->kontak_pelanggan ?? '-'); ?></td></tr>
-    <tr><td class="lbl">Telephone</td><td class="sep">:</td><td><?php echo e($rental->member->kontak_pelanggan ?? '-'); ?></td></tr>
-    <tr><td class="lbl">Kendaraan</td><td class="sep">:</td><td><?php echo e($kendaraanMerk); ?> <?php echo e($kendaraanNopol); ?></td></tr>
+  
+  <table style="width:100%; border:none; margin-bottom:15px; font-size:9pt; line-height:1.7;" cellpadding="0" cellspacing="0">
+    <tr>
+      <td style="width:140px; border:none;">No. Order</td>
+      <td style="width:10px; border:none;">:</td>
+      <td style="border:none;">INV-RENTAL-<?php echo e(str_pad($rental->id, 4, '0', STR_PAD_LEFT)); ?></td>
+    </tr>
+    <tr>
+      <td style="border:none;">Nama Customer</td>
+      <td style="border:none;">:</td>
+      <td style="border:none;"><strong style="font-size:13pt; text-transform:uppercase;"><?php echo e($rental->member->nama_pelanggan ?? '-'); ?></strong></td>
+    </tr>
+    <tr>
+      <td style="border:none;">Alamat</td>
+      <td style="border:none;">:</td>
+      <td style="border:none;"><?php echo e($rental->member->alamat ?? '-'); ?></td>
+    </tr>
+    <tr>
+      <td style="border:none;">Contact Person</td>
+      <td style="border:none;">:</td>
+      <td style="border:none;"><?php echo e($rental->member->kontak_pelanggan ?? '-'); ?></td>
+    </tr>
+    <tr>
+      <td style="border:none;">Telephone</td>
+      <td style="border:none;">:</td>
+      <td style="border:none;"><?php echo e($rental->member->kontak_pelanggan ?? '-'); ?></td>
+    </tr>
+    <tr>
+      <td style="border:none;">Kendaraan</td>
+      <td style="border:none;">:</td>
+      <td style="border:none;"><?php echo e($kendaraanMerk); ?> <?php echo e($kendaraanNopol); ?></td>
+    </tr>
   </table>
 
   
@@ -173,14 +193,16 @@
     
     // Tambahkan biaya sopir ke remarks DAN subtotal (dalam baris yang sama)
     $hasDriver = $rental->nama_driver || $rental->sopir_id || ($rental->biaya_driver ?? 0) > 0;
+    
     if ($hasDriver) {
+        // Zona (selalu tampil)
         if (($rental->harga_zona ?? 0) > 0) {
-            // Gunakan nilai zona dari database, bukan cuma kata "Zona"
             $zonaName = $rental->zona ?? 'Zona';
-            // Tambahkan zona dengan line break ekstra SETELAH zona untuk spacing
-            $remarksText .= "\n" . $zonaName . "\n";
-            $subtotalText .= "\nRp " . number_format($rental->harga_zona, 0, ',', '.') . "\n";
+            $remarksText .= "\n" . $zonaName;
+            $subtotalText .= "\nRp " . number_format($rental->harga_zona, 0, ',', '.');
         }
+        
+        // Komponen lain (selalu tampil di invoice untuk transparansi)
         if (($rental->harga_akomodasi ?? 0) > 0) {
             $remarksText .= "\nAkomodasi";
             $subtotalText .= "\nRp " . number_format($rental->harga_akomodasi, 0, ',', '.');
@@ -203,15 +225,21 @@
         }
     }
     
-    // Hitung total biaya sopir
+    // Hitung total biaya sopir berdasarkan status pembookingan
     $totalBiayaSopir = 0;
     if ($hasDriver) {
-        $totalBiayaSopir = ($rental->harga_zona ?? 0) + 
-                          ($rental->harga_akomodasi ?? 0) + 
-                          ($rental->uang_makan ?? 0) + 
-                          ($rental->biaya_bensin ?? 0) + 
-                          ($rental->biaya_toll ?? 0) + 
-                          ($rental->biaya_parkir ?? 0);
+        if ($rental->status_pembookingan === 'include') {
+            // INCLUDE: Semua biaya sopir masuk ke total
+            $totalBiayaSopir = ($rental->harga_zona ?? 0) + 
+                              ($rental->harga_akomodasi ?? 0) + 
+                              ($rental->uang_makan ?? 0) + 
+                              ($rental->biaya_bensin ?? 0) + 
+                              ($rental->biaya_toll ?? 0) + 
+                              ($rental->biaya_parkir ?? 0);
+        } else {
+            // EXCLUDE: Hanya zona masuk ke total (akomodasi/bensin/tol/parkir tidak masuk)
+            $totalBiayaSopir = ($rental->harga_zona ?? 0);
+        }
     }
     
     $subTotal = $biayaDasar + $totalBiayaSopir;
@@ -263,7 +291,7 @@
       <?php $__currentLoopData = $items; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $i => $item): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
         <tr>
           <?php if($i === 0): ?>
-            <td class="c" rowspan="<?php echo e(count($items)); ?>" style="font-size:9.5pt; border:1px solid #000; line-height:1.6;">
+            <td class="c" rowspan="<?php echo e(count($items)); ?>" style="font-size:8pt; border:1px solid #000; line-height:1.6;">
               <?php echo e($periodeMulai); ?><br>
               <?php if($periodeAkhir !== $periodeMulai): ?>
                 s/d<br><?php echo e($periodeAkhir); ?>
@@ -290,35 +318,30 @@
     <tfoot>
       
       <tr>
-        <td rowspan="<?php echo e($nominalDp > 0 ? 5 : 4); ?>" style="border-top:1px solid #000; border-left:1px solid #000; border-bottom:1px solid #000; border-right:none;"></td>
+        <td rowspan="5" style="border-top:1px solid #000; border-left:1px solid #000; border-bottom:1px solid #000; border-right:none;"></td>
         <td colspan="2" class="l" style="border:1px solid #000;">Total</td>
-        <td class="r" style="border:1px solid #000;"><?php echo e(number_format($subTotal, 0, ',', '.')); ?></td>
+        <td class="r" style="border-top:1px solid #000; border-bottom:1px solid #000; border-left:none; border-right:none;"></td>
         <td class="r" style="border:1px solid #000;"><?php echo e(number_format($subTotal, 0, ',', '.')); ?></td>
       </tr>
       
-      <tr>
-        <td colspan="2" class="l" style="border:1px solid #000;"><?php echo e($ppnLabel); ?></td>
-        <td class="r" style="border:1px solid #000;"></td>
-        <td class="r" style="border:1px solid #000;"><?php echo e($ppnNom > 0 ? number_format($ppnNom, 0, ',', '.') : '-'); ?></td>
-      </tr>
-      
-      <?php if($nominalDp > 0): ?>
       <tr>
         <td colspan="2" class="l" style="border:1px solid #000;">DP</td>
-        <td class="r" style="border:1px solid #000;"></td>
-        <td class="r" style="border:1px solid #000;"><?php echo e(number_format($nominalDp, 0, ',', '.')); ?></td>
+        <td class="r" style="border-top:1px solid #000; border-bottom:1px solid #000; border-left:none; border-right:none;"></td>
+        <td class="r" style="border:1px solid #000;"><?php echo e($nominalDp > 0 ? number_format($nominalDp, 0, ',', '.') : '-'); ?></td>
       </tr>
-      <?php endif; ?>
       
       <tr>
-        <td colspan="2" class="l" style="border:1px solid #000;">Sub Total</td>
-        <td class="r" style="border:1px solid #000;"></td>
+        <td colspan="3" class="l" style="border:1px solid #000;">PPN</td>
+        <td class="r" style="border:1px solid #000;">-</td>
+      </tr>
+      
+      <tr>
+        <td colspan="3" class="l" style="border:1px solid #000;">Sub Total</td>
         <td class="r" style="border:1px solid #000;"><?php echo e(number_format($grand, 0, ',', '.')); ?></td>
       </tr>
       
       <tr>
-        <td colspan="2" class="l" style="border:1px solid #000;">Pot PPh</td>
-        <td class="r" style="border:1px solid #000;"></td>
+        <td colspan="3" class="l" style="border:1px solid #000;">Pot PPh</td>
         <td class="r" style="border:1px solid #000;">-</td>
       </tr>
       
@@ -356,36 +379,29 @@
     <table class="sign-table">
       <tr>
         <td class="left">
-          <div style="font-size:11pt;">Jakarta, <?php echo e(\Carbon\Carbon::now()->translatedFormat('d F Y')); ?></div>
-          <div style="font-size:11pt; margin-bottom:6px;"><?php echo e($setting?->nama_perusahaan ?? ''); ?></div>
-          <div style="font-style:italic; font-size:11pt;">Prepared By,</div>
+          <div style="font-size:9.5pt;">Jakarta, <?php echo e(\Carbon\Carbon::now()->translatedFormat('d F Y')); ?></div>
+          <div style="font-size:9.5pt; margin-bottom:6px;"><?php echo e($setting?->nama_perusahaan ?? ''); ?></div>
+          <div style="font-style:italic; font-size:9.5pt;">Prepared By,</div>
           <div class="sign-spacer left">
-            <img style="position: absolute; opacity: 40%;" src="<?php echo e($logoSrc); ?>" alt="Logo">
+            
           </div>
-          <div class="" style="text-align:left;">Administrasi</div>
-          <div class="sign-pos" style="text-align:left;"><?php echo e($setting?->nama_perusahaan ?? ''); ?></div>
+          <div class="" style="text-align:left; text-decoration:underline;">Donna S</div>
+          <div class="sign-pos" style="text-align:left;">Finance Staff</div>
         </td>
         <td style="text-align:right;">
-          <div style="font-size:11pt;">&nbsp;</div>
-          <div style="font-size:11pt; margin-bottom:6px;">&nbsp;</div>
-          <div style="font-style:italic; font-size:11pt;">Approved By,</div>
+          <div style="font-size:9.5pt;">&nbsp;</div>
+          <div style="font-size:9.5pt; margin-bottom:6px;">&nbsp;</div>
+          <div style="font-style:italic; font-size:9.5pt;">Approved By,</div>
           <div class="sign-spacer" style="text-align:right;"></div>
-          <div class="" style="text-align:right;"><?php echo e($rental->member->nama_pelanggan ?? ''); ?></div>
-          <div class="sign-pos" style="text-align:right;">Customer</div>
+          <div class="" style="text-align:right; text-decoration:underline;">Renatha Anastasya</div>
+          <div class="sign-pos" style="text-align:right;">General Manager</div>
         </td>
       </tr>
     </table>
   </div>
 
   
-  <div class="footer-wrapper">
-    <div class="footer-co"><?php echo e($setting?->nama_perusahaan ?? 'PT. ANUGERAH PANCA YOGA'); ?></div>
-    <div class="footnote">
-      <div>Head Office : Kompl. Transkop No.16, Jl. Prof. Supomo SH. Pancoran, Jakarta 12870 Ph. (+62-21) 835 4565</div>
-      <div>Branch : Jl. Dr. Saharjo No.131, Jakarta 12860 Ph (+62-21) 8379 2927, 8378 17151 Fax (+62-21) 8379 2927</div>
-      <div><?php echo e($setting?->website ?? 'www.apy-rentacar.com'); ?></div>
-    </div>
-  </div>
+  
 
 </div>
 </body>

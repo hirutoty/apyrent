@@ -33,6 +33,10 @@ class Rental extends Model
         'biaya_dasar',
         'biaya_tambahan_total',
         'total_biaya',
+        
+        // PPN dan PPH (dalam persentase)
+        'ppn',
+        'pph',
 
         'metode_pembayaran',
         'jenis_pembayaran',
@@ -149,6 +153,14 @@ class Rental extends Model
     public function pembayaranSopir()
     {
         return $this->hasOne(PembayaranSopir::class, 'rental_id');
+    }
+
+    /**
+     * Relasi ke Booking
+     */
+    public function booking()
+    {
+        return $this->hasOne(Booking::class, 'rental_id');
     }
 
     /**
