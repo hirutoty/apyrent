@@ -1386,12 +1386,18 @@
                         @php
                             // Hitung biaya sopir yang masuk ke ringkasan biaya
                             $biayaSopirDisplay = 0;
-                            if ($rental->status_kunci === 'dengan_sopir' && $rental->total_biaya_sopir) {
+                            if ($rental->status_kunci === 'dengan_sopir') {
                                 if ($rental->status_pembookingan === 'include') {
-                                    // INCLUDE: Semua biaya masuk ke total
-                                    $biayaSopirDisplay = $rental->total_biaya_sopir ?? 0;
+                                    // INCLUDE: Semua biaya masuk ke total (7 komponen)
+                                    $biayaSopirDisplay = ($rental->tarif_sopir ?? 0) + 
+                                                        ($rental->harga_zona ?? 0) + 
+                                                        ($rental->akomodasi ?? 0) + 
+                                                        ($rental->biaya_bensin ?? 0) + 
+                                                        ($rental->biaya_toll ?? 0) + 
+                                                        ($rental->biaya_parkir ?? 0) + 
+                                                        ($rental->uang_makan ?? 0);
                                 } else {
-                                    // EXCLUDE (atau null/default): Hanya zona masuk (akomodasi tidak masuk seperti bensin/tol/parkir)
+                                    // EXCLUDE (atau null/default): Hanya zona masuk
                                     $biayaSopirDisplay = ($rental->harga_zona ?? 0);
                                 }
                             }
@@ -1400,9 +1406,12 @@
                             $subTotalSebelumPajak = $rental->biaya_dasar + $biayaSopirDisplay;
                             $ppnPct = floatval($rental->ppn ?? 0);
                             $pphPct = floatval($rental->pph ?? 0);
+                            
+                            // Kalkulasi: PPN ditambahkan ke subtotal, lalu PPH dikurangkan dari total setelah PPN
                             $ppnNominal = round($subTotalSebelumPajak * $ppnPct / 100);
                             $afterPpn = $subTotalSebelumPajak + $ppnNominal;
                             $pphNominal = round($afterPpn * $pphPct / 100);
+                            $totalSetelahPajak = $afterPpn - $pphNominal;
                         @endphp
                         <div class="flex justify-between items-center py-2 border-b border-dashed border-gray-100">
                             <span class="text-sm text-gray-500">
@@ -1416,6 +1425,14 @@
                                 Rp {{ number_format($biayaSopirDisplay, 0, ',', '.') }}
                             </span>
                         </div>
+                        
+                        {{-- NEW: Subtotal Sebelum Pajak --}}
+                        @if($ppnPct > 0 || $pphPct > 0)
+                            <div class="flex justify-between items-center py-2 border-b border-dashed border-gray-200 bg-blue-50 px-3 rounded-lg">
+                                <span class="text-sm text-gray-700 font-bold">Subtotal</span>
+                                <span class="text-sm font-bold text-gray-800">Rp {{ number_format($subTotalSebelumPajak, 0, ',', '.') }}</span>
+                            </div>
+                        @endif
                         
                         {{-- NEW: PPN Display --}}
                         @if($ppnPct > 0)
@@ -1464,7 +1481,7 @@
                             <div class="flex justify-between items-center" id="totalBiayaDisplay">
                                 <span class="text-sm font-bold text-gray-700">Total</span>
                                 <div class="flex items-center gap-3">
-                                    <span class="text-2xl font-black text-green-600">Rp {{ number_format($rental->total_biaya) }}</span>
+                                    <span class="text-2xl font-black text-green-600">Rp {{ number_format($totalSetelahPajak) }}</span>
                                     
                                     {{-- Badge LUNAS (jika lunas atau pelunasan sudah diisi) - REPLACE tombol Ubah --}}
                                     @if ($rental->jenis_pembayaran === 'lunas' || ($rental->jenis_pembayaran === 'dp' && $rental->bukti_pelunasan))

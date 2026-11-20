@@ -264,17 +264,28 @@
         ];
     }
 
-    $ppnPct   = floatval($setting?->ppn_default ?? 0);
+    $ppnPct   = floatval($rental->ppn ?? 0);
+    $pphPct   = floatval($rental->pph ?? 0);
+    
+    // Hitung PPN (ditambahkan ke subtotal)
     $ppnNom   = round($subTotal * $ppnPct / 100);
     $afterPpn = $subTotal + $ppnNom;
     
+    // Hitung PPH (dikurangkan dari total setelah PPN)
+    $pphNom   = round($afterPpn * $pphPct / 100);
+    $afterPph = $afterPpn - $pphNom;
+    
     // Cek apakah ada DP yang sudah dibayar
     $nominalDp = (float) ($rental->nominal_dp ?? 0);
-    $grand    = $afterPpn - $nominalDp; // Total invoice dikurangi DP
+    $grand    = $afterPph - $nominalDp; // Total invoice setelah pajak dan dikurangi DP
 
     $ppnLabel = $ppnPct > 0
         ? 'PPN ' . rtrim(rtrim(number_format($ppnPct, 2, ',', ''), '0'), ',') . '%'
         : 'PPN';
+    
+    $pphLabel = $pphPct > 0
+        ? 'Pot PPh ' . rtrim(rtrim(number_format($pphPct, 2, ',', ''), '0'), ',') . '%'
+        : 'Pot PPh';
   @endphp
 
   <table class="inv-table" border="1" cellpadding="5" cellspacing="0">
@@ -316,7 +327,7 @@
     <tfoot>
       {{-- Baris Total --}}
       <tr>
-        <td rowspan="5" style="border-top:1px solid #000; border-left:1px solid #000; border-bottom:1px solid #000; border-right:none;"></td>
+        <td rowspan="6" style="border-top:1px solid #000; border-left:1px solid #000; border-bottom:1px solid #000; border-right:none;"></td>
         <td colspan="2" class="l" style="border:1px solid #000;">Total</td>
         <td class="r" style="border-top:1px solid #000; border-bottom:1px solid #000; border-left:none; border-right:none;"></td>
         <td class="r" style="border:1px solid #000;">{{ number_format($subTotal, 0, ',', '.') }}</td>
@@ -329,18 +340,18 @@
       </tr>
       {{-- Baris PPN --}}
       <tr>
-        <td colspan="3" class="l" style="border:1px solid #000;">PPN</td>
-        <td class="r" style="border:1px solid #000;">-</td>
+        <td colspan="3" class="l" style="border:1px solid #000;">{{ $ppnLabel }}</td>
+        <td class="r" style="border:1px solid #000;">{{ $ppnNom > 0 ? number_format($ppnNom, 0, ',', '.') : '-' }}</td>
       </tr>
-      {{-- Baris Sub Total --}}
+      {{-- Baris Sub Total (setelah PPN) --}}
       <tr>
         <td colspan="3" class="l" style="border:1px solid #000;">Sub Total</td>
-        <td class="r" style="border:1px solid #000;">{{ number_format($grand, 0, ',', '.') }}</td>
+        <td class="r" style="border:1px solid #000;">{{ number_format($afterPpn, 0, ',', '.') }}</td>
       </tr>
       {{-- Baris Pot PPh --}}
       <tr>
-        <td colspan="3" class="l" style="border:1px solid #000;">Pot PPh</td>
-        <td class="r" style="border:1px solid #000;">-</td>
+        <td colspan="3" class="l" style="border:1px solid #000;">{{ $pphLabel }}</td>
+        <td class="r" style="border:1px solid #000;">{{ $pphNom > 0 ? number_format($pphNom, 0, ',', '.') : '-' }}</td>
       </tr>
       {{-- Baris Total Invoice --}}
       <tr>
@@ -350,7 +361,7 @@
       {{-- Baris Terbilang --}}
       <tr>
         <td colspan="5" class="c" style="font-style:italic; border:1px solid #000; font-weight:bold;">
-          # {{ $terbilang }} #
+          # {{ terbilang($grand) }} Rupiah #
         </td>
       </tr>
     </tfoot>
