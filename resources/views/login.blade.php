@@ -55,18 +55,14 @@
                 {{-- Logo Pojok Kiri Atas --}}
                 <div class="absolute top-6 left-6">
                     <div class="pb-2 border-b-2 border-white/30">
-
                         @if ($globalSetting?->logo)
-                            
-    <img src="{{ asset($globalSetting->logo) }}"
-
+                            <img src="{{ asset($globalSetting->logo) }}"
                                 alt="{{ $globalSetting->nama_perusahaan }}" class="h-12 w-auto object-contain">
                         @else
                             <span class="text-white font-bold text-lg">
                                 {{ $globalSetting?->nama_perusahaan ?? 'Rental App' }}
                             </span>
                         @endif
-
                     </div>
                 </div>
 

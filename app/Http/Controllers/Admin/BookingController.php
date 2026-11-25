@@ -20,9 +20,9 @@ class BookingController extends Controller
      */
     public function showBooking($no_rental)
     {
-        // Get all rentals with same no_rental
+        // Get all rentals with same no_rental (load penawaranItem relationship)
         $rentals = Rental::where('no_rental', $no_rental)
-            ->with(['kendaraan', 'member', 'sopir'])
+            ->with(['kendaraan', 'member', 'sopir', 'penawaranItem.penawaran'])
             ->orderBy('id', 'asc')
             ->get();
 
@@ -53,14 +53,38 @@ class BookingController extends Controller
             return $biayaSopir;
         });
 
-        // Ambil PPN dan PPH dari rental pertama (asumsi sama untuk satu no_rental)
-        $ppnPersen = floatval($firstRental->ppn ?? 0);
-        $pphPersen = floatval($firstRental->pph ?? 0);
+        // Get booking data if exists (untuk PPN/PPH dan dokumen) - MOVED UP
+        $booking = Booking::where('no_rental', $no_rental)->first();
+
+        // CEK APAKAH BOOKING BERASAL DARI PENAWARAN
+        // Gunakan relationship penawaranItem → penawaran dari rental (sama seperti RentalController)
+        $hasPenawaran = false;
+        $penawaran = null;
+        
+        if ($rentals->isNotEmpty()) {
+            // Ambil penawaran dari rental pertama (semua rental dalam 1 booking punya penawaran yang sama)
+            $firstRentalPenawaran = $rentals->first()->getPenawaran();
+            if ($firstRentalPenawaran) {
+                $penawaran = $firstRentalPenawaran;
+                $hasPenawaran = true;
+                
+                // Update booking dengan id_penawaran jika belum ada
+                if ($booking && !$booking->id_penawaran) {
+                    $booking->id_penawaran = $penawaran->id;
+                    $booking->save();
+                }
+            }
+        }
+
+        // PPN dan PPH untuk BOOKING: Ambil dari DB jika ada, default 0
+        // TIDAK ambil dari rental individual (rental punya PPN/PPH sendiri)
+        $ppnPersen = $booking ? floatval($booking->ppn_persen ?? 0) : 0;
+        $pphPersen = $booking ? floatval($booking->pph_persen ?? 0) : 0;
 
         // Hitung subtotal sebelum pajak
         $subtotal = $totalBiayaKendaraan + $totalBiayaDriver;
 
-        // Hitung PPN dan PPH
+        // Hitung PPN dan PPH (dengan default 0, nominal juga 0)
         $ppnNominal = round($subtotal * $ppnPersen / 100);
         $afterPpn = $subtotal + $ppnNominal;
         $pphNominal = round($afterPpn * $pphPersen / 100);
@@ -69,20 +93,33 @@ class BookingController extends Controller
         // UNTUK DISPLAY: Subtotal Kendaraan = sum dari semua rental->total_biaya
         $totalBiayaKendaraanDisplay = $rentals->sum('total_biaya');
 
-        // Get booking data if exists (untuk dokumen dan status) - PINDAHKAN KE ATAS
-        $booking = Booking::where('no_rental', $no_rental)->first();
-
         // Hitung total DP dan pelunasan
-        // DP dari rental individual + DP dari booking (jika ada)
+        // LOGIKA BARU: Jika ada DP di Booking, gunakan DP Booking saja (tidak tambahkan DP Rental)
+        // DP Rental hanya dihitung jika TIDAK ada DP di Booking
         $totalDpRentals = $rentals->sum('nominal_dp');
         $totalDpBooking = $booking ? ($booking->nominal_dp ?? 0) : 0;
-        $totalDp = $totalDpRentals + $totalDpBooking;
         
+        // Jika ada DP Booking, JANGAN tambahkan DP Rental (karena duplikasi)
+        // Jika tidak ada DP Booking, gunakan DP Rental
+        $totalDp = $totalDpBooking > 0 ? $totalDpBooking : $totalDpRentals;
+        
+        // Pelunasan: Sama logikanya dengan DP
         $totalPelunasanRentals = $rentals->sum('nominal_pelunasan');
         $totalPelunasanBooking = $booking ? ($booking->nominal_pelunasan ?? 0) : 0;
-        $totalPelunasan = $totalPelunasanRentals + $totalPelunasanBooking;
         
-        $sisaTagihan = max(0, $totalBiaya - $totalDp - $totalPelunasan);
+        // Jika ada Pelunasan Booking, JANGAN tambahkan Pelunasan Rental
+        $totalPelunasan = $totalPelunasanBooking > 0 ? $totalPelunasanBooking : $totalPelunasanRentals;
+        
+        // ✅ TAMBAHAN: Hitung total payment dari invoice (via method di model Booking)
+        $totalInvoicePayments = 0;
+        $invoicePaymentBreakdown = [];
+        if ($booking) {
+            $invoicePaymentBreakdown = $booking->getInvoicePaymentSummary();
+            $totalInvoicePayments = collect($invoicePaymentBreakdown)->sum('total_paid');
+        }
+        
+        // Sisa tagihan = Total - DP - Pelunasan - Invoice Payments
+        $sisaTagihan = max(0, $totalBiaya - $totalDp - $totalPelunasan - $totalInvoicePayments);
 
         return view('admin.booking.show_booking', compact(
             'rentals',
@@ -103,8 +140,12 @@ class BookingController extends Controller
             'totalPelunasan',
             'totalPelunasanRentals',
             'totalPelunasanBooking',
+            'totalInvoicePayments',
+            'invoicePaymentBreakdown',
             'sisaTagihan',
-            'booking'
+            'booking',
+            'hasPenawaran',
+            'penawaran'
         ));
     }
 
@@ -175,8 +216,22 @@ class BookingController extends Controller
         $booking->total_biaya = $afterPpn - $booking->pph_nominal;
         
         // 7. Hitung Sisa Tagihan
-        $totalDp = ($booking->nominal_dp ?? 0) + $rentals->sum('nominal_dp');
-        $totalPelunasan = ($booking->nominal_pelunasan ?? 0) + $rentals->sum('nominal_pelunasan');
+        // ✅ PERBAIKAN: Gunakan SATU SUMBER saja (booking DP ATAU rental DP, tidak dijumlah)
+        // - Jika DP diinput di booking: gunakan booking->nominal_dp (akan didistribusikan ke rentals)
+        // - Jika DP diinput di rental: gunakan sum dari rentals->nominal_dp
+        $dpBooking = $booking->nominal_dp ?? 0;
+        $dpRentals = $rentals->sum('nominal_dp');
+        
+        // Gunakan DP booking jika ada, jika tidak gunakan DP rentals
+        $totalDp = $dpBooking > 0 ? $dpBooking : $dpRentals;
+        
+        // ✅ PERBAIKAN: Pelunasan juga gunakan SATU SUMBER (sama seperti DP)
+        $pelunasanBooking = $booking->nominal_pelunasan ?? 0;
+        $pelunasanRentals = $rentals->sum('nominal_pelunasan');
+        
+        // Gunakan Pelunasan booking jika ada, jika tidak gunakan Pelunasan rentals
+        $totalPelunasan = $pelunasanBooking > 0 ? $pelunasanBooking : $pelunasanRentals;
+        
         $booking->sisa_tagihan = max(0, $booking->total_biaya - $totalDp - $totalPelunasan);
 
         // Update metode pembayaran (hanya jika belum ada)
@@ -184,13 +239,23 @@ class BookingController extends Controller
             $booking->metode_pembayaran = $request->metode_pembayaran;
         }
 
-        // Update jenis pembayaran (hanya jika belum ada)
-        if (!$booking->jenis_pembayaran && $request->jenis_pembayaran) {
+        // Update jenis pembayaran dan nominal DP
+        if ($request->jenis_pembayaran) {
             $booking->jenis_pembayaran = $request->jenis_pembayaran;
             
-            // Update nominal sesuai jenis
-            if ($request->jenis_pembayaran === 'dp' && $request->nominal_dp) {
+            // Update nominal DP jika ada
+            if ($request->nominal_dp) {
+                $dpOld = $booking->nominal_dp ?? 0;
                 $booking->nominal_dp = $request->nominal_dp;
+                
+                // ✅ AUTO-DISTRIBUTE DP jika ada perubahan atau baru pertama kali
+                if ($request->nominal_dp > 0 && $request->nominal_dp != $dpOld) {
+                    // Save booking dulu sebelum distribute
+                    $booking->user_id = auth()->id();
+                    $booking->save();
+                    $booking->distributeDpToRentals();
+                    $booking->refresh(); // Refresh setelah distribusi
+                }
             }
         }
 
@@ -214,17 +279,36 @@ class BookingController extends Controller
             $path = $request->file('bukti_dp')->store('uploads/booking/bukti_dp', 'public');
             $booking->bukti_dp = 'storage/' . $path;
             
+            // ✅ SET nominal_dp dari request jika ada
+            $dpOld = $booking->nominal_dp ?? 0;
+            if ($request->nominal_dp) {
+                $booking->nominal_dp = $request->nominal_dp;
+            }
+            
             // Save booking dulu
             $booking->user_id = auth()->id();
             $booking->save();
             
-            // **CATAT DP KE CASHFLOW**
-            $this->catatPembayaranKeKeuangan($booking, 'dp', $booking->nominal_dp ?? 0);
+            // ✅ AUTO-DISTRIBUTE DP jika ada
+            if ($booking->nominal_dp > 0 && $booking->nominal_dp != $dpOld) {
+                // **CATAT DP KE CASHFLOW DULU** (sebelum distribusi, karena setelah distribusi nominal_dp = 0)
+                $this->catatPembayaranKeKeuangan($booking, 'dp', $booking->nominal_dp);
+                
+                // Lalu distribute
+                $booking->distributeDpToRentals();
+                $booking->refresh(); // Refresh setelah distribusi (nominal_dp akan jadi 0)
+            } else {
+                // Jika tidak ada DP, catat 0
+                $this->catatPembayaranKeKeuangan($booking, 'dp', 0);
+            }
         }
 
         if ($request->hasFile('bukti_pelunasan')) {
             $path = $request->file('bukti_pelunasan')->store('uploads/booking/bukti_pelunasan', 'public');
             $booking->bukti_pelunasan = 'storage/' . $path;
+            
+            $pelunasanOld = $booking->nominal_pelunasan ?? 0;
+            
             if ($request->nominal_pelunasan) {
                 $booking->nominal_pelunasan = $request->nominal_pelunasan;
                 
@@ -232,8 +316,34 @@ class BookingController extends Controller
                 $booking->user_id = auth()->id();
                 $booking->save();
                 
-                // **CATAT PELUNASAN KE CASHFLOW** (dipanggil dari form utama)
+                // LOG DEBUG
+                \Log::info('Pelunasan SEBELUM distribusi', [
+                    'no_rental' => $booking->no_rental,
+                    'nominal_pelunasan' => $booking->nominal_pelunasan,
+                    'pelunasanOld' => $pelunasanOld,
+                ]);
+                
+                // ✅ URUTAN PENTING: Catat Cashflow DULU sebelum distribusi
+                // Karena setelah distribusi, nominal_pelunasan akan di-reset ke 0
                 $this->catatPembayaranKeKeuangan($booking, 'pelunasan', $request->nominal_pelunasan);
+                
+                // ✅ AUTO-DISTRIBUTE Pelunasan jika ada perubahan
+                if ($request->nominal_pelunasan > 0 && $request->nominal_pelunasan != $pelunasanOld) {
+                    \Log::info('Memanggil distributePelunasanToRentals()');
+                    
+                    $result = $booking->distributePelunasanToRentals();
+                    
+                    \Log::info('Hasil distribusi Pelunasan', [
+                        'success' => $result,
+                        'no_rental' => $booking->no_rental,
+                    ]);
+                    
+                    $booking->refresh(); // Refresh setelah distribusi (nominal_pelunasan akan jadi 0)
+                    
+                    \Log::info('Pelunasan SETELAH distribusi', [
+                        'booking_nominal_pelunasan' => $booking->nominal_pelunasan,
+                    ]);
+                }
             }
         }
 
@@ -275,13 +385,17 @@ class BookingController extends Controller
 
     /**
      * Update pelunasan booking (form terpisah)
+     * ✅ LOGIKA FINAL SEDERHANA: 
+     * - Ambil nominal_pelunasan dari bookings (sudah ada di DB)
+     * - Distribute otomatis ke rentals.nominal_pelunasan sesuai proporsi sisa tagihan
+     * - Upload bukti pelunasan
+     * - Catat ke cashflow
      */
     public function updatePelunasan(Request $request, $no_rental)
     {
-        // Validasi input
+        // Validasi input - hanya butuh bukti pelunasan
         $request->validate([
             'bukti_pelunasan' => 'required|file|mimes:jpg,jpeg,png,pdf|max:5120',
-            'nominal_pelunasan' => 'required|numeric|min:0',
         ]);
 
         // Get booking record
@@ -297,10 +411,27 @@ class BookingController extends Controller
             return back()->with('error', 'Pelunasan sudah pernah diupload sebelumnya');
         }
 
+        // ✅ HITUNG OTOMATIS: Nominal pelunasan = Total Sisa Tagihan dari semua rental
+        // Field total_biaya sudah include PPN/PPH, jadi langsung pakai dari DB
+        $rentals = \App\Models\Rental::where('no_rental', $no_rental)->get();
+        $nominalPelunasanBooking = 0;
+        
+        foreach ($rentals as $rental) {
+            // Langsung pakai total_biaya dari DB (sudah include PPN/PPH)
+            $sisaTagihan = max(0, ($rental->total_biaya ?? 0) - ($rental->nominal_dp ?? 0) - ($rental->nominal_pelunasan ?? 0));
+            $nominalPelunasanBooking += $sisaTagihan;
+        }
+        
+        if ($nominalPelunasanBooking <= 0) {
+            return back()->with('error', 'Tidak ada sisa tagihan untuk dilunasi. Semua rental sudah lunas.');
+        }
+        
+        // Set nominal pelunasan ke booking
+        $booking->nominal_pelunasan = $nominalPelunasanBooking;
+
         // Upload bukti pelunasan
         $path = $request->file('bukti_pelunasan')->store('uploads/booking/bukti_pelunasan', 'public');
         $booking->bukti_pelunasan = 'storage/' . $path;
-        $booking->nominal_pelunasan = $request->nominal_pelunasan;
 
         // Update status pembayaran menjadi lunas
         $booking->status_pembayaran = 'lunas';
@@ -311,10 +442,104 @@ class BookingController extends Controller
         // Save
         $booking->save();
 
-        // **CATAT PELUNASAN KE CASHFLOW**
-        $this->catatPembayaranKeKeuangan($booking, 'pelunasan', $request->nominal_pelunasan);
+        // **DISTRIBUSIKAN PELUNASAN KE RENTAL-RENTAL berdasarkan sisa tagihan**
+        $this->distributePelunasanToRentals($booking);
 
-        return back()->with('success', 'Pelunasan booking berhasil diupload dan dicatat ke Cashflow. Status pembayaran: LUNAS');
+        // **CATAT PELUNASAN KE CASHFLOW**
+        $this->catatPembayaranKeKeuangan($booking, 'pelunasan', $nominalPelunasanBooking);
+
+        return back()->with('success', 'Pelunasan booking berhasil didistribusikan ke rental, diupload, dan dicatat ke Cashflow. Status pembayaran: LUNAS');
+    }
+
+    /**
+     * Update ringkasan biaya (PPN, PPH, DP & Pelunasan) booking
+     */
+    public function updateRingkasanBooking(Request $request, $no_rental)
+    {
+        // Validasi input - SEMUA 8 FIELD DAPAT DIEDIT
+        $request->validate([
+            'biaya_kendaraan' => 'nullable|numeric|min:0',
+            'biaya_driver' => 'nullable|numeric|min:0',
+            'subtotal' => 'nullable|numeric|min:0',
+            'ppn_persen' => 'nullable|numeric|min:0|max:100',
+            'pph_persen' => 'nullable|numeric|min:0|max:100',
+            'nominal_dp' => 'nullable|numeric|min:0',
+            'nominal_pelunasan' => 'nullable|numeric|min:0',
+            'total_biaya' => 'nullable|numeric|min:0',
+        ]);
+
+        // Get or create booking record
+        $booking = Booking::firstOrNew(['no_rental' => $no_rental]);
+
+        // Jika record baru, ambil data dari rental pertama
+        if (!$booking->exists) {
+            $firstRental = Rental::where('no_rental', $no_rental)->first();
+            if (!$firstRental) {
+                return back()->with('error', 'Rental tidak ditemukan');
+            }
+            $booking->rental_id = $firstRental->id;
+        }
+
+        // Simpan SEMUA input dari user (user bebas edit semua field)
+        // 1. Biaya Kendaraan (user input)
+        $booking->biaya_kendaraan = $request->biaya_kendaraan ?? 0;
+        
+        // 2. Biaya Driver (user input)
+        $booking->biaya_driver = $request->biaya_driver ?? 0;
+        
+        // 3. Subtotal (calculated on client-side, tapi tetap simpan)
+        $booking->subtotal = $request->subtotal ?? 0;
+        
+        // 4. PPN Persen (user input)
+        $booking->ppn_persen = $request->ppn_persen ?? 0;
+        
+        // 5. PPH Persen (user input)
+        $booking->pph_persen = $request->pph_persen ?? 0;
+        
+        // Hitung ulang PPN & PPH nominal di server (untuk safety)
+        $booking->ppn_nominal = round($booking->subtotal * $booking->ppn_persen / 100);
+        $afterPpn = $booking->subtotal + $booking->ppn_nominal;
+        $booking->pph_nominal = round($afterPpn * $booking->pph_persen / 100);
+        
+        // 6. DP Booking (user input)
+        $dpBookingOld = $booking->nominal_dp ?? 0;
+        $dpBookingNew = $request->nominal_dp ?? 0;
+        $booking->nominal_dp = $dpBookingNew;
+        
+        // 7. Pelunasan Booking (user input)
+        $pelunasanBookingOld = $booking->nominal_pelunasan ?? 0;
+        $pelunasanBookingNew = $request->nominal_pelunasan ?? 0;
+        $booking->nominal_pelunasan = $pelunasanBookingNew;
+        
+        // 8. Total Biaya (calculated on client-side, tapi tetap simpan)
+        $booking->total_biaya = $request->total_biaya ?? 0;
+        
+        // Set user
+        $booking->user_id = auth()->id();
+
+        // Save booking first
+        $booking->save();
+
+        // ✅ AUTO-DISTRIBUTE DP jika ada perubahan
+        if ($dpBookingNew > 0 && $dpBookingNew != $dpBookingOld) {
+            $booking->distributeDpToRentals();
+            $booking->refresh(); // Refresh booking setelah distribusi (nominal_dp akan jadi 0)
+        }
+
+        // ✅ AUTO-DISTRIBUTE Pelunasan jika ada perubahan
+        if ($pelunasanBookingNew > 0 && $pelunasanBookingNew != $pelunasanBookingOld) {
+            $booking->distributePelunasanToRentals();
+            $booking->refresh(); // Refresh booking setelah distribusi (nominal_pelunasan akan jadi 0)
+        }
+
+        // Hitung Sisa Tagihan setelah distribusi
+        $rentals = Rental::where('no_rental', $no_rental)->get();
+        $totalDp = ($booking->nominal_dp ?? 0) + $rentals->sum('nominal_dp');
+        $totalPelunasan = ($booking->nominal_pelunasan ?? 0) + $rentals->sum('nominal_pelunasan');
+        $booking->sisa_tagihan = max(0, $booking->total_biaya - $totalDp - $totalPelunasan);
+        $booking->save();
+
+        return back()->with('success', 'Ringkasan biaya berhasil diupdate! DP dan Pelunasan telah didistribusikan ke rentals.');
     }
 
     /**
@@ -328,8 +553,10 @@ class BookingController extends Controller
 
         try {
             $result = DB::transaction(function () use ($request, $no_rental) {
-                // Get all rentals dengan no_rental yang sama
-                $rentals = Rental::where('no_rental', $no_rental)->get();
+                // Get all rentals dengan no_rental yang sama (load penawaranItem)
+                $rentals = Rental::where('no_rental', $no_rental)
+                    ->with('penawaranItem.penawaran')
+                    ->get();
 
                 if ($rentals->isEmpty()) {
                     throw new \Exception('Rental dengan nomor ' . $no_rental . ' tidak ditemukan.');
@@ -338,48 +565,66 @@ class BookingController extends Controller
                 $newStatus = $request->status;
 
                 // ✅ VALIDASI KELENGKAPAN DOKUMEN SEBELUM SELESAI
+                // ⚠️ BYPASS validasi jika rental dari penawaran
                 if ($newStatus === 'selesai') {
                     $firstRental = $rentals->first();
-                    $errors = [];
-
+                    
                     // Cek dari data booking
                     $booking = Booking::where('no_rental', $no_rental)->first();
                     
-                    if (!$booking) {
-                        $errors[] = 'Data booking tidak ditemukan';
-                    } else {
-                        // Cek metode pembayaran & jenis pembayaran
-                        if (!$booking->metode_pembayaran) {
-                            $errors[] = 'Metode pembayaran belum diisi';
-                        }
-                        if (!$booking->jenis_pembayaran) {
-                            $errors[] = 'Jenis pembayaran belum diisi';
-                        }
-
-                        // Cek bukti pembayaran sesuai jenis
-                        if ($booking->jenis_pembayaran === 'lunas' && !$booking->bukti_lunas) {
-                            $errors[] = 'Bukti pembayaran lunas belum diupload';
-                        }
-                        if ($booking->jenis_pembayaran === 'dp') {
-                            if (!$booking->bukti_dp) {
-                                $errors[] = 'Bukti DP belum diupload';
-                            }
-                            if (!$booking->bukti_pelunasan) {
-                                $errors[] = 'Bukti pelunasan belum diupload';
-                            }
-                        }
-
-                        // Cek invoice & kelayakan
-                        if (!$booking->invoice) {
-                            $errors[] = 'Invoice belum diupload';
-                        }
-                        if (!$booking->kelayakan) {
-                            $errors[] = 'Surat kelayakan belum diupload';
-                        }
+                    // Cek apakah booking dari penawaran
+                    $isFromPenawaran = false;
+                    if ($booking && $booking->id_penawaran) {
+                        $penawaran = \App\Models\InvPenawaran::find($booking->id_penawaran);
+                        $isFromPenawaran = $penawaran !== null;
                     }
+                    
+                    // Jika bukan dari penawaran, cek dari rental pertama
+                    if (!$isFromPenawaran && $firstRental) {
+                        $penawaranFromRental = $firstRental->getPenawaran();
+                        $isFromPenawaran = !is_null($penawaranFromRental);
+                    }
+                    
+                    // Hanya validasi jika BUKAN dari penawaran
+                    if (!$isFromPenawaran) {
+                        $errors = [];
 
-                    if (count($errors) > 0) {
-                        throw new \Exception('Rental belum bisa diselesaikan. Kelengkapan dokumen: ' . implode(', ', $errors) . '. Silakan lengkapi di halaman detail.');
+                        if (!$booking) {
+                            $errors[] = 'Data booking tidak ditemukan';
+                        } else {
+                            // Cek metode pembayaran & jenis pembayaran
+                            if (!$booking->metode_pembayaran) {
+                                $errors[] = 'Metode pembayaran belum diisi';
+                            }
+                            if (!$booking->jenis_pembayaran) {
+                                $errors[] = 'Jenis pembayaran belum diisi';
+                            }
+
+                            // Cek bukti pembayaran sesuai jenis
+                            if ($booking->jenis_pembayaran === 'lunas' && !$booking->bukti_lunas) {
+                                $errors[] = 'Bukti pembayaran lunas belum diupload';
+                            }
+                            if ($booking->jenis_pembayaran === 'dp') {
+                                if (!$booking->bukti_dp) {
+                                    $errors[] = 'Bukti DP belum diupload';
+                                }
+                                if (!$booking->bukti_pelunasan) {
+                                    $errors[] = 'Bukti pelunasan belum diupload';
+                                }
+                            }
+
+                            // Cek invoice & kelayakan
+                            if (!$booking->invoice) {
+                                $errors[] = 'Invoice belum diupload';
+                            }
+                            if (!$booking->kelayakan) {
+                                $errors[] = 'Surat kelayakan belum diupload';
+                            }
+                        }
+
+                        if (count($errors) > 0) {
+                            throw new \Exception('Rental belum bisa diselesaikan. Kelengkapan dokumen: ' . implode(', ', $errors) . '. Silakan lengkapi di halaman detail.');
+                        }
                     }
                 }
 
@@ -434,6 +679,37 @@ class BookingController extends Controller
             });
 
             return back()->with('success', $result['message']);
+        } catch (\Exception $e) {
+            return back()->with('error', $e->getMessage());
+        }
+    }
+
+    /**
+     * Update rekening PPN untuk booking
+     */
+    public function updateRekeningPpn(Request $request, $no_rental)
+    {
+        try {
+            $validated = $request->validate([
+                'nama_bank_ppn' => 'nullable|string|max:255',
+                'no_rekening_ppn' => 'nullable|string|max:255',
+                'nama_pemilik_ppn' => 'nullable|string|max:255',
+            ]);
+
+            DB::transaction(function () use ($no_rental, $validated) {
+                $updated = Rental::where('no_rental', $no_rental)
+                    ->update([
+                        'nama_bank_ppn' => $validated['nama_bank_ppn'],
+                        'no_rekening_ppn' => $validated['no_rekening_ppn'],
+                        'nama_pemilik_ppn' => $validated['nama_pemilik_ppn'],
+                    ]);
+
+                if ($updated === 0) {
+                    throw new \Exception('Rental dengan nomor ' . $no_rental . ' tidak ditemukan.');
+                }
+            });
+
+            return back()->with('success', 'Rekening PPN berhasil diperbarui');
         } catch (\Exception $e) {
             return back()->with('error', $e->getMessage());
         }
@@ -557,6 +833,84 @@ class BookingController extends Controller
     /**
      * Helper: Catat pembayaran booking ke Cashflow (Keuangan & Buku Besar)
      */
+    /**
+     * Distribusikan pelunasan booking ke rental-rental
+     */
+    private function distributePelunasanToRentals($booking)
+    {
+        \Log::info('=== DISTRIBUSI PELUNASAN BOOKING START ===', [
+            'no_rental' => $booking->no_rental,
+            'nominal_pelunasan' => $booking->nominal_pelunasan,
+        ]);
+
+        // Ambil semua rental yang terkait dengan booking ini
+        $rentals = \App\Models\Rental::where('no_rental', $booking->no_rental)->get();
+
+        if ($rentals->isEmpty()) {
+            \Log::warning('Tidak ada rental untuk booking ini', ['no_rental' => $booking->no_rental]);
+            return;
+        }
+
+        // Hitung total yang harus dibayar dari semua rental (setelah dikurangi DP)
+        $totalSisaTagihan = 0;
+        foreach ($rentals as $rental) {
+            $sisaTagihan = $rental->total_biaya - ($rental->nominal_dp ?? 0);
+            $totalSisaTagihan += $sisaTagihan;
+        }
+
+        \Log::info('Total sisa tagihan semua rental', [
+            'total_sisa_tagihan' => $totalSisaTagihan,
+            'jumlah_rental' => $rentals->count()
+        ]);
+
+        // Jika tidak ada sisa tagihan, skip
+        if ($totalSisaTagihan <= 0) {
+            \Log::warning('Total sisa tagihan = 0, distribusi dibatalkan');
+            return;
+        }
+
+        // Distribusikan pelunasan secara proporsional ke setiap rental
+        $pelunasanBooking = $booking->nominal_pelunasan;
+
+        foreach ($rentals as $rental) {
+            $sisaTagihan = $rental->total_biaya - ($rental->nominal_dp ?? 0);
+            
+            // Hitung proporsi pelunasan untuk rental ini
+            $proporsi = $sisaTagihan / $totalSisaTagihan;
+            $nominalPelunasanRental = $pelunasanBooking * $proporsi;
+
+            \Log::info('Distribusi pelunasan ke rental', [
+                'rental_id' => $rental->id,
+                'sisa_tagihan' => $sisaTagihan,
+                'proporsi' => $proporsi,
+                'nominal_pelunasan' => $nominalPelunasanRental
+            ]);
+
+            // Update rental dengan pelunasan
+            $rental->nominal_pelunasan = $nominalPelunasanRental;
+            
+            // Cek apakah rental sudah lunas
+            $totalDibayar = ($rental->nominal_dp ?? 0) + $nominalPelunasanRental;
+            if ($totalDibayar >= $rental->total_biaya) {
+                $rental->status_pembayaran = 'lunas';
+            } else {
+                $rental->status_pembayaran = 'partial';
+            }
+
+            $rental->save();
+
+            \Log::info('Rental updated', [
+                'rental_id' => $rental->id,
+                'nominal_pelunasan' => $nominalPelunasanRental,
+                'status_pembayaran' => $rental->status_pembayaran,
+                'total_dibayar' => $totalDibayar,
+                'total_biaya' => $rental->total_biaya
+            ]);
+        }
+
+        \Log::info('=== DISTRIBUSI PELUNASAN BOOKING SUCCESS ===');
+    }
+
     private function catatPembayaranKeKeuangan($booking, $jenis, $nominal)
     {
         // Get all rentals untuk informasi detail

@@ -1,4 +1,23 @@
 {{-- FORM TAMBAH RENTAL MULTI-VEHICLE --}}
+
+{{-- ✅ CSS untuk notification animation --}}
+<style>
+@keyframes slide-left {
+    from {
+        opacity: 0;
+        transform: translateX(100%);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+.animate-slide-left {
+    animation: slide-left 0.3s ease-out;
+}
+</style>
+
 <form id="rentalStoreForm" action="{{ route('rental.store') }}" method="POST" enctype="multipart/form-data" class="px-6 py-5 max-h-[calc(100vh-200px)] overflow-y-auto">
     @csrf
 
@@ -82,18 +101,91 @@
         </div>
     </div>
 
-    {{-- GRAND TOTAL --}}
-    <div class="bg-gradient-to-r from-purple-50 to-purple-100 border border-purple-200 rounded-xl p-4 mb-5">
-        <div class="flex items-center justify-between">
-            <div>
-                <p class="text-xs text-gray-600 font-semibold">Grand Total Booking</p>
-                <p class="text-xs text-gray-500 mt-0.5">Total biaya semua kendaraan</p>
+    {{-- GRAND TOTAL (Hidden untuk bulanan/tahunan) --}}
+    <div id="ringkasanTotalBookingSection" class="bg-gradient-to-r from-purple-50 to-purple-100 border border-purple-200 rounded-xl p-5 mb-5">
+        <h3 class="text-sm font-bold text-gray-800 mb-4 flex items-center gap-2">
+            <i class="fa fa-calculator text-purple-600"></i> Ringkasan Total Booking
+        </h3>
+        
+        {{-- Ringkasan Biaya --}}
+        <div class="space-y-3 mb-4">
+            <div class="flex justify-between items-center text-sm">
+                <span class="text-gray-700 font-medium">Subtotal (<span id="totalKendaraanCount">0</span> kendaraan):</span>
+                <span class="text-lg font-bold text-gray-800">Rp <span id="subtotalBeforeTax">0</span></span>
             </div>
-            <div class="text-right">
-                <p class="text-2xl font-bold text-purple-700">Rp <span id="grandTotal">0</span></p>
-                <p class="text-xs text-purple-600 mt-0.5"><span id="totalKendaraanCount">0</span> kendaraan</p>
+            
+            <div class="border-t border-purple-200 pt-3 space-y-2">
+                <div class="flex justify-between items-center text-sm">
+                    <div class="flex items-center gap-2">
+                        <span class="text-gray-700">PPN:</span>
+                        <div class="relative inline-block w-24">
+                            <input type="number" id="ppn_persen_global" name="ppn_persen_global" 
+                                class="w-full border border-gray-300 rounded px-2 py-1 text-xs text-center focus:outline-none focus:ring-2 focus:ring-purple-300" 
+                                placeholder="0" min="0" max="100" step="0.01" value="0" oninput="updateGrandTotal()">
+                            <span class="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-gray-500">%</span>
+                        </div>
+                    </div>
+                    <span class="text-base font-semibold text-green-600">+ Rp <span id="ppnNominal">0</span></span>
+                </div>
+                
+                <div class="flex justify-between items-center text-sm">
+                    <div class="flex items-center gap-2">
+                        <span class="text-gray-700">PPH:</span>
+                        <div class="relative inline-block w-24">
+                            <input type="number" id="pph_persen_global" name="pph_persen_global" 
+                                class="w-full border border-gray-300 rounded px-2 py-1 text-xs text-center focus:outline-none focus:ring-2 focus:ring-purple-300" 
+                                placeholder="0" min="0" max="100" step="0.01" value="0" oninput="updateGrandTotal()">
+                            <span class="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-gray-500">%</span>
+                        </div>
+                    </div>
+                    <span class="text-base font-semibold text-red-600">- Rp <span id="pphNominal">0</span></span>
+                </div>
+            </div>
+            
+            {{-- SECTION REKENING PEMBAYARAN (Selalu Muncul) --}}
+            <div id="rental_ppn_rekening_section" class="border-t border-purple-200 pt-3 mt-3">
+                <div class="bg-green-50 border border-green-200 rounded-lg p-3">
+                    <div class="flex items-center gap-2 mb-2">
+                        <i class="fa fa-university text-green-600 text-sm"></i>
+                        <h4 class="text-xs font-bold text-green-700 uppercase">Rekening Pembayaran</h4>
+                        <span class="text-xs text-gray-500 font-normal">(Data rekening untuk pembayaran rental)</span>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-600 mb-1">
+                                Nama Bank <span class="text-gray-400 font-normal">(opsional)</span>
+                            </label>
+                            <input type="text" name="nama_bank_ppn" id="rental_nama_bank_ppn" placeholder="Contoh: BCA, Mandiri, BNI"
+                                class="w-full border border-gray-300 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-green-100 focus:border-green-400">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-600 mb-1">
+                                No. Rekening <span class="text-gray-400 font-normal">(opsional)</span>
+                            </label>
+                            <input type="text" name="no_rekening_ppn" id="rental_no_rekening_ppn" placeholder="Nomor rekening"
+                                class="w-full border border-gray-300 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-green-100 focus:border-green-400">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-600 mb-1">
+                                Nama Pemilik <span class="text-gray-400 font-normal">(opsional)</span>
+                            </label>
+                            <input type="text" name="nama_pemilik_ppn" id="rental_nama_pemilik_ppn" placeholder="Nama pemilik rekening"
+                                class="w-full border border-gray-300 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-green-100 focus:border-green-400">
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="border-t-2 border-purple-300 pt-3 flex justify-between items-center">
+                <span class="text-base font-bold text-gray-800">GRAND TOTAL:</span>
+                <span class="text-3xl font-bold text-purple-700">Rp <span id="grandTotal">0</span></span>
             </div>
         </div>
+        
+        <p class="text-xs text-gray-600 bg-white/50 rounded px-3 py-2 border border-purple-200">
+            <i class="fa fa-info-circle text-purple-600"></i> 
+            <strong>Catatan:</strong> PPN ditambahkan ke subtotal, PPH dikurangkan dari (subtotal + PPN)
+        </p>
     </div>
 
     {{-- SUBMIT BUTTONS --}}
@@ -131,7 +223,10 @@
                 <select name="kendaraan_id[]" class="kendaraan-select w-full border rounded-lg px-3 py-2 text-sm" required onchange="updateHargaKendaraan(this)">
                     <option value="">-- Pilih Kendaraan --</option>
                     @foreach($kendaraans as $k)
-                        <option value="{{ $k->id }}" data-hari="{{ $k->harga_sewa_per_hari }}" data-bulan="{{ $k->harga_sewa_per_jam }}">
+                        <option value="{{ $k->id }}" 
+                            data-harian="{{ $k->harga_sewa_per_hari ?? 0 }}" 
+                            data-bulanan="{{ $k->harga_sewa_per_jam ?? 0 }}"
+                            data-tahunan="{{ ($k->harga_sewa_per_jam ?? 0) * 12 }}">
                             {{ $k->merk }} - {{ $k->nopol }}
                         </option>
                     @endforeach
@@ -148,12 +243,31 @@
 
             {{-- Tipe Rental --}}
             <div>
-                <label class="text-xs font-semibold text-gray-600 mb-1 block">Tipe Rental <span class="text-red-500">*</span></label>
-                <select name="tipe_rental[]" class="tipe-rental w-full border rounded-lg px-3 py-2 text-sm" required onchange="toggleDurasiFields(this)">
-                    <option value="bulan" selected>Per Bulan</option>
-                    <option value="hari">Per Hari</option>
-                    <option value="tahun">Per Tahun</option>
+                <label class="text-xs font-semibold text-gray-600 mb-1 flex items-center gap-2">
+                    Tipe Rental <span class="text-red-500">*</span>
+                    <span class="tipe-locked-badge hidden text-[10px] px-2 py-0.5 bg-blue-100 text-blue-700 rounded-full font-semibold">
+                        <i class="fa fa-lock"></i> Mengikuti kendaraan 1
+                    </span>
+                </label>
+                <select name="tipe_rental[]" class="tipe-rental w-full border rounded-lg px-3 py-2 text-sm" required onchange="handleTipeRentalChange(this)">
+                    <option value="bulanan" selected>Per Bulan</option>
+                    <option value="harian">Per Hari</option>
+                    <option value="tahunan">Per Tahun</option>
                 </select>
+            </div>
+
+            {{-- Biaya Per Kendaraan (Rate per periode) --}}
+            <div>
+                <label class="text-xs font-semibold text-gray-600 mb-1 flex items-center gap-1">
+                    Biaya Kendaraan <span class="text-red-500">*</span>
+                    <span class="text-xs text-gray-400 font-normal">(auto, bisa diedit)</span>
+                </label>
+                <div class="relative">
+                    <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-gray-500 font-medium">Rp</span>
+                    <input type="number" name="biaya_perkendaraan[]" class="biaya-perkendaraan w-full border border-blue-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 rounded-lg pl-10 pr-3 py-2 text-sm font-semibold text-blue-700 bg-blue-50" 
+                        placeholder="0" min="0" required oninput="hitungTotalItem(this)">
+                </div>
+                <small class="text-xs text-gray-500 mt-0.5 block rate-info">Auto dari data kendaraan</small>
             </div>
 
             {{-- Durasi --}}
@@ -319,7 +433,7 @@
             {{-- Biaya Kendaraan (Editable) --}}
             <div class="md:col-span-2 bg-green-50 rounded-lg p-3 border border-green-200">
                 <label class="text-xs font-semibold text-gray-700 mb-2 block">
-                    Biaya Kendaraan <span class="text-gray-500 font-normal">(otomatis, bisa diedit)</span>
+                    Biaya Total <span class="text-gray-500 font-normal">(otomatis, tidak bisa diedit)</span>
                 </label>
                 <div class="flex items-center gap-3">
                     <div class="flex-1">
@@ -330,68 +444,7 @@
                         </div>
                         <p class="text-xs text-gray-500 mt-1.5 formula-biaya">Menunggu input...</p>
                     </div>
-                    <button type="button" onclick="toggleEditBiaya(this)" 
-                        class="btn-edit-biaya px-3 py-2 bg-green-600 hover:bg-green-700 text-white text-xs font-semibold rounded-lg transition-colors">
-                        <i class="fa fa-edit"></i> Edit Manual
-                    </button>
-                </div>
-            </div>
-
-            {{-- PPN dan PPH (NEW) --}}
-            <div class="md:col-span-2 bg-purple-50 rounded-lg p-3 border border-purple-200">
-                <p class="text-xs font-semibold text-gray-700 mb-3 flex items-center gap-2">
-                    <i class="fa fa-percent text-purple-600"></i> Pajak (PPN & PPH)
-                </p>
-                
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    {{-- PPN --}}
-                    <div>
-                        <label class="text-xs text-gray-600 mb-1 block font-medium">
-                            PPN (%) <span class="text-gray-400 font-normal">- ditambahkan</span>
-                        </label>
-                        <div class="relative">
-                            <input type="number" name="ppn[]" class="ppn-input w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-200" 
-                                placeholder="0" min="0" max="100" step="0.01" value="{{ $setting->ppn_default ?? 0 }}" oninput="updateRingkasanBiaya(this)">
-                            <span class="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-gray-500 font-semibold">%</span>
-                        </div>
-                        <p class="text-xs text-gray-500 mt-1">Default: {{ number_format($setting->ppn_default ?? 0, 2) }}%</p>
-                    </div>
-
-                    {{-- PPH --}}
-                    <div>
-                        <label class="text-xs text-gray-600 mb-1 block font-medium">
-                            PPH (%) <span class="text-gray-400 font-normal">- dikurangkan</span>
-                        </label>
-                        <div class="relative">
-                            <input type="number" name="pph[]" class="pph-input w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-200" 
-                                placeholder="0" min="0" max="100" step="0.01" value="{{ $setting->pph_default ?? 0 }}" oninput="updateRingkasanBiaya(this)">
-                            <span class="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-gray-500 font-semibold">%</span>
-                        </div>
-                        <p class="text-xs text-gray-500 mt-1">Default: {{ number_format($setting->pph_default ?? 0, 2) }}%</p>
-                    </div>
-                </div>
-            </div>
-
-            {{-- Ringkasan Biaya (NEW) --}}
-            <div class="md:col-span-2 bg-blue-50 rounded-lg p-3 border border-blue-200">
-                <p class="text-xs font-semibold text-gray-700 mb-2">Ringkasan Biaya</p>
-                <div class="space-y-1 text-xs">
-                    <div class="flex justify-between">
-                        <span class="text-gray-600">Biaya Sewa:</span>
-                        <span class="font-semibold text-gray-800 ringkasan-sewa">Rp 0</span>
-                    </div>
-                    <div class="flex justify-between">
-                        <span class="text-gray-600">PPN (<span class="ringkasan-ppn-pct">0</span>%):</span>
-                        <span class="font-semibold text-green-600 ringkasan-ppn">+ Rp 0</span>
-                    </div>
-                    <div class="flex justify-between">
-                        <span class="text-gray-600">PPH (<span class="ringkasan-pph-pct">0</span>%):</span>
-                        <span class="font-semibold text-red-600 ringkasan-pph">- Rp 0</span>
-                    </div>
-                    <div class="flex justify-between border-t border-blue-300 pt-1.5 mt-1.5">
-                        <span class="font-bold text-gray-800">Total:</span>
-                        <span class="font-bold text-blue-700 text-base ringkasan-total">Rp 0</span>
-                    </div>
+                    
                 </div>
             </div>
         </div>
@@ -401,9 +454,79 @@
 <script>
 let kendaraanCounter = 0;
 let selectedKendaraanIds = new Set();
+let globalTipeRental = null; // ✅ NEW: Track tipe rental global
 
 // Data booked dates dari controller
 const bookedDates = @json($bookedDates ?? []);
+
+// ✅ NEW: Handle tipe rental change dengan sinkronisasi
+function handleTipeRentalChange(select) {
+    const item = select.closest('.kendaraan-item');
+    const selectedTipe = select.value;
+    const allItems = document.querySelectorAll('.kendaraan-item');
+    const isFirstItem = item === allItems[0];
+    
+    // Jika ini kendaraan pertama, set global tipe rental
+    if (isFirstItem) {
+        globalTipeRental = selectedTipe;
+        
+        // Update semua kendaraan lainnya ke tipe yang sama
+        allItems.forEach((otherItem, index) => {
+            if (index > 0) {
+                const otherSelect = otherItem.querySelector('.tipe-rental');
+                otherSelect.value = selectedTipe;
+                
+                // Trigger update untuk kendaraan lainnya
+                toggleDurasiFields(otherSelect);
+                updateBiayaPerKendaraan(otherSelect);
+            }
+        });
+        
+        // Show notification
+        if (allItems.length > 1) {
+            const tipeName = selectedTipe === 'harian' ? 'Harian' : (selectedTipe === 'bulanan' ? 'Bulanan' : 'Tahunan');
+            showNotification(`Semua kendaraan diubah ke tipe ${tipeName}`, 'info');
+        }
+    } else {
+        // Jika bukan kendaraan pertama, kembalikan ke global tipe
+        if (globalTipeRental && selectedTipe !== globalTipeRental) {
+            select.value = globalTipeRental;
+            const tipeName = globalTipeRental === 'harian' ? 'Harian' : (globalTipeRental === 'bulanan' ? 'Bulanan' : 'Tahunan');
+            showNotification(`Tipe rental harus sama untuk semua kendaraan: ${tipeName}`, 'warning');
+            return;
+        }
+    }
+    
+    // Trigger original functions
+    toggleDurasiFields(select);
+    updateBiayaPerKendaraan(select);
+}
+
+// ✅ NEW: Show notification helper
+function showNotification(message, type = 'info') {
+    // Create notification element
+    const notification = document.createElement('div');
+    notification.className = `fixed top-20 right-5 z-50 px-4 py-3 rounded-lg shadow-lg text-white text-sm font-medium animate-slide-left ${
+        type === 'warning' ? 'bg-amber-500' : 
+        type === 'error' ? 'bg-red-500' : 
+        'bg-blue-500'
+    }`;
+    notification.innerHTML = `
+        <div class="flex items-center gap-2">
+            <i class="fa ${type === 'warning' ? 'fa-exclamation-triangle' : 'fa-info-circle'}"></i>
+            <span>${message}</span>
+        </div>
+    `;
+    
+    document.body.appendChild(notification);
+    
+    // Auto remove after 3 seconds
+    setTimeout(() => {
+        notification.style.opacity = '0';
+        notification.style.transform = 'translateX(100%)';
+        setTimeout(() => notification.remove(), 300);
+    }, 3000);
+}
 
 // Tambah kendaraan baru
 function tambahKendaraan() {
@@ -423,6 +546,27 @@ function tambahKendaraan() {
     
     document.getElementById('kendaraan-list').appendChild(clone);
     
+    // ✅ NEW: Jika bukan kendaraan pertama, set tipe rental sesuai global dan show badge
+    const allItems = document.querySelectorAll('.kendaraan-item');
+    const newItem = allItems[allItems.length - 1]; // Item yang baru ditambahkan
+    const tipeRentalSelect = newItem.querySelector('.tipe-rental');
+    const badge = newItem.querySelector('.tipe-locked-badge');
+    
+    if (kendaraanCounter > 0 && globalTipeRental) {
+        tipeRentalSelect.value = globalTipeRental;
+        
+        // Show badge untuk kendaraan kedua dan seterusnya
+        if (badge) {
+            badge.classList.remove('hidden');
+        }
+        
+        // Trigger update untuk item baru
+        toggleDurasiFields(tipeRentalSelect);
+    } else if (kendaraanCounter === 0) {
+        // Ini kendaraan pertama, set global tipe rental
+        globalTipeRental = tipeRentalSelect.value;
+    }
+    
     // Update dropdown: hide kendaraan yang sudah dipilih
     updateKendaraanDropdowns();
     
@@ -430,6 +574,9 @@ function tambahKendaraan() {
     
     updateTotalKendaraan();
     updateGrandTotal();
+    
+    // ✅ NEW: Check visibility Ringkasan Total Booking
+    toggleRingkasanTotalBooking();
 }
 
 // Hapus kendaraan
@@ -440,16 +587,32 @@ function hapusKendaraan(btn) {
     }
     
     const item = btn.closest('.kendaraan-item');
+    const allItemsBefore = document.querySelectorAll('.kendaraan-item');
+    const isFirstItem = item === allItemsBefore[0];
+    
     const select = item.querySelector('.kendaraan-select');
     if (select && select.value) {
         selectedKendaraanIds.delete(parseInt(select.value));
     }
     
     item.remove();
+    
+    // ✅ NEW: Jika kendaraan pertama dihapus, update global tipe rental dari kendaraan baru pertama
+    if (isFirstItem) {
+        const newFirstItem = document.querySelector('.kendaraan-item');
+        if (newFirstItem) {
+            const newFirstTipeSelect = newFirstItem.querySelector('.tipe-rental');
+            globalTipeRental = newFirstTipeSelect.value;
+        }
+    }
+    
     updateItemNumbers();
     updateKendaraanDropdowns();
     updateTotalKendaraan();
     updateGrandTotal();
+    
+    // ✅ NEW: Check visibility Ringkasan Total Booking
+    toggleRingkasanTotalBooking();
 }
 
 // Update nomor urut item
@@ -509,7 +672,7 @@ function toggleSopirSection(radio) {
         
         // Show/hide informasi perjalanan berdasarkan tipe rental
         if (informasiPerjalananSection) {
-            if (tipeRental === 'hari') {
+            if (tipeRental === 'harian') {
                 informasiPerjalananSection.classList.remove('hidden');
             } else {
                 informasiPerjalananSection.classList.add('hidden');
@@ -558,7 +721,7 @@ function toggleDurasiFields(select) {
     
     // Toggle Informasi Perjalanan: hanya tampil untuk rental HARIAN
     if (informasiPerjalananSection) {
-        if (tipe === 'hari') {
+        if (tipe === 'harian') {
             informasiPerjalananSection.classList.remove('hidden');
         } else {
             informasiPerjalananSection.classList.add('hidden');
@@ -573,13 +736,52 @@ function toggleDurasiFields(select) {
         }
     }
     
+    // ✅ Update biaya per kendaraan saat tipe rental berubah
+    updateBiayaPerKendaraan(select);
+    
     // Trigger update tanggal selesai jika tanggal mulai dan durasi sudah ada
     const tanggalMulaiInput = item.querySelector('.tanggal-mulai');
     if (tanggalMulaiInput.value) {
         updateTanggalSelesaiItem(tanggalMulaiInput);
     }
     
+    // ✅ NEW: Toggle Ringkasan Total Booking Section
+    toggleRingkasanTotalBooking();
+    
     hitungTotalItem(select);
+}
+
+// ✅ NEW: Toggle visibility Ringkasan Total Booking
+// Hide untuk bulanan/tahunan, Show untuk harian
+function toggleRingkasanTotalBooking() {
+    const section = document.getElementById('ringkasanTotalBookingSection');
+    if (!section) return;
+    
+    // Check apakah ada kendaraan dengan tipe harian
+    const allItems = document.querySelectorAll('.kendaraan-item');
+    let hasHarian = false;
+    
+    allItems.forEach(item => {
+        const tipeRental = item.querySelector('.tipe-rental');
+        if (tipeRental && tipeRental.value === 'harian') {
+            hasHarian = true;
+        }
+    });
+    
+    // Show section hanya jika ada minimal 1 kendaraan harian
+    if (hasHarian) {
+        section.classList.remove('hidden');
+    } else {
+        section.classList.add('hidden');
+        // Reset PPN & PPH values ketika hidden
+        const ppnInput = document.getElementById('ppn_persen_global');
+        const pphInput = document.getElementById('pph_persen_global');
+        if (ppnInput) ppnInput.value = 0;
+        if (pphInput) pphInput.value = 0;
+        
+        // Update grand total
+        updateGrandTotal();
+    }
 }
 
 // Update harga kendaraan saat pilih kendaraan
@@ -603,10 +805,53 @@ function updateHargaKendaraan(select) {
     // Update dropdown lain
     updateKendaraanDropdowns();
     
+    // Auto-populate biaya_perkendaraan sesuai tipe rental
+    updateBiayaPerKendaraan(select);
+    
     // Setup flatpickr dengan disabled dates untuk kendaraan ini
     setupDatePickerForKendaraan(select);
     
     hitungTotalItem(select);
+}
+
+// Update biaya per kendaraan berdasarkan tipe rental
+function updateBiayaPerKendaraan(element) {
+    const item = element.closest('.kendaraan-item');
+    const select = item.querySelector('.kendaraan-select');
+    const option = select.options[select.selectedIndex];
+    const tipe = item.querySelector('.tipe-rental').value;
+    const biayaPerKendaraanInput = item.querySelector('.biaya-perkendaraan');
+    const rateInfo = item.querySelector('.rate-info');
+    
+    if (!select.value) {
+        biayaPerKendaraanInput.value = 0;
+        rateInfo.textContent = 'Pilih kendaraan dulu';
+        return;
+    }
+    
+    const harian = parseInt(option.getAttribute('data-harian')) || 0;
+    const bulanan = parseInt(option.getAttribute('data-bulanan')) || 0;
+    const tahunan = parseInt(option.getAttribute('data-tahunan')) || 0;
+    
+    let rate = 0;
+    let tipeName = '';
+    
+    if (tipe === 'harian') {
+        rate = harian;
+        tipeName = 'harian';
+    } else if (tipe === 'bulanan') {
+        rate = bulanan;
+        tipeName = 'bulanan';
+    } else if (tipe === 'tahunan') {
+        rate = tahunan;
+        tipeName = 'tahunan';
+    }
+    
+    biayaPerKendaraanInput.value = rate;
+    rateInfo.textContent = `Rp ${rate.toLocaleString('id-ID')} per ${tipeName}`;
+    
+    // Trigger recalculate biaya dasar
+    hitungTotalItem(element);
 }
 
 // Setup flatpickr dengan disabled dates
@@ -650,9 +895,9 @@ function setupDatePickerForKendaraan(kendaraanSelect) {
 function hitungTotalItem(element) {
     const item = element.closest('.kendaraan-item');
     const select = item.querySelector('.kendaraan-select');
-    const option = select.options[select.selectedIndex];
     const tipe = item.querySelector('.tipe-rental').value;
     const durasi = parseInt(item.querySelector('.durasi').value) || 0;
+    const biayaPerKendaraan = parseInt(item.querySelector('.biaya-perkendaraan').value) || 0;
     
     // Trigger update tanggal selesai jika tanggal mulai sudah ada dan durasi berubah
     const tanggalMulaiInput = item.querySelector('.tanggal-mulai');
@@ -662,29 +907,17 @@ function hitungTotalItem(element) {
     
     const biayaDasarInput = item.querySelector('.biaya-dasar-input');
     
-    if (!select.value || !durasi) {
+    if (!select.value || !durasi || !biayaPerKendaraan) {
         biayaDasarInput.value = 0;
         item.querySelector('.formula-biaya').textContent = 'Menunggu input...';
-        updateRingkasanBiaya(element);
+        updateGrandTotal();
         return;
     }
     
-    const hargaHari = parseInt(option.getAttribute('data-hari')) || 0;
-    const hargaBulan = parseInt(option.getAttribute('data-bulan')) || 0;
-    
-    let biayaDasar = 0;
-    let formula = '';
-    
-    if (tipe === 'hari') {
-        biayaDasar = durasi * hargaHari;
-        formula = `Sewa: ${durasi} hari × Rp ${hargaHari.toLocaleString('id-ID')} = Rp ${biayaDasar.toLocaleString('id-ID')}`;
-    } else if (tipe === 'bulan') {
-        biayaDasar = durasi * hargaBulan;
-        formula = `${durasi} bulan × Rp ${hargaBulan.toLocaleString('id-ID')}`;
-    } else if (tipe === 'tahun') {
-        biayaDasar = durasi * 12 * hargaBulan;
-        formula = `${durasi} tahun × 12 × Rp ${hargaBulan.toLocaleString('id-ID')}`;
-    }
+    // ✅ NEW FORMULA: biaya_dasar = biaya_perkendaraan × durasi
+    const biayaDasar = biayaPerKendaraan * durasi;
+    let tipeName = tipe === 'harian' ? 'hari' : (tipe === 'bulanan' ? 'bulan' : 'tahun');
+    const formula = `Rp ${biayaPerKendaraan.toLocaleString('id-ID')} × ${durasi} ${tipeName} = Rp ${biayaDasar.toLocaleString('id-ID')}`;
     
     // Only auto-fill if field is readonly (not in edit mode)
     if (biayaDasarInput.readOnly) {
@@ -693,7 +926,7 @@ function hitungTotalItem(element) {
     
     item.querySelector('.formula-biaya').textContent = formula;
     
-    updateRingkasanBiaya(element);
+    updateGrandTotal();
 }
 
 // Toggle edit mode untuk biaya
@@ -737,11 +970,11 @@ function updateTanggalSelesaiItem(input) {
     
     const date = new Date(tanggalMulai);
     
-    if (tipe === 'hari') {
+    if (tipe === 'harian') {
         date.setDate(date.getDate() + durasi);
-    } else if (tipe === 'bulan') {
+    } else if (tipe === 'bulanan') {
         date.setMonth(date.getMonth() + durasi);
-    } else if (tipe === 'tahun') {
+    } else if (tipe === 'tahunan') {
         date.setFullYear(date.getFullYear() + durasi);
     }
     
@@ -754,56 +987,38 @@ function updateTanggalSelesaiItem(input) {
     item.querySelector('.tanggal-selesai').value = `${year}-${month}-${day}T${hours}:${minutes}`;
 }
 
-// Update grand total
+// Update grand total dengan PPN & PPH
 function updateGrandTotal() {
-    let total = 0;
+    // Hitung subtotal (semua kendaraan)
+    let subtotal = 0;
     document.querySelectorAll('.kendaraan-item').forEach(item => {
         const biayaDasar = parseInt(item.querySelector('.biaya-dasar-input').value) || 0;
-        const ppnPct = parseFloat(item.querySelector('.ppn-input').value) || 0;
-        const pphPct = parseFloat(item.querySelector('.pph-input').value) || 0;
-        
-        // Hitung PPN dan PPH
-        const ppnNominal = Math.round(biayaDasar * ppnPct / 100);
-        const afterPpn = biayaDasar + ppnNominal;
-        const pphNominal = Math.round(afterPpn * pphPct / 100);
-        const totalItem = afterPpn - pphNominal;
-        
-        total += totalItem;
+        subtotal += biayaDasar;
     });
     
-    document.getElementById('grandTotal').textContent = total.toLocaleString('id-ID');
-}
-
-// Update ringkasan biaya per item
-function updateRingkasanBiaya(element) {
-    const item = element.closest('.kendaraan-item');
-    const biayaDasar = parseInt(item.querySelector('.biaya-dasar-input').value) || 0;
-    const ppnPct = parseFloat(item.querySelector('.ppn-input').value) || 0;
-    const pphPct = parseFloat(item.querySelector('.pph-input').value) || 0;
+    // Get PPN & PPH persen (global, satu untuk semua)
+    const ppnPct = parseFloat(document.getElementById('ppn_persen_global')?.value) || 0;
+    const pphPct = parseFloat(document.getElementById('pph_persen_global')?.value) || 0;
     
-    // Hitung PPN dan PPH
-    const ppnNominal = Math.round(biayaDasar * ppnPct / 100);
-    const afterPpn = biayaDasar + ppnNominal;
+    // Hitung PPN & PPH nominal
+    const ppnNominal = Math.round(subtotal * ppnPct / 100);
+    const afterPpn = subtotal + ppnNominal;
     const pphNominal = Math.round(afterPpn * pphPct / 100);
-    const totalItem = afterPpn - pphNominal;
+    const grandTotal = afterPpn - pphNominal;
     
-    // Update tampilan ringkasan
-    item.querySelector('.ringkasan-sewa').textContent = 'Rp ' + biayaDasar.toLocaleString('id-ID');
-    item.querySelector('.ringkasan-ppn-pct').textContent = ppnPct.toFixed(2);
-    item.querySelector('.ringkasan-ppn').textContent = '+ Rp ' + ppnNominal.toLocaleString('id-ID');
-    item.querySelector('.ringkasan-pph-pct').textContent = pphPct.toFixed(2);
-    item.querySelector('.ringkasan-pph').textContent = '- Rp ' + pphNominal.toLocaleString('id-ID');
-    item.querySelector('.ringkasan-total').textContent = 'Rp ' + totalItem.toLocaleString('id-ID');
-    
-    // Update grand total
-    updateGrandTotal();
+    // Update display
+    document.getElementById('subtotalBeforeTax').textContent = subtotal.toLocaleString('id-ID');
+    document.getElementById('ppnNominal').textContent = ppnNominal.toLocaleString('id-ID');
+    document.getElementById('pphNominal').textContent = pphNominal.toLocaleString('id-ID');
+    document.getElementById('grandTotal').textContent = grandTotal.toLocaleString('id-ID');
 }
 
-// Listen to manual input changes
+// Toggle Rental PPN Rekening Section - REMOVED (Selalu tampil sekarang)
+
+// Listen to manual input changes on biaya dasar
 document.addEventListener('input', function(e) {
     if (e.target.classList.contains('biaya-dasar-input')) {
-        const item = e.target.closest('.kendaraan-item');
-        updateRingkasanBiaya(e.target);
+        updateGrandTotal();
     }
 });
 

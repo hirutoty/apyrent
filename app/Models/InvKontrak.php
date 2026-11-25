@@ -13,6 +13,7 @@ class InvKontrak extends Model
 
     protected $fillable = [
         'penawaran_id',
+        'no_rental', // ✅ ADDED for auto-populate from penawaran
         'no_kontrak',
         'tanggal_kontrak',
         'perjanjian_pembayaran',

@@ -55,11 +55,8 @@
                 
                 <div class="absolute top-6 left-6">
                     <div class="pb-2 border-b-2 border-white/30">
-
                         <?php if($globalSetting?->logo): ?>
-                            
-    <img src="<?php echo e(asset($globalSetting->logo)); ?>"
-
+                            <img src="<?php echo e(asset($globalSetting->logo)); ?>"
                                 alt="<?php echo e($globalSetting->nama_perusahaan); ?>" class="h-12 w-auto object-contain">
                         <?php else: ?>
                             <span class="text-white font-bold text-lg">
@@ -67,7 +64,6 @@
 
                             </span>
                         <?php endif; ?>
-
                     </div>
                 </div>
 

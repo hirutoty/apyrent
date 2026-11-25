@@ -20,13 +20,14 @@
     <div class="bg-white rounded-xl shadow mb-5">
         <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b p-5">
             <div>
-                <a href="{{ route('invoices.index') }}" class="text-sm text-gray-400 hover:text-blue-600 mb-1 inline-flex items-center gap-1">
-                    <i class="fa fa-arrow-left text-xs"></i> Kembali ke Daftar Invoice
-                </a>
-                <h2 class="text-xl font-bold text-gray-800 mt-1">{{ $invoice->invoice_no }}</h2>
+                <h2 class="text-xl font-bold text-gray-800">{{ $invoice->invoice_no }}</h2>
                 <p class="text-sm text-gray-500 mt-0.5">{{ $invoice->customer_name }} &mdash; {{ optional($invoice->invoice_date)->format('d M Y') }}</p>
             </div>
             <div class="flex gap-2 flex-wrap">
+                <a href="{{ route('invoices.index') }}" 
+                   class="inline-flex items-center gap-2 bg-gray-500 hover:bg-gray-600 text-white text-sm font-semibold px-4 py-2 rounded-lg transition-colors">
+                    <i class="fa fa-arrow-left"></i> Kembali
+                </a>
                 <a href="{{ route('invoices.print', $invoice->id) }}" target="_blank"
                    class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-red-500 text-red-500 rounded-lg bg-transparent hover:bg-red-500 hover:text-white transition-colors">
                     <i class="fa fa-file-pdf text-xs"></i> Preview PDF
@@ -74,6 +75,43 @@
         </div>
     </div>
 
+    {{-- INFORMASI REKENING PPN (jika ada) --}}
+    @if($invoice->nama_bank_ppn || $invoice->no_rekening_ppn || $invoice->nama_pemilik_ppn)
+    <div class="bg-gradient-to-r from-green-50 to-emerald-50 border-2 border-green-200 rounded-xl shadow mb-5">
+        <div class="px-5 py-4 border-b border-green-200 bg-green-100/50">
+            <div class="flex items-center gap-2">
+                <i class="fa fa-university text-green-600 text-lg"></i>
+                <div>
+                    <h3 class="text-base font-bold text-gray-800">Informasi Rekening PPN</h3>
+                    <p class="text-xs text-gray-600 mt-0.5">Data rekening untuk pembayaran PPN invoice</p>
+                </div>
+            </div>
+        </div>
+        <div class="px-5 py-4">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                    <p class="text-xs text-gray-500 mb-1 font-medium">Nama Bank</p>
+                    <p class="text-sm font-semibold text-gray-800">
+                        {{ $invoice->nama_bank_ppn ?: '-' }}
+                    </p>
+                </div>
+                <div>
+                    <p class="text-xs text-gray-500 mb-1 font-medium">Nomor Rekening</p>
+                    <p class="text-sm font-semibold text-gray-800">
+                        {{ $invoice->no_rekening_ppn ?: '-' }}
+                    </p>
+                </div>
+                <div>
+                    <p class="text-xs text-gray-500 mb-1 font-medium">Nama Pemilik</p>
+                    <p class="text-sm font-semibold text-gray-800">
+                        {{ $invoice->nama_pemilik_ppn ?: '-' }}
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+    @endif
+
     {{-- PERIODE & REMAKS --}}
     <div class="bg-white rounded-xl shadow">
         <div class="flex items-center justify-between px-5 py-4 border-b">
@@ -81,10 +119,17 @@
                 <h3 class="text-base font-bold text-gray-800">Periode & Remaks</h3>
                 <p class="text-xs text-gray-400 mt-0.5">Kelola rincian periode dan item tagihan invoice</p>
             </div>
-            <button id="btnTambahPeriode"
-                class="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold px-4 py-2 rounded-lg">
-                <i class="fa fa-plus"></i> Tambah Periode
-            </button>
+            <div class="flex gap-2" style="display: none;">
+                {{-- Tombol Auto-Generate dan Tambah Periode di-hidden --}}
+                <button id="btnAutoGeneratePeriode"
+                    class="inline-flex items-center gap-2 bg-green-600 hover:bg-green-700 text-white text-sm font-semibold px-4 py-2 rounded-lg">
+                    <i class="fa fa-magic"></i> Auto-Generate Periode
+                </button>
+                <button id="btnTambahPeriode"
+                    class="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold px-4 py-2 rounded-lg">
+                    <i class="fa fa-plus"></i> Tambah Periode
+                </button>
+            </div>
         </div>
 
         {{-- LIST PERIODE --}}
@@ -659,6 +704,24 @@ function bindRemakButtons() {
 //  MODAL PERIODE  +  MODAL REMAK  +  INIT  (dibungkus DOMContentLoaded)
 // ============================================================
 document.addEventListener('DOMContentLoaded', function () {
+
+// ============================================================
+//  AUTO-GENERATE PERIODE
+// ============================================================
+const btnAutoGenerate = document.getElementById('btnAutoGeneratePeriode');
+if (btnAutoGenerate) btnAutoGenerate.onclick = async () => {
+    if (!confirm('Auto-generate periode dari data rental?\n\nIni akan MENGHAPUS semua periode yang sudah ada dan membuat periode baru berdasarkan durasi rental (1 bulan per periode, full month).')) {
+        return;
+    }
+    
+    try {
+        const res = await apiFetch(BASE_URL + '/generate', 'POST');
+        alert(res.message || 'Periode berhasil di-generate!');
+        await loadPeriodes();
+    } catch (e) {
+        alert('Gagal generate periode: ' + e.message);
+    }
+};
 
 const modalPeriode = document.getElementById('modalPeriode');
 const btnTambahPeriode = document.getElementById('btnTambahPeriode');

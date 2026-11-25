@@ -206,7 +206,15 @@ class InvPenawaranController
                 );
             }
 
+            // ✅ AUTO-POPULATE no_rental dari rental_id pertama
+            $noRental = null;
+            if ($request->filled('rental_id') && count($request->rental_id) > 0) {
+                $firstRental = \App\Models\Rental::find($request->rental_id[0]);
+                $noRental = $firstRental->no_rental ?? null;
+            }
+
             $penawaran = InvPenawaran::create([
+                'no_rental'         => $noRental, // ✅ ADDED: Link to rental/booking
                 'no_penawaran'      => $noPenawaran,
                 'tanggal_penawaran' => $request->tanggal_penawaran,
                 'kepada'            => $request->kepada,
@@ -240,6 +248,65 @@ class InvPenawaranController
                     'durasi'        => $request->durasi[$i] ?? null,
                     'satuan_durasi' => $request->satuan_durasi[$i] ?? null,
                 ]);
+                
+                // ✅ NEW: Update biaya_perkendaraan di rental jika ada perubahan harga
+                if (isset($request->rental_id[$i]) && $request->rental_id[$i]) {
+                    $rental = \App\Models\Rental::find($request->rental_id[$i]);
+                    if ($rental) {
+                        // Update biaya_perkendaraan
+                        $rental->biaya_perkendaraan = $request->price[$i];
+                        
+                        // ✅ Recalculate biaya_dasar berdasarkan biaya_perkendaraan baru × durasi
+                        $durasi = 0;
+                        if ($rental->durasi_hari) {
+                            $durasi = $rental->durasi_hari;
+                        } elseif ($rental->durasi_bulan) {
+                            $durasi = $rental->durasi_bulan;
+                        } elseif ($rental->durasi_tahun) {
+                            $durasi = $rental->durasi_tahun;
+                        }
+                        
+                        $newBiayaDasar = $request->price[$i] * $durasi;
+                        $rental->biaya_dasar = $newBiayaDasar;
+                        
+                        // ✅ Recalculate subtotal (biaya_dasar + biaya_driver + biaya_sopir)
+                        $biayaDriver = $rental->biaya_driver ?? 0;
+                        $biayaSopir = ($rental->biaya_bensin ?? 0) + ($rental->biaya_toll ?? 0) 
+                                    + ($rental->biaya_parkir ?? 0) + ($rental->uang_makan ?? 0);
+                        
+                        // Jika status_pembookingan = exclude, biaya sopir tidak masuk subtotal
+                        if ($rental->status_pembookingan === 'exclude') {
+                            $biayaSopir = 0;
+                        }
+                        
+                        $newSubtotal = $newBiayaDasar + $biayaDriver + $biayaSopir;
+                        $rental->subtotal = $newSubtotal;
+                        
+                        // ✅ Recalculate total_biaya (subtotal + PPN - PPH)
+                        $ppnPersen = $rental->ppn ?? 0;
+                        $pphPersen = $rental->pph ?? 0;
+                        
+                        $ppnNominal = round($newSubtotal * $ppnPersen / 100);
+                        $afterPpn = $newSubtotal + $ppnNominal;
+                        $pphNominal = round($afterPpn * $pphPersen / 100);
+                        $newTotalBiaya = $afterPpn - $pphNominal;
+                        
+                        $rental->total_biaya = $newTotalBiaya;
+                        $rental->save();
+                        
+                        // ✅ Update booking juga (if exists)
+                        $booking = \App\Models\Booking::where('rental_id', $rental->id)->first();
+                        if ($booking) {
+                            $booking->biaya_kendaraan = $newBiayaDasar;
+                            $booking->ppn_nominal = $ppnNominal;
+                            $booking->pph_nominal = $pphNominal;
+                            $booking->subtotal = $newSubtotal;
+                            $booking->total_biaya = $newTotalBiaya;
+                            $booking->sisa_tagihan = $newTotalBiaya - ($booking->total_pembayaran ?? 0);
+                            $booking->save();
+                        }
+                    }
+                }
             }
         });
 
@@ -394,6 +461,65 @@ class InvPenawaranController
                 ]);
                 
                 $insertedItems[] = $item->toArray();
+                
+                // ✅ NEW: Update biaya_perkendaraan di rental jika ada perubahan harga
+                if ($rentalId) {
+                    $rental = \App\Models\Rental::find($rentalId);
+                    if ($rental) {
+                        // Update biaya_perkendaraan
+                        $rental->biaya_perkendaraan = $request->price[$i];
+                        
+                        // ✅ Recalculate biaya_dasar berdasarkan biaya_perkendaraan baru × durasi
+                        $durasi = 0;
+                        if ($rental->durasi_hari) {
+                            $durasi = $rental->durasi_hari;
+                        } elseif ($rental->durasi_bulan) {
+                            $durasi = $rental->durasi_bulan;
+                        } elseif ($rental->durasi_tahun) {
+                            $durasi = $rental->durasi_tahun;
+                        }
+                        
+                        $newBiayaDasar = $request->price[$i] * $durasi;
+                        $rental->biaya_dasar = $newBiayaDasar;
+                        
+                        // ✅ Recalculate subtotal (biaya_dasar + biaya_driver + biaya_sopir)
+                        $biayaDriver = $rental->biaya_driver ?? 0;
+                        $biayaSopir = ($rental->biaya_bensin ?? 0) + ($rental->biaya_toll ?? 0) 
+                                    + ($rental->biaya_parkir ?? 0) + ($rental->uang_makan ?? 0);
+                        
+                        // Jika status_pembookingan = exclude, biaya sopir tidak masuk subtotal
+                        if ($rental->status_pembookingan === 'exclude') {
+                            $biayaSopir = 0;
+                        }
+                        
+                        $newSubtotal = $newBiayaDasar + $biayaDriver + $biayaSopir;
+                        $rental->subtotal = $newSubtotal;
+                        
+                        // ✅ Recalculate total_biaya (subtotal + PPN - PPH)
+                        $ppnPersen = $rental->ppn ?? 0;
+                        $pphPersen = $rental->pph ?? 0;
+                        
+                        $ppnNominal = round($newSubtotal * $ppnPersen / 100);
+                        $afterPpn = $newSubtotal + $ppnNominal;
+                        $pphNominal = round($afterPpn * $pphPersen / 100);
+                        $newTotalBiaya = $afterPpn - $pphNominal;
+                        
+                        $rental->total_biaya = $newTotalBiaya;
+                        $rental->save();
+                        
+                        // ✅ Update booking juga (if exists)
+                        $booking = \App\Models\Booking::where('rental_id', $rental->id)->first();
+                        if ($booking) {
+                            $booking->biaya_kendaraan = $newBiayaDasar;
+                            $booking->ppn_nominal = $ppnNominal;
+                            $booking->pph_nominal = $pphNominal;
+                            $booking->subtotal = $newSubtotal;
+                            $booking->total_biaya = $newTotalBiaya;
+                            $booking->sisa_tagihan = $newTotalBiaya - ($booking->total_pembayaran ?? 0);
+                            $booking->save();
+                        }
+                    }
+                }
             }
             
             // 🔍 DEBUG: Log items baru
@@ -628,6 +754,23 @@ class InvPenawaranController
                     $noRental = $sampleRental->no_rental;
                     \Log::info('APPROVE: No Rental', ['no_rental' => $noRental]);
                     
+                    // ✅ NEW: Set id_penawaran di tabel bookings (bypass timestamps issue)
+                    $booking = \App\Models\Booking::where('no_rental', $noRental)->first();
+                    
+                    if ($booking) {
+                        $booking->id_penawaran = $penawaran->id;
+                        $booking->timestamps = false; // ✅ Disable auto-timestamp to prevent bug
+                        $booking->save();
+                        $booking->timestamps = true;  // Re-enable for future operations
+                        
+                        \Log::info('APPROVE: Updated booking with id_penawaran', [
+                            'booking_id' => $booking->id,
+                            'id_penawaran' => $penawaran->id
+                        ]);
+                    } else {
+                        \Log::warning('APPROVE: No booking found for no_rental', ['no_rental' => $noRental]);
+                    }
+                    
                     // 3. Update rental yang APPROVED → aktif
                     $updatedCount = \App\Models\Rental::whereIn('id', $approvedRentalIds)
                         ->update(['status' => 'aktif']);
@@ -824,11 +967,13 @@ class InvPenawaranController
     /**
      * Get rental bookings untuk dropdown di form penawaran
      * Group by no_rental untuk avoid duplikat
+     * ✅ FILTER: Hanya tampilkan rental dengan tipe_rental = 'bulanan' atau 'tahunan'
      */
     public function getRentalBookings()
     {
         $rentals = \App\Models\Rental::with(['kendaraan', 'member'])
             ->where('status', 'booking')
+            ->whereIn('tipe_rental', ['bulanan', 'tahunan']) // ✅ FILTER: hanya bulanan & tahunan
             ->orderBy('created_at', 'desc')
             ->get()
             ->groupBy('no_rental') // Group by no_rental
@@ -839,6 +984,7 @@ class InvPenawaranController
                         'id' => $rental->id,
                         'no_rental' => $rental->no_rental,
                         'kendaraan_id' => $rental->kendaraan_id,
+                        'tipe_rental' => $rental->tipe_rental, // ✅ ADDED
                         'member_name' => $rental->member->nama_pelanggan ?? '',
                         'tanggal_mulai' => $rental->tanggal_mulai ? \Carbon\Carbon::parse($rental->tanggal_mulai)->format('d M Y') : '',
                         'tanggal_selesai' => $rental->tanggal_selesai ? \Carbon\Carbon::parse($rental->tanggal_selesai)->format('d M Y') : '',
@@ -846,6 +992,7 @@ class InvPenawaranController
                         'durasi_bulan' => $rental->durasi_bulan ?? 0,
                         'durasi_tahun' => $rental->durasi_tahun ?? 0,
                         'biaya_dasar' => $rental->biaya_dasar,
+                        'biaya_perkendaraan' => $rental->biaya_perkendaraan ?? 0, // ✅ ADDED
                         'total_biaya' => $rental->total_biaya,
                     ];
                 })->values()->toArray();

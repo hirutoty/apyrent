@@ -1,6 +1,4 @@
-
-text/x-generic console.php ( ASCII text, with CRLF line terminators )
-// <?php
+<?php
 
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;

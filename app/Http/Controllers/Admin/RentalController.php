@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use Barryvdh\DomPDF\Facade\Pdf;
 use App\Http\Controllers\Controller;
 use App\Models\Rental;
+use App\Models\Booking;
 use App\Models\Kendaraan;
 use App\Models\Pelanggan;
 use App\Models\BiayaTambahan;
@@ -249,19 +250,26 @@ class RentalController extends Controller
             'tanggal_selesai'     => 'required|array|min:1',
             'tanggal_selesai.*'   => 'required|date',
             'tipe_rental'         => 'required|array|min:1',
-            'tipe_rental.*'       => 'required|in:tahun,bulan,hari',
+            'tipe_rental.*'       => 'required|in:tahunan,bulanan,harian',
             'durasi'              => 'required|array|min:1',
             'durasi.*'            => 'required|integer|min:1',
+            
+            // ✅ NEW: Biaya Per Kendaraan (rate per periode, editable)
+            'biaya_perkendaraan'  => 'required|array|min:1',
+            'biaya_perkendaraan.*' => 'required|numeric|min:0',
             
             // NEW: Biaya Dasar (editable manual dari form)
             'biaya_dasar'         => 'nullable|array',
             'biaya_dasar.*'       => 'nullable|integer|min:0',
             
-            // NEW: PPN dan PPH (dalam persen)
-            'ppn'                 => 'nullable|array',
-            'ppn.*'               => 'nullable|numeric|min:0|max:100',
-            'pph'                 => 'nullable|array',
-            'pph.*'               => 'nullable|numeric|min:0|max:100',
+            // NEW: PPN dan PPH (dalam persen) - GLOBAL untuk semua kendaraan
+            'ppn_persen_global'   => 'nullable|numeric|min:0|max:100',
+            'pph_persen_global'   => 'nullable|numeric|min:0|max:100',
+            
+            // Field rekening PPN (nullable)
+            'nama_bank_ppn'       => 'nullable|string|max:255',
+            'no_rekening_ppn'     => 'nullable|string|max:255',
+            'nama_pemilik_ppn'    => 'nullable|string|max:255',
             
             // Status Kunci & Sopir (NEW)
             'status_kunci'        => 'nullable|array',
@@ -317,10 +325,10 @@ class RentalController extends Controller
             'lampiran_kendaraan.*.file'  => 'Lampiran harus berupa file',
             'lampiran_kendaraan.*.mimes' => 'Lampiran harus berupa: jpg, jpeg, png, pdf, doc, docx',
             'lampiran_kendaraan.*.max'   => 'Ukuran lampiran maksimal 5MB',
-            'ppn.*.numeric'              => 'PPN harus berupa angka',
-            'ppn.*.max'                  => 'PPN maksimal 100%',
-            'pph.*.numeric'              => 'PPH harus berupa angka',
-            'pph.*.max'                  => 'PPH maksimal 100%',
+            'ppn_persen_global.numeric'  => 'PPN harus berupa angka',
+            'ppn_persen_global.max'      => 'PPN maksimal 100%',
+            'pph_persen_global.numeric'  => 'PPH harus berupa angka',
+            'pph_persen_global.max'      => 'PPH maksimal 100%',
         ]);
 
         // Validasi manual REMOVED - sudah ditangani Laravel validation
@@ -372,12 +380,18 @@ class RentalController extends Controller
 
             /*
             |------------------------------------------------------------------
-            | 3. LOOP INSERT SEMUA KENDARAAN
+            | 3. LOOP INSERT SEMUA KENDARAAN (PASS 1: Hitung subtotal dulu)
             |------------------------------------------------------------------
             */
             $insertedCount = 0;
-            $totalBiaya = 0;
+            $subtotalSebelumPajak = 0; // Total biaya semua kendaraan sebelum PPN/PPH
+            $rentalDataTemp = []; // Temporary storage untuk data rental
 
+            // Get PPN & PPH global (untuk semua kendaraan)
+            $ppnPctGlobal = isset($request->ppn_persen_global) ? (float) $request->ppn_persen_global : 0;
+            $pphPctGlobal = isset($request->pph_persen_global) ? (float) $request->pph_persen_global : 0;
+
+            // PASS 1: Loop pertama untuk hitung subtotal dan simpan data sementara
             foreach ($request->kendaraan_id as $index => $kendaraanId) {
                 $tanggalMulai = \Carbon\Carbon::parse($request->tanggal_mulai[$index]);
                 $tanggalSelesai = \Carbon\Carbon::parse($request->tanggal_selesai[$index]);
@@ -404,13 +418,22 @@ class RentalController extends Controller
                     throw new \Exception('Kendaraan ' . ($kendaraan->merk ?? '') . ' (' . ($kendaraan->nopol ?? '') . ') sudah dibooking di tanggal tersebut');
                 }
 
-                // Hitung biaya dasar (untuk fallback jika biaya_dasar tidak diisi manual)
-                $biayaDasarCalculated = match($tipeRental) {
-                    'hari'  => $durasi * ($kendaraan->harga_sewa_per_hari ?? 0),
-                    'bulan' => $durasi * ($kendaraan->harga_sewa_per_jam ?? 0), // harga_sewa_per_jam = harga bulanan
-                    'tahun' => $durasi * 12 * ($kendaraan->harga_sewa_per_jam ?? 0),
-                    default => 0,
-                };
+                // ✅ NEW LOGIC: Hitung biaya dasar dari biaya_perkendaraan × durasi
+                // Prioritas:
+                // 1. Gunakan input biaya_dasar manual dari user (jika sudah edit)
+                // 2. Fallback: hitung dari biaya_perkendaraan × durasi
+                // 3. Fallback terakhir: hitung dari rate di kendaraan (backward compatibility)
+                
+                $biayaPerKendaraan = isset($request->biaya_perkendaraan[$index]) && $request->biaya_perkendaraan[$index] > 0
+                    ? (float) $request->biaya_perkendaraan[$index]
+                    : match($tipeRental) {
+                        'harian'  => ($kendaraan->harga_sewa_per_hari ?? 0),
+                        'bulanan' => ($kendaraan->harga_sewa_per_jam ?? 0), // typo di DB, sebenarnya monthly
+                        'tahunan' => ($kendaraan->harga_sewa_per_jam ?? 0) * 12,
+                        default => 0,
+                    };
+                
+                $biayaDasarCalculated = $biayaPerKendaraan * $durasi;
 
                 // Biaya driver (DEPRECATED - backward compatibility)
                 $biayaDriver = 0;
@@ -457,25 +480,13 @@ class RentalController extends Controller
                     ? (int) $request->biaya_dasar[$index]
                     : $biayaDasarCalculated;
                 
-                // ✅ Total biaya = biaya_dasar + biaya_driver + biaya_sopir
-                $totalBiayaSebelumPajak = $biayaDasar + $biayaDriver + $biayaSopir;
+                // ✅ Total biaya item = biaya_dasar + biaya_driver + biaya_sopir (tanpa PPN/PPH dulu)
+                $totalBiayaItem = $biayaDasar + $biayaDriver + $biayaSopir;
                 
-                // ✅ NEW: Hitung PPN dan PPH
-                $ppnPct = isset($request->ppn[$index]) ? (float) $request->ppn[$index] : 0;
-                $pphPct = isset($request->pph[$index]) ? (float) $request->pph[$index] : 0;
-                
-                // Hitung nominal PPN (ditambahkan)
-                $ppnNominal = round($totalBiayaSebelumPajak * $ppnPct / 100);
-                $afterPpn = $totalBiayaSebelumPajak + $ppnNominal;
-                
-                // Hitung nominal PPH (dikurangkan dari total setelah PPN)
-                $pphNominal = round($afterPpn * $pphPct / 100);
-                $totalBiayaItem = $afterPpn - $pphNominal;
-
+                // Tambahkan ke subtotal global (sebelum PPN/PPH)
+                $subtotalSebelumPajak += $totalBiayaItem;
 
                 // Upload lampiran (multiple files, flat array)
-                // Format: lampiran_kendaraan[] = array of all files for all kendaraan
-                // Kita upload semua file yang ada, simpan di rental record sebagai JSON array
                 $lampiranPaths = [];
                 
                 if ($request->hasFile('lampiran_kendaraan')) {
@@ -503,30 +514,83 @@ class RentalController extends Controller
                     }
                 }
 
+                // Simpan data sementara untuk pass 2
+                $rentalDataTemp[] = [
+                    'kendaraan_id' => $kendaraanId,
+                    'kendaraan' => $kendaraan,
+                    'tanggal_mulai' => $tanggalMulai,
+                    'tanggal_selesai' => $tanggalSelesai,
+                    'tipe_rental' => $tipeRental,
+                    'durasi' => $durasi,
+                    'biaya_perkendaraan' => $biayaPerKendaraan, // ✅ NEW: Store rate
+                    'biaya_dasar' => $biayaDasar,
+                    'biaya_driver' => $biayaDriver,
+                    'biaya_sopir' => $biayaSopir,
+                    'total_biaya_item' => $totalBiayaItem, // Belum include PPN/PPH
+                    'status_kunci' => $statusKunci,
+                    'sopir_id' => $sopirId,
+                    'status_pembookingan' => $statusPembookingan,
+                    'lampiran' => $lampiranPaths,
+                    'index' => $index,
+                ];
+            }
+
+            // Hitung PPN & PPH dari subtotal semua kendaraan
+            $ppnNominalGlobal = round($subtotalSebelumPajak * $ppnPctGlobal / 100);
+            $afterPpnGlobal = $subtotalSebelumPajak + $ppnNominalGlobal;
+            $pphNominalGlobal = round($afterPpnGlobal * $pphPctGlobal / 100);
+            $grandTotal = $afterPpnGlobal - $pphNominalGlobal;
+
+            // Hitung PPN & PPH dari subtotal semua kendaraan
+            $ppnNominalGlobal = round($subtotalSebelumPajak * $ppnPctGlobal / 100);
+            $afterPpnGlobal = $subtotalSebelumPajak + $ppnNominalGlobal;
+            $pphNominalGlobal = round($afterPpnGlobal * $pphPctGlobal / 100);
+            $grandTotal = $afterPpnGlobal - $pphNominalGlobal;
+
+            /*
+            |------------------------------------------------------------------
+            | 4. PASS 2: Simpan rental + booking dengan total_biaya proporsional
+            |------------------------------------------------------------------
+            */
+            foreach ($rentalDataTemp as $data) {
+                $index = $data['index'];
+                
+                // Hitung porsi PPN/PPH untuk item ini (proporsional berdasarkan biaya)
+                $porsi = $subtotalSebelumPajak > 0 ? ($data['total_biaya_item'] / $subtotalSebelumPajak) : 0;
+                $ppnNominalItem = round($ppnNominalGlobal * $porsi);
+                $pphNominalItem = round($pphNominalGlobal * $porsi);
+                
+                // Total biaya final item (sudah include PPN/PPH)
+                $totalBiayaFinal = $data['total_biaya_item'] + $ppnNominalItem - $pphNominalItem;
+
                 // Simpan rental
                 $rental = Rental::create([
                     'no_rental'            => $noRental,
                     'user_id'              => auth()->id() ?? 1,
-                    'kendaraan_id'         => $kendaraanId,
+                    'kendaraan_id'         => $data['kendaraan_id'],
                     'member_id'            => $member->id,
-                    'tanggal_mulai'        => $tanggalMulai,
-                    'tanggal_selesai'      => $tanggalSelesai,
+                    'tanggal_mulai'        => $data['tanggal_mulai'],
+                    'tanggal_selesai'      => $data['tanggal_selesai'],
+                    
+                    // ✅ NEW: Tipe Rental & Biaya Per Kendaraan
+                    'tipe_rental'          => $data['tipe_rental'],
+                    'biaya_perkendaraan'   => $data['biaya_perkendaraan'],
                     
                     // Simpan durasi sesuai tipe
-                    'durasi_hari'          => $tipeRental === 'hari' ? $durasi : null,
-                    'durasi_bulan'         => $tipeRental === 'bulan' ? $durasi : null,
-                    'durasi_tahun'         => $tipeRental === 'tahun' ? $durasi : null,
+                    'durasi_hari'          => $data['tipe_rental'] === 'harian' ? $data['durasi'] : null,
+                    'durasi_bulan'         => $data['tipe_rental'] === 'bulanan' ? $data['durasi'] : null,
+                    'durasi_tahun'         => $data['tipe_rental'] === 'tahunan' ? $data['durasi'] : null,
                     
                     // NEW: Status Kunci & Sopir
-                    'status_kunci'         => $statusKunci,
-                    'sopir_id'             => $sopirId,
-                    'status_sopir'         => $statusKunci === 'dengan_sopir' ? 'belum' : 'lunas', // Lunas jika lepas kunci (tidak perlu bayar sopir)
-                    'status_pembookingan'  => $statusPembookingan, // Include/Exclude (hanya untuk dengan sopir harian)
-                    'biaya_bensin'         => $statusKunci === 'dengan_sopir' ? ($request->biaya_bensin[$index] ?? 0) : 0,
-                    'biaya_toll'           => $statusKunci === 'dengan_sopir' ? ($request->biaya_toll[$index] ?? 0) : 0,
-                    'biaya_parkir'         => $statusKunci === 'dengan_sopir' ? ($request->biaya_parkir[$index] ?? 0) : 0,
-                    'uang_makan'           => $statusKunci === 'dengan_sopir' ? ($request->uang_makan[$index] ?? 0) : 0,
-                    'lampiran'             => !empty($lampiranPaths) ? $lampiranPaths : null,
+                    'status_kunci'         => $data['status_kunci'],
+                    'sopir_id'             => $data['sopir_id'],
+                    'status_sopir'         => $data['status_kunci'] === 'dengan_sopir' ? 'belum' : 'lunas',
+                    'status_pembookingan'  => $data['status_pembookingan'],
+                    'biaya_bensin'         => $data['status_kunci'] === 'dengan_sopir' ? ($request->biaya_bensin[$index] ?? 0) : 0,
+                    'biaya_toll'           => $data['status_kunci'] === 'dengan_sopir' ? ($request->biaya_toll[$index] ?? 0) : 0,
+                    'biaya_parkir'         => $data['status_kunci'] === 'dengan_sopir' ? ($request->biaya_parkir[$index] ?? 0) : 0,
+                    'uang_makan'           => $data['status_kunci'] === 'dengan_sopir' ? ($request->uang_makan[$index] ?? 0) : 0,
+                    'lampiran'             => !empty($data['lampiran']) ? $data['lampiran'] : null,
                     
                     // Driver (optional) - DEPRECATED
                     'nama_driver'          => $request->nama_driver[$index] ?? null,
@@ -538,18 +602,23 @@ class RentalController extends Controller
                     'alamat_pengantaran'   => $request->alamat_pengantaran[$index] ?? null,
                     'alamat_penjemputan'   => $request->alamat_penjemputan[$index] ?? null,
                     
-                    'biaya_dasar'          => $biayaDasar,
+                    'biaya_dasar'          => $data['biaya_dasar'],
                     'biaya_tambahan_total' => 0,
-                    'total_biaya'          => $totalBiayaItem,
+                    'subtotal'             => $data['total_biaya_item'], // ✅ SET SUBTOTAL (biaya murni sebelum PPN/PPH)
+                    'total_biaya'          => $totalBiayaFinal, // ✅ Simpan nilai final (sudah + PPN - PPH)
                     
-                    // NEW: PPN dan PPH
-                    'ppn'                  => $ppnPct,
-                    'pph'                  => $pphPct,
+                    // NEW: PPN dan PPH - simpan persen global
+                    'ppn'                  => $ppnPctGlobal,
+                    'pph'                  => $pphPctGlobal,
                     
-                    'status'               => 'booking', // Status awal booking
+                    // Field rekening PPN (nullable)
+                    'nama_bank_ppn'        => $request->nama_bank_ppn,
+                    'no_rekening_ppn'      => $request->no_rekening_ppn,
+                    'nama_pemilik_ppn'     => $request->nama_pemilik_ppn,
+                    
+                    'status'               => 'booking',
                     'status_pembayaran'    => 'belum_bayar',
                     
-                    // Field pembayaran & dokumen NULL (diisi nanti di detail)
                     'metode_pembayaran'    => null,
                     'jenis_pembayaran'     => null,
                     'bukti_lunas'          => null,
@@ -559,11 +628,29 @@ class RentalController extends Controller
                 ]);
 
                 $insertedCount++;
-                $totalBiaya += $totalBiayaItem;
                 
-                // Update status_aktif sopir jika dengan sopir (sopir sedang bekerja)
-                if ($sopirId && $statusKunci === 'dengan_sopir') {
-                    $sopir = \App\Models\Sopir::find($sopirId);
+                // ✅ Buat record Booking untuk rental ini
+                Booking::create([
+                    'rental_id' => $rental->id,
+                    'no_rental' => $noRental,
+                    'biaya_kendaraan' => $data['biaya_dasar'],
+                    'biaya_driver' => $data['biaya_driver'] + $data['biaya_sopir'],
+                    'biaya_tambahan' => 0, // Bisa diisi nanti
+                    'ppn_persen' => $ppnPctGlobal,
+                    'pph_persen' => $pphPctGlobal,
+                    'ppn_nominal' => $ppnNominalItem,
+                    'pph_nominal' => $pphNominalItem,
+                    'subtotal' => $data['total_biaya_item'], // Sebelum PPN/PPH
+                    'total_biaya' => $totalBiayaFinal, // Sudah + PPN - PPH
+                    'sisa_tagihan' => $totalBiayaFinal, // Default belum bayar
+                    'status_pembayaran' => 'belum_bayar',
+                    'status_dokumen' => 'belum_lengkap',
+                    'user_id' => auth()->id() ?? 1,
+                ]);
+                
+                // Update status_aktif sopir jika dengan sopir
+                if ($data['sopir_id'] && $data['status_kunci'] === 'dengan_sopir') {
+                    $sopir = \App\Models\Sopir::find($data['sopir_id']);
                     if ($sopir) {
                         $sopir->status_aktif = 'aktif';
                         $sopir->save();
@@ -571,11 +658,24 @@ class RentalController extends Controller
                 }
             }
 
+            // Hitung PPN & PPH dari subtotal semua kendaraan (untuk success message)
+            $ppnNominalGlobal = round($subtotalSebelumPajak * $ppnPctGlobal / 100);
+            $afterPpnGlobal = $subtotalSebelumPajak + $ppnNominalGlobal;
+            $pphNominalGlobal = round($afterPpnGlobal * $pphPctGlobal / 100);
+            $grandTotal = $afterPpnGlobal - $pphNominalGlobal;
+
             DB::commit();
 
             $message = "Berhasil membuat booking dengan No. Rental: <strong>{$noRental}</strong><br>";
             $message .= "Total {$insertedCount} kendaraan dibooking<br>";
-            $message .= "Total Biaya: Rp " . number_format($totalBiaya, 0, ',', '.');
+            $message .= "Subtotal: Rp " . number_format($subtotalSebelumPajak, 0, ',', '.') . "<br>";
+            if ($ppnPctGlobal > 0) {
+                $message .= "PPN ({$ppnPctGlobal}%): Rp " . number_format($ppnNominalGlobal, 0, ',', '.') . "<br>";
+            }
+            if ($pphPctGlobal > 0) {
+                $message .= "PPH ({$pphPctGlobal}%): -Rp " . number_format($pphNominalGlobal, 0, ',', '.') . "<br>";
+            }
+            $message .= "<strong>Grand Total: Rp " . number_format($grandTotal, 0, ',', '.') . "</strong>";
 
             return redirect()->route('rental.index')
                 ->with('success', $message);
@@ -646,6 +746,9 @@ class RentalController extends Controller
                     
                     // Catat ke Keuangan & Buku Besar
                     $this->catatPembayaranDP($rental, $request->nominal_dp);
+                    
+                    // ✅ AUTO-SYNC: Sync DP Rental ke Booking
+                    $rental->syncDpToBooking();
                 }
 
                 $hasChanges = true;
@@ -760,6 +863,9 @@ class RentalController extends Controller
                 
                 // Catat ke Keuangan & Buku Besar
                 $this->catatPembayaranDP($rental, $request->nominal_dp);
+                
+                // ✅ AUTO-SYNC: Sync DP Rental ke Booking
+                $rental->syncDpToBooking();
             }
 
             $rental->save();
@@ -1164,8 +1270,16 @@ class RentalController extends Controller
             
             $rental->total_biaya_sopir  = $totalBiayaSopirLaporan; // Simpan full amount untuk laporan
             
-            // UPDATE TOTAL BIAYA RENTAL
-            $rental->total_biaya        = $rental->biaya_dasar + $biayaSopirMasukTotal;
+            // UPDATE TOTAL BIAYA RENTAL (INCLUDE PPN & PPH)
+            $subtotal = $rental->biaya_dasar + $biayaSopirMasukTotal;
+            $ppnPct = floatval($rental->ppn ?? 0);
+            $pphPct = floatval($rental->pph ?? 0);
+            
+            $ppnNominal = round($subtotal * $ppnPct / 100);
+            $afterPpn = $subtotal + $ppnNominal;
+            $pphNominal = round($afterPpn * $pphPct / 100);
+            
+            $rental->total_biaya = $subtotal + $ppnNominal - $pphNominal;
             
             $rental->lampiran_sopir     = !empty($existingLampiran) ? $existingLampiran : null;
             $rental->status_sopir       = 'lunas'; // Update status sopir jadi lunas
@@ -1226,6 +1340,41 @@ class RentalController extends Controller
         } catch (\Exception $e) {
             DB::rollback();
             return back()->with('error', 'Gagal mengupdate total biaya: ' . $e->getMessage());
+        }
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | UPDATE REKENING PPN
+    |--------------------------------------------------------------------------
+    | PATCH /admin/rental/{id}/rekening-ppn
+    | Update informasi rekening bank untuk PPN
+    */
+    public function updateRekeningPpn(Request $request, $id)
+    {
+        $rental = Rental::findOrFail($id);
+
+        $request->validate([
+            'nama_bank_ppn'    => 'nullable|string|max:255',
+            'no_rekening_ppn'  => 'nullable|string|max:255',
+            'nama_pemilik_ppn' => 'nullable|string|max:255',
+        ]);
+
+        DB::beginTransaction();
+        try {
+            $rental->update([
+                'nama_bank_ppn'    => $request->nama_bank_ppn,
+                'no_rekening_ppn'  => $request->no_rekening_ppn,
+                'nama_pemilik_ppn' => $request->nama_pemilik_ppn,
+            ]);
+
+            DB::commit();
+            
+            return back()->with('success', 'Data Rekening PPN berhasil diupdate!');
+
+        } catch (\Exception $e) {
+            DB::rollback();
+            return back()->with('error', 'Gagal mengupdate rekening PPN: ' . $e->getMessage());
         }
     }
 
@@ -1325,7 +1474,7 @@ class RentalController extends Controller
     */
     public function show($id)
     {
-        $rental = Rental::with(['kendaraan', 'member', 'biayaTambahans', 'user'])
+        $rental = Rental::with(['kendaraan', 'member', 'biayaTambahans', 'user', 'penawaranItem.penawaran'])
             ->findOrFail($id);
 
         // Load booking data untuk hierarchical payment logic
@@ -1334,7 +1483,22 @@ class RentalController extends Controller
             $booking = \App\Models\Booking::where('no_rental', $rental->no_rental)->first();
         }
 
-        return view('admin.rental.show', compact('rental', 'booking'));
+        // Hitung total payment dari invoice untuk RENTAL INI SAJA (via method di model Rental)
+        $invoicePaymentBreakdown = $rental->getInvoicePaymentSummary();
+        $totalInvoicePayments = collect($invoicePaymentBreakdown)->sum('total_paid');
+
+        // Check apakah rental ini dari penawaran
+        $penawaran = $rental->getPenawaran();
+        $hasPenawaran = !is_null($penawaran);
+
+        return view('admin.rental.show', compact(
+            'rental', 
+            'booking', 
+            'penawaran', 
+            'hasPenawaran',
+            'totalInvoicePayments',
+            'invoicePaymentBreakdown'
+        ));
     }
 
     /**
@@ -1396,7 +1560,11 @@ class RentalController extends Controller
      */
     public function getStatusActions($id)
     {
-        $rental = Rental::findOrFail($id);
+        $rental = Rental::with('penawaranItem.penawaran')->findOrFail($id);
+        
+        // Cek apakah rental dari penawaran
+        $penawaran = $rental->getPenawaran();
+        $isFromPenawaran = !is_null($penawaran);
         
         $actions = [
             'pending' => [
@@ -1428,10 +1596,23 @@ class RentalController extends Controller
             ], 400);
         }
         
+        // FILTER: Hide tombol "Batal" jika rental dari penawaran
+        if ($isFromPenawaran) {
+            $batalIndex = array_search('batal', $currentActions['next']);
+            if ($batalIndex !== false) {
+                // Remove batal action
+                array_splice($currentActions['next'], $batalIndex, 1);
+                array_splice($currentActions['labels'], $batalIndex, 1);
+                array_splice($currentActions['colors'], $batalIndex, 1);
+                array_splice($currentActions['icons'], $batalIndex, 1);
+            }
+        }
+        
         return response()->json([
             'success' => true,
             'current_status' => $rental->status,
             'actions' => $currentActions,
+            'is_from_penawaran' => $isFromPenawaran,
             'rental' => [
                 'id' => $rental->id,
                 'no_rental' => $rental->no_rental,
@@ -1446,59 +1627,72 @@ class RentalController extends Controller
      */
     public function validateCompletion($id)
     {
-        $rental = Rental::with(['kendaraan', 'member'])->findOrFail($id);
+        $rental = Rental::with(['kendaraan', 'member', 'penawaranItem.penawaran'])->findOrFail($id);
         $errors = [];
         $targetStatus = request('target_status');
         
-        // Validasi untuk BOOKING → AKTIF
-        if ($targetStatus === 'aktif') {
-            if (!$rental->metode_pembayaran) {
-                $errors[] = ['field' => 'metode_pembayaran', 'message' => 'Metode pembayaran belum diisi'];
-            }
-            if (!$rental->jenis_pembayaran) {
-                $errors[] = ['field' => 'jenis_pembayaran', 'message' => 'Jenis pembayaran belum dipilih'];
-            }
-            
-            // Cek bukti pembayaran
-            if ($rental->jenis_pembayaran === 'lunas' && !$rental->bukti_lunas) {
-                $errors[] = ['field' => 'bukti_lunas', 'message' => 'Bukti pembayaran lunas belum diupload'];
-            }
-            if ($rental->jenis_pembayaran === 'dp' && !$rental->bukti_dp) {
-                $errors[] = ['field' => 'bukti_dp', 'message' => 'Bukti DP belum diupload'];
-            }
-        }
+        // Cek apakah rental dari penawaran
+        $penawaran = $rental->getPenawaran();
+        $isFromPenawaran = !is_null($penawaran);
         
-        // Validasi untuk AKTIF → SELESAI
-        if ($targetStatus === 'selesai') {
-            if (!$rental->metode_pembayaran) {
-                $errors[] = ['field' => 'metode_pembayaran', 'message' => 'Metode pembayaran belum diisi'];
-            }
-            if (!$rental->jenis_pembayaran) {
-                $errors[] = ['field' => 'jenis_pembayaran', 'message' => 'Jenis pembayaran belum dipilih'];
-            }
-            
-            // Cek bukti pembayaran sesuai jenis
-            if ($rental->jenis_pembayaran === 'lunas' && !$rental->bukti_lunas) {
-                $errors[] = ['field' => 'bukti_lunas', 'message' => 'Bukti pembayaran lunas belum diupload'];
-            }
-            if ($rental->jenis_pembayaran === 'dp') {
-                if (!$rental->bukti_dp) {
+        // Cek tipe rental (bulanan/tahunan = bypass validasi)
+        $isBulananTahunan = ($rental->durasi_tahun > 0) || ($rental->durasi_bulan > 0);
+        
+        // Bypass jika dari penawaran ATAU tipe bulanan/tahunan
+        $bypassDokumen = $isFromPenawaran || $isBulananTahunan;
+        
+        // Hanya validasi jika BUKAN dari penawaran DAN BUKAN tipe bulanan/tahunan
+        if (!$bypassDokumen) {
+            // Validasi untuk BOOKING → AKTIF
+            if ($targetStatus === 'aktif') {
+                if (!$rental->metode_pembayaran) {
+                    $errors[] = ['field' => 'metode_pembayaran', 'message' => 'Metode pembayaran belum diisi'];
+                }
+                if (!$rental->jenis_pembayaran) {
+                    $errors[] = ['field' => 'jenis_pembayaran', 'message' => 'Jenis pembayaran belum dipilih'];
+                }
+                
+                // Cek bukti pembayaran
+                if ($rental->jenis_pembayaran === 'lunas' && !$rental->bukti_lunas) {
+                    $errors[] = ['field' => 'bukti_lunas', 'message' => 'Bukti pembayaran lunas belum diupload'];
+                }
+                if ($rental->jenis_pembayaran === 'dp' && !$rental->bukti_dp) {
                     $errors[] = ['field' => 'bukti_dp', 'message' => 'Bukti DP belum diupload'];
                 }
-                if (!$rental->bukti_pelunasan) {
-                    $errors[] = ['field' => 'bukti_pelunasan', 'message' => 'Bukti pelunasan belum diupload'];
-                }
-                if ($rental->status_pembayaran !== 'lunas') {
-                    $errors[] = ['field' => 'status_pembayaran', 'message' => 'Pembayaran belum lunas'];
-                }
             }
             
-            // Cek dokumen lainnya
-            if (!$rental->invoice) {
-                $errors[] = ['field' => 'invoice', 'message' => 'Invoice belum diupload'];
-            }
-            if (!$rental->kelayakan) {
-                $errors[] = ['field' => 'kelayakan', 'message' => 'Surat kelayakan belum diupload'];
+            // Validasi untuk AKTIF → SELESAI
+            if ($targetStatus === 'selesai') {
+                if (!$rental->metode_pembayaran) {
+                    $errors[] = ['field' => 'metode_pembayaran', 'message' => 'Metode pembayaran belum diisi'];
+                }
+                if (!$rental->jenis_pembayaran) {
+                    $errors[] = ['field' => 'jenis_pembayaran', 'message' => 'Jenis pembayaran belum dipilih'];
+                }
+                
+                // Cek bukti pembayaran sesuai jenis
+                if ($rental->jenis_pembayaran === 'lunas' && !$rental->bukti_lunas) {
+                    $errors[] = ['field' => 'bukti_lunas', 'message' => 'Bukti pembayaran lunas belum diupload'];
+                }
+                if ($rental->jenis_pembayaran === 'dp') {
+                    if (!$rental->bukti_dp) {
+                        $errors[] = ['field' => 'bukti_dp', 'message' => 'Bukti DP belum diupload'];
+                    }
+                    if (!$rental->bukti_pelunasan) {
+                        $errors[] = ['field' => 'bukti_pelunasan', 'message' => 'Bukti pelunasan belum diupload'];
+                    }
+                    if ($rental->status_pembayaran !== 'lunas') {
+                        $errors[] = ['field' => 'status_pembayaran', 'message' => 'Pembayaran belum lunas'];
+                    }
+                }
+                
+                // Cek dokumen lainnya
+                if (!$rental->invoice) {
+                    $errors[] = ['field' => 'invoice', 'message' => 'Invoice belum diupload'];
+                }
+                if (!$rental->kelayakan) {
+                    $errors[] = ['field' => 'kelayakan', 'message' => 'Surat kelayakan belum diupload'];
+                }
             }
         }
         
@@ -1509,6 +1703,9 @@ class RentalController extends Controller
             'missing_count' => count($errors),
             'rental_id' => $rental->id,
             'detail_url' => route('rental.show', $rental->id),
+            'bypass_dokumen' => $bypassDokumen,
+            'is_from_penawaran' => $isFromPenawaran,
+            'is_bulanan_tahunan' => $isBulananTahunan,
         ]);
     }
 
@@ -1516,43 +1713,68 @@ class RentalController extends Controller
     {
         try {
             $result = DB::transaction(function () use ($request, $id) {
-                $rental = Rental::findOrFail($id);
+                $rental = Rental::with('penawaranItem.penawaran')->findOrFail($id);
                 
                 // ✅ VALIDASI KELENGKAPAN DOKUMEN SEBELUM SELESAI
+                // ⚠️ BYPASS validasi jika rental dari penawaran ATAU tipe bulanan/tahunan
                 if ($request->status === 'selesai') {
-                    $errors = [];
+                    // Cek apakah rental dari penawaran
+                    $penawaran = $rental->getPenawaran();
+                    $isFromPenawaran = !is_null($penawaran);
+                    
+                    // Cek tipe rental (bulanan/tahunan = bypass validasi)
+                    $isBulananTahunan = ($rental->durasi_tahun > 0) || ($rental->durasi_bulan > 0);
+                    
+                    // Bypass jika dari penawaran ATAU tipe bulanan/tahunan
+                    $bypassDokumen = $isFromPenawaran || $isBulananTahunan;
+                    
+                    // Log untuk debugging
+                    \Log::info('UPDATE STATUS VALIDATION', [
+                        'rental_id' => $rental->id,
+                        'penawaran' => $penawaran ? $penawaran->id : null,
+                        'isFromPenawaran' => $isFromPenawaran,
+                        'isBulananTahunan' => $isBulananTahunan,
+                        'bypassDokumen' => $bypassDokumen,
+                        'durasi_bulan' => $rental->durasi_bulan,
+                        'durasi_tahun' => $rental->durasi_tahun,
+                    ]);
+                    
+                    // Hanya validasi jika BUKAN dari penawaran DAN BUKAN tipe bulanan/tahunan
+                    if (!$bypassDokumen) {
+                        $errors = [];
 
-                    // Cek metode pembayaran & jenis pembayaran
-                    if (!$rental->metode_pembayaran) {
-                        $errors[] = 'Metode pembayaran belum diisi';
-                    }
-                    if (!$rental->jenis_pembayaran) {
-                        $errors[] = 'Jenis pembayaran belum diisi';
-                    }
-
-                    // Cek bukti pembayaran sesuai jenis
-                    if ($rental->jenis_pembayaran === 'lunas' && !$rental->bukti_lunas) {
-                        $errors[] = 'Bukti pembayaran lunas belum diupload';
-                    }
-                    if ($rental->jenis_pembayaran === 'dp') {
-                        if (!$rental->bukti_dp) {
-                            $errors[] = 'Bukti DP belum diupload';
+                        // Cek metode pembayaran & jenis pembayaran
+                        if (!$rental->metode_pembayaran) {
+                            $errors[] = 'Metode pembayaran belum diisi';
                         }
-                        if (!$rental->bukti_pelunasan) {
-                            $errors[] = 'Bukti pelunasan belum diupload';
+                        if (!$rental->jenis_pembayaran) {
+                            $errors[] = 'Jenis pembayaran belum diisi';
                         }
-                    }
 
-                    // Cek invoice & kelayakan
-                    if (!$rental->invoice) {
-                        $errors[] = 'Invoice belum diupload';
-                    }
-                    if (!$rental->kelayakan) {
-                        $errors[] = 'Surat kelayakan belum diupload';
-                    }
+                        // Cek bukti pembayaran sesuai jenis
+                        if ($rental->jenis_pembayaran === 'lunas' && !$rental->bukti_lunas) {
+                            $errors[] = 'Bukti pembayaran lunas belum diupload';
+                        }
+                        if ($rental->jenis_pembayaran === 'dp') {
+                            if (!$rental->bukti_dp) {
+                                $errors[] = 'Bukti DP belum diupload';
+                            }
+                            if (!$rental->bukti_pelunasan) {
+                                $errors[] = 'Bukti pelunasan belum diupload';
+                            }
+                        }
 
-                    if (count($errors) > 0) {
-                        throw new \Exception('Rental belum bisa diselesaikan. Kelengkapan dokumen: ' . implode(', ', $errors) . '. Silakan lengkapi di halaman detail.');
+                        // Cek invoice & kelayakan
+                        if (!$rental->invoice) {
+                            $errors[] = 'Invoice belum diupload';
+                        }
+                        if (!$rental->kelayakan) {
+                            $errors[] = 'Surat kelayakan belum diupload';
+                        }
+
+                        if (count($errors) > 0) {
+                            throw new \Exception('Rental belum bisa diselesaikan. Kelengkapan dokumen: ' . implode(', ', $errors) . '. Silakan lengkapi di halaman detail.');
+                        }
                     }
                 }
                 
@@ -1621,19 +1843,12 @@ class RentalController extends Controller
                 ];
             });
 
-            // Always return JSON for AJAX requests
-            return response()->json([
-                'success' => true,
-                'message' => 'Status berhasil diubah menjadi ' . strtoupper($request->status),
-                'status'  => $request->status,
-            ]);
+            // Return redirect dengan flash message
+            return redirect()->back()->with('success', 'Status berhasil diubah menjadi ' . strtoupper($request->status));
 
         } catch (\Exception $e) {
-            // Always return JSON for AJAX requests
-            return response()->json([
-                'success' => false, 
-                'message' => $e->getMessage()
-            ], 422);
+            // Return redirect dengan error message
+            return redirect()->back()->with('error', $e->getMessage());
         }
     }
 
@@ -1684,7 +1899,26 @@ class RentalController extends Controller
         ]);
 
         $rental->biaya_tambahan_total += $subtotal;
-        $rental->total_biaya          = $rental->biaya_dasar + $rental->biaya_tambahan_total;
+        
+        // UPDATE TOTAL BIAYA RENTAL (INCLUDE PPN & PPH)
+        $biayaSopir = 0;
+        if ($rental->status_kunci === 'dengan_sopir') {
+            if ($rental->status_pembookingan === 'include') {
+                $biayaSopir = $rental->total_biaya_sopir ?? 0;
+            } elseif ($rental->status_pembookingan === 'exclude') {
+                $biayaSopir = $rental->zona_harga ?? 0;
+            }
+        }
+        
+        $subtotalRental = $rental->biaya_dasar + $biayaSopir + $rental->biaya_tambahan_total;
+        $ppnPct = floatval($rental->ppn ?? 0);
+        $pphPct = floatval($rental->pph ?? 0);
+        
+        $ppnNominal = round($subtotalRental * $ppnPct / 100);
+        $afterPpn = $subtotalRental + $ppnNominal;
+        $pphNominal = round($afterPpn * $pphPct / 100);
+        
+        $rental->total_biaya = $subtotalRental + $ppnNominal - $pphNominal;
         $rental->save();
 
         return back()->with('success', 'Biaya tambahan berhasil ditambahkan');
@@ -1814,6 +2048,192 @@ class RentalController extends Controller
             ->setPaper('A4', 'portrait');
 
         return $pdf->stream('invoice.pdf');
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | UPDATE PAYMENT (DP & PELUNASAN) - NEW FEATURE
+    |--------------------------------------------------------------------------
+    */
+    public function updatePayment(Request $request, $id)
+    {
+        $rental = Rental::findOrFail($id);
+
+        $request->validate([
+            'nominal_dp'        => 'nullable|numeric|min:0',
+            'nominal_pelunasan' => 'nullable|numeric|min:0',
+        ], [
+            'nominal_dp.numeric'        => 'DP harus berupa angka',
+            'nominal_dp.min'            => 'DP minimal 0',
+            'nominal_pelunasan.numeric' => 'Pelunasan harus berupa angka',
+            'nominal_pelunasan.min'     => 'Pelunasan minimal 0',
+        ]);
+
+        DB::beginTransaction();
+        try {
+            $oldDp = $rental->nominal_dp ?? 0;
+            $oldPelunasan = $rental->nominal_pelunasan ?? 0;
+            
+            $newDp = (float) ($request->nominal_dp ?? 0);
+            $newPelunasan = (float) ($request->nominal_pelunasan ?? 0);
+            
+            // Hitung perubahan
+            $diffDp = $newDp - $oldDp;
+            $diffPelunasan = $newPelunasan - $oldPelunasan;
+            
+            // Update rental
+            $rental->nominal_dp = $newDp;
+            $rental->nominal_pelunasan = $newPelunasan;
+            
+            // Update status pembayaran
+            $totalBayar = $newDp + $newPelunasan;
+            if ($totalBayar >= $rental->total_biaya) {
+                $rental->status_pembayaran = 'lunas';
+            } elseif ($totalBayar > 0) {
+                $rental->status_pembayaran = 'dp';
+            } else {
+                $rental->status_pembayaran = 'belum_bayar';
+            }
+            
+            $rental->save();
+            
+            // Catat perubahan ke cashflow
+            $messages = [];
+            
+            if ($diffDp != 0) {
+                $this->catatPembayaranKeKeuangan($rental, 'dp', $diffDp, $newDp);
+                $messages[] = 'DP: ' . ($diffDp > 0 ? '+' : '') . 'Rp ' . number_format(abs($diffDp), 0, ',', '.');
+            }
+            
+            if ($diffPelunasan != 0) {
+                $this->catatPembayaranKeKeuangan($rental, 'pelunasan', $diffPelunasan, $newPelunasan);
+                $messages[] = 'Pelunasan: ' . ($diffPelunasan > 0 ? '+' : '') . 'Rp ' . number_format(abs($diffPelunasan), 0, ',', '.');
+            }
+
+            DB::commit();
+            
+            $sisaTagihan = max(0, $rental->total_biaya - $newDp - $newPelunasan);
+            $message = 'Pembayaran berhasil diupdate dan dicatat ke Cashflow<br>';
+            if (!empty($messages)) {
+                $message .= 'Perubahan: ' . implode(' | ', $messages) . '<br>';
+            }
+            $message .= 'Sisa Tagihan: Rp ' . number_format($sisaTagihan, 0, ',', '.');
+            
+            return back()->with('success', $message);
+
+        } catch (\Exception $e) {
+            DB::rollback();
+            return back()->with('error', 'Gagal mengupdate pembayaran: ' . $e->getMessage());
+        }
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | HELPER: CATAT PEMBAYARAN KE CASHFLOW (DP/PELUNASAN)
+    |--------------------------------------------------------------------------
+    */
+    private function catatPembayaranKeKeuangan($rental, $jenis, $diff, $nominal)
+    {
+        // Skip jika tidak ada perubahan
+        if ($diff == 0) return;
+        
+        // Tentukan status sopir untuk keterangan
+        $statusSopir = ($rental->sopir_id || $rental->nama_driver || $rental->status_kunci === 'dengan_sopir') 
+            ? '(Dengan Sopir)' 
+            : '(Tanpa Sopir)';
+        
+        // Kode jurnal unik berdasarkan timestamp
+        $timestamp = now()->format('YmdHis');
+        $kodeJurnal = strtoupper($jenis === 'dp' ? 'DP' : 'PLS') . '-EDIT-' . $rental->id . '-' . $timestamp;
+        
+        // Keterangan detail
+        $action = $diff > 0 ? 'Penambahan' : 'Pengurangan';
+        $keterangan = $action . ' ' . ucfirst($jenis) . ' Rental #' . $rental->id . ' - ' . 
+                     optional($rental->kendaraan)->merk . ' ' . 
+                     optional($rental->kendaraan)->nopol . ' ' . $statusSopir . 
+                     ' (Total ' . ucfirst($jenis) . ': Rp ' . number_format($nominal, 0, ',', '.') . ')';
+        
+        try {
+            // Catat ke Keuangan (Cashflow)
+            $lastSaldo = (float) DB::table('keuangans')->lockForUpdate()->orderBy('id', 'desc')->value('saldo') ?? 0;
+            
+            // Jika diff positif = pemasukan, jika negatif = pengeluaran (koreksi)
+            if ($diff > 0) {
+                Keuangan::create([
+                    'tanggal'     => now()->toDateString(),
+                    'reference'   => $kodeJurnal,
+                    'user_id'     => auth()->id(),
+                    'divisi'      => 'Keuangan',
+                    'kategori'    => 'Pemasukan',
+                    'metode'      => ucfirst($rental->metode_pembayaran ?? 'Cash'),
+                    'keterangan'  => $keterangan,
+                    'pemasukan'   => abs($diff),
+                    'pengeluaran' => 0,
+                    'saldo'       => $lastSaldo + abs($diff),
+                    'sumber'      => 'auto',
+                ]);
+            } else {
+                // Koreksi (pengurangan) dicatat sebagai pengeluaran
+                Keuangan::create([
+                    'tanggal'     => now()->toDateString(),
+                    'reference'   => $kodeJurnal,
+                    'user_id'     => auth()->id(),
+                    'divisi'      => 'Keuangan',
+                    'kategori'    => 'Pengeluaran',
+                    'metode'      => ucfirst($rental->metode_pembayaran ?? 'Cash'),
+                    'keterangan'  => $keterangan . ' (Koreksi)',
+                    'pemasukan'   => 0,
+                    'pengeluaran' => abs($diff),
+                    'saldo'       => $lastSaldo - abs($diff),
+                    'sumber'      => 'auto',
+                ]);
+            }
+            
+            // Catat ke Buku Besar
+            $saldoBBTerakhir = (float) DB::table('bukubesars')->lockForUpdate()->orderBy('id', 'desc')->value('saldo') ?? 0;
+            
+            if ($diff > 0) {
+                Bukubesar::create([
+                    'kode_jurnal' => $kodeJurnal,
+                    'transaksi'   => $action . ' ' . ucfirst($jenis) . ' Rental #' . $rental->id,
+                    'kategori'    => 'Pendapatan',
+                    'tanggal'     => now()->toDateString(),
+                    'debit'       => 0,
+                    'kredit'      => abs($diff),
+                    'saldo'       => $saldoBBTerakhir + abs($diff),
+                    'aktivitas'   => 'Operasi',
+                    'keterangan'  => $keterangan,
+                ]);
+            } else {
+                // Koreksi (pengurangan) - dicatat sebagai Beban
+                Bukubesar::create([
+                    'kode_jurnal' => $kodeJurnal,
+                    'transaksi'   => $action . ' ' . ucfirst($jenis) . ' Rental #' . $rental->id,
+                    'kategori'    => 'Beban',
+                    'tanggal'     => now()->toDateString(),
+                    'debit'       => abs($diff),
+                    'kredit'      => 0,
+                    'saldo'       => $saldoBBTerakhir - abs($diff),
+                    'aktivitas'   => 'Operasi',
+                    'keterangan'  => $keterangan,
+                ]);
+            }
+            
+            \Log::info('Pembayaran Edit Rental ke Cashflow Success', [
+                'rental_id' => $rental->id,
+                'jenis' => $jenis,
+                'diff' => $diff,
+                'nominal' => $nominal,
+                'kode_jurnal' => $kodeJurnal
+            ]);
+        } catch (\Exception $e) {
+            \Log::error('Pembayaran Edit Rental ke Cashflow Failed', [
+                'rental_id' => $rental->id,
+                'jenis' => $jenis,
+                'error' => $e->getMessage()
+            ]);
+            throw $e; // Re-throw untuk rollback transaction
+        }
     }
 
     /*
@@ -1975,6 +2395,79 @@ class RentalController extends Controller
                 'success' => false,
                 'message' => $e->getMessage(),
             ], 500);
+        }
+    }
+    
+    /*
+    |--------------------------------------------------------------------------
+    | UPDATE RINGKASAN BIAYA (EDITABLE: Biaya Dasar, Biaya Driver, PPN, PPH)
+    |--------------------------------------------------------------------------
+    */
+    public function updateRingkasanBiaya(Request $request, $id)
+    {
+        $rental = Rental::findOrFail($id);
+        
+        // Validation
+        $request->validate([
+            'biaya_dasar' => 'required|numeric|min:0',
+            'biaya_driver' => 'nullable|numeric|min:0',
+            'ppn' => 'nullable|numeric|min:0|max:100',
+            'pph' => 'nullable|numeric|min:0|max:100',
+            
+            // Field rekening PPN (nullable)
+            'nama_bank_ppn'    => 'nullable|string|max:255',
+            'no_rekening_ppn'  => 'nullable|string|max:255',
+            'nama_pemilik_ppn' => 'nullable|string|max:255',
+        ], [
+            'biaya_dasar.required' => 'Biaya kendaraan wajib diisi',
+            'biaya_dasar.min' => 'Biaya kendaraan minimal 0',
+            'biaya_driver.min' => 'Biaya driver minimal 0',
+            'ppn.max' => 'PPN maksimal 100%',
+            'pph.max' => 'PPH maksimal 100%',
+        ]);
+        
+        try {
+            DB::beginTransaction();
+            
+            // Get values
+            $biayaDasar = (float) $request->biaya_dasar;
+            $biayaDriver = (float) ($request->biaya_driver ?? 0);
+            $ppnPersen = (float) ($request->ppn ?? 0);
+            $pphPersen = (float) ($request->pph ?? 0);
+            
+            // Calculate total
+            $subtotal = $biayaDasar + $biayaDriver;
+            $ppnNominal = round($subtotal * ($ppnPersen / 100));
+            $afterPpn = $subtotal + $ppnNominal;
+            $pphNominal = round($afterPpn * ($pphPersen / 100));
+            $totalBiaya = $afterPpn - $pphNominal;
+            
+            // Update rental
+            $rental->update([
+                'biaya_dasar' => $biayaDasar,
+                'biaya_driver' => $biayaDriver,
+                'ppn' => $ppnPersen,
+                'pph' => $pphPersen,
+                'total_biaya' => $totalBiaya,
+                
+                // Field rekening PPN
+                'nama_bank_ppn' => $request->nama_bank_ppn,
+                'no_rekening_ppn' => $request->no_rekening_ppn,
+                'nama_pemilik_ppn' => $request->nama_pemilik_ppn,
+            ]);
+            
+            DB::commit();
+            
+            return redirect()->back()->with('success', 'Ringkasan biaya berhasil diupdate!');
+            
+        } catch (\Exception $e) {
+            DB::rollBack();
+            \Log::error('updateRingkasanBiaya error', [
+                'rental_id' => $id,
+                'error' => $e->getMessage()
+            ]);
+            
+            return redirect()->back()->with('error', 'Gagal update ringkasan biaya: ' . $e->getMessage());
         }
     }
 }

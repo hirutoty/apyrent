@@ -24,16 +24,13 @@
             margin-bottom: 0 !important;
         }
         
-        /* RIGHT COLUMN: 33% width - STICKY POSITION */
+        /* RIGHT COLUMN: 33% width */
         .final-grid-container > div:nth-child(2) {
             flex: 0 0 33% !important;
             max-width: 33% !important;
             min-width: 0 !important;
             margin-top: 0 !important;
-            margin-bottom: -100rem !important;
-            position: sticky !important;
-            top: 20px !important;
-            align-self: flex-start !important;
+            margin-bottom: 0 !important;
         }
         
         .final-grid-container > div > * {
@@ -153,7 +150,16 @@
         
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
-                <h1 class="text-3xl font-black text-gray-800">Detail Booking</h1>
+                <div class="flex items-center gap-2 mb-1">
+                    <h1 class="text-3xl font-black text-gray-800">Detail Booking</h1>
+                    
+                    
+                    <?php if($hasPenawaran && $penawaran): ?>
+                        <span class="px-3 py-1 rounded-full text-xs font-bold shadow-sm bg-purple-100 text-purple-700 border border-purple-200">
+                            <i class="fa fa-file-contract"></i> Dari Penawaran
+                        </span>
+                    <?php endif; ?>
+                </div>
                 <p class="text-sm text-gray-500 mt-1">
                     <i class="fa fa-hashtag text-blue-500"></i> 
                     <span class="font-semibold"><?php echo e($no_rental); ?></span> 
@@ -175,7 +181,138 @@
                 </a>
             </div>
         </div>
+
+        
+        <?php if($hasPenawaran && $penawaran): ?>
+            <?php
+                // Build list kendaraan untuk text
+                $kendaraanList = $rentals->map(function($rental) {
+                    $merk = $rental->kendaraan->merk ?? 'Unknown';
+                    $nopol = $rental->kendaraan->nopol ?? '-';
+                    return $merk . ' (' . $nopol . ')';
+                })->toArray();
+                
+                // Format text
+                if (count($kendaraanList) == 1) {
+                    $kendaraanText = $kendaraanList[0];
+                } elseif (count($kendaraanList) == 2) {
+                    $kendaraanText = $kendaraanList[0] . ' dan ' . $kendaraanList[1];
+                } else {
+                    $lastKendaraan = array_pop($kendaraanList);
+                    $kendaraanText = implode(', ', $kendaraanList) . ', dan ' . $lastKendaraan;
+                }
+            ?>
+            
+            <div class="bg-gradient-to-r from-purple-50 to-indigo-50 border-2 border-purple-200 rounded-2xl p-5 shadow-sm">
+                <div class="flex items-start gap-4">
+                    <div class="flex-shrink-0 w-12 h-12 bg-purple-100 rounded-xl flex items-center justify-center">
+                        <i class="fa fa-file-contract text-purple-600 text-xl"></i>
+                    </div>
+                    <div class="flex-1">
+                        <h3 class="text-sm font-bold text-purple-900 mb-1">
+                            <i class="fa fa-info-circle"></i> Rental kendaraan <?php echo e($kendaraanText); ?> dibuat dari Penawaran
+                        </h3>
+                        <p class="text-xs text-purple-700 mb-3">
+                            Data pembayaran dan dokumen dikelola melalui modul Penawaran. 
+                            Klik link di bawah untuk melihat detail penawaran.
+                        </p>
+                        <div class="flex flex-wrap items-center gap-3">
+                            <a href="<?php echo e(route('penawaran.index')); ?>#penawaran-<?php echo e($penawaran->id); ?>" 
+                               class="inline-flex items-center gap-2 px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white text-sm font-semibold rounded-xl transition-all shadow-sm hover:shadow-md">
+                                <i class="fa fa-external-link-alt"></i>
+                                Lihat Penawaran <?php echo e($penawaran->no_penawaran); ?>
+
+                            </a>
+                            <div class="flex items-center gap-2 text-xs text-purple-700">
+                                <i class="fa fa-calendar-alt"></i>
+                                <span>Tanggal: <?php echo e(\Carbon\Carbon::parse($penawaran->tanggal_penawaran)->format('d M Y')); ?></span>
+                            </div>
+                            <div class="flex items-center gap-2 text-xs text-purple-700">
+                                <i class="fa fa-user"></i>
+                                <span>Customer: <?php echo e($penawaran->customer_name ?? $penawaran->kepada); ?></span>
+                            </div>
+                            <div class="flex items-center gap-2 text-xs font-semibold">
+                                <span class="px-2 py-1 rounded-lg
+                                    <?php if($penawaran->status == 'approved'): ?> bg-green-100 text-green-700
+                                    <?php elseif($penawaran->status == 'pending'): ?> bg-yellow-100 text-yellow-700
+                                    <?php elseif($penawaran->status == 'rejected'): ?> bg-red-100 text-red-700
+                                    <?php else: ?> bg-gray-100 text-gray-700
+                                    <?php endif; ?>">
+                                    <i class="fa fa-tag"></i> <?php echo e(strtoupper($penawaran->status)); ?>
+
+                                </span>
+                            </div>
+                        </div>
+                    </div>
                 </div>
+            </div>
+        <?php endif; ?>
+
+        
+        <?php if(false && $hasPenawaran && $penawaran): ?>
+            <div class="bg-gradient-to-r from-purple-50 to-indigo-50 border-2 border-purple-200 rounded-2xl p-5 shadow-sm">
+                <div class="flex items-start gap-4">
+                    <div class="flex-shrink-0 w-12 h-12 bg-purple-100 rounded-xl flex items-center justify-center">
+                        <i class="fa fa-file-contract text-purple-600 text-xl"></i>
+                    </div>
+                    <div class="flex-1">
+                        <?php
+                            // Build list kendaraan
+                            $kendaraanList = $rentals->map(function($rental) {
+                                $merk = $rental->kendaraan->merk ?? 'Unknown';
+                                $nopol = $rental->kendaraan->nopol ?? '-';
+                                return $merk . ' (' . $nopol . ')';
+                            })->toArray();
+                            
+                            // Format text
+                            if (count($kendaraanList) == 1) {
+                                $kendaraanText = $kendaraanList[0];
+                            } elseif (count($kendaraanList) == 2) {
+                                $kendaraanText = $kendaraanList[0] . ' dan ' . $kendaraanList[1];
+                            } else {
+                                $lastKendaraan = array_pop($kendaraanList);
+                                $kendaraanText = implode(', ', $kendaraanList) . ', dan ' . $lastKendaraan;
+                            }
+                        ?>
+                        
+                        <h3 class="text-sm font-bold text-purple-900 mb-1">
+                            <i class="fa fa-info-circle"></i> Rental kendaraan <span class="text-purple-700"><?php echo e($kendaraanText); ?></span> dibuat dari Penawaran
+                        </h3>
+                        <p class="text-xs text-purple-700 mb-3">
+                            Data pembayaran dan dokumen dikelola melalui modul Penawaran. 
+                            Klik link di bawah untuk melihat detail penawaran.
+                        </p>
+                        <div class="flex flex-wrap items-center gap-3">
+                            <a href="<?php echo e(route('penawaran.index')); ?>#penawaran-<?php echo e($penawaran->id); ?>" 
+                               class="inline-flex items-center gap-2 px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white text-sm font-semibold rounded-xl transition-all shadow-sm hover:shadow-md">
+                                <i class="fa fa-external-link-alt"></i>
+                                Lihat Penawaran <?php echo e($penawaran->no_penawaran); ?>
+
+                            </a>
+                            <div class="flex items-center gap-2 text-xs text-purple-700">
+                                <i class="fa fa-calendar-alt"></i>
+                                <span>Tanggal: <?php echo e(\Carbon\Carbon::parse($penawaran->tanggal_penawaran)->format('d M Y')); ?></span>
+                            </div>
+                            <div class="flex items-center gap-2 text-xs text-purple-700">
+                                <i class="fa fa-user"></i>
+                                <span>Customer: <?php echo e($penawaran->customer_name ?? $penawaran->kepada); ?></span>
+                            </div>
+                            <div class="flex items-center gap-2 text-xs font-semibold">
+                                <span class="px-2 py-1 rounded-lg
+                                    <?php if($penawaran->status == 'approved'): ?> bg-green-100 text-green-700
+                                    <?php elseif($penawaran->status == 'pending'): ?> bg-yellow-100 text-yellow-700
+                                    <?php elseif($penawaran->status == 'rejected'): ?> bg-red-100 text-red-700
+                                    <?php else: ?> bg-gray-100 text-gray-700
+                                    <?php endif; ?>">
+                                    <i class="fa fa-tag"></i> <?php echo e(strtoupper($penawaran->status)); ?>
+
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        <?php endif; ?>
 
         
         <?php $__currentLoopData = $rentals; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $rentalIndex => $rental): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
@@ -500,12 +637,14 @@
                                         <?php endif; ?>
                                         
                                         
-                                        <div class="mt-4 pt-2">
-                                            <button type="button" onclick="toggleEditBiayaSopir_<?php echo e($rental->id); ?>()" class="w-full inline-flex items-center justify-center gap-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-sm font-bold py-3 rounded-xl shadow-lg hover:shadow-xl transition-all">
-                                                <i class="fa fa-edit text-lg"></i>
-                                                <span>Edit Data Biaya Sopir</span>
-                                            </button>
-                                        </div>
+                                        <?php if($sisaTagihan > 0): ?>
+                                            <div class="mt-4 pt-2">
+                                                <button type="button" onclick="toggleEditBiayaSopir_<?php echo e($rental->id); ?>()" class="w-full inline-flex items-center justify-center gap-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-sm font-bold py-3 rounded-xl shadow-lg hover:shadow-xl transition-all">
+                                                    <i class="fa fa-edit text-lg"></i>
+                                                    <span>Edit Data Biaya Sopir</span>
+                                                </button>
+                                            </div>
+                                        <?php endif; ?>
                                     </div>
                                 </div>
                                 
@@ -931,6 +1070,9 @@
                                 $isInvoiceLengkap = !empty($rental->invoice);
                                 $isKelayakanLengkap = !empty($rental->kelayakan);
                                 $isDokumenLengkap = $isMetodeLengkap && $isJenisLengkap && $isBuktiLengkap && $isInvoiceLengkap && $isKelayakanLengkap;
+                                
+                                // Jika rental dari penawaran, bypass syarat dokumen lengkap
+                                $bypassDokumen = $hasPenawaran && $penawaran;
                             ?>
 
                             
@@ -956,7 +1098,7 @@
                             </div>
 
                             
-                            <?php if(!$isDokumenLengkap && in_array($currentStatus, ['Pending', 'booking', 'aktif'])): ?>
+                            <?php if(!$bypassDokumen && !$isDokumenLengkap && in_array($currentStatus, ['Pending', 'booking', 'aktif'])): ?>
                                 <div class="flex items-start gap-3 bg-yellow-50 border border-yellow-200 text-yellow-700 px-4 py-3 rounded-xl">
                                     <i class="fa fa-exclamation-triangle mt-0.5 flex-shrink-0"></i>
                                     <div class="flex-1">
@@ -975,7 +1117,7 @@
                             
                             <?php if($currentStatus === 'Pending'): ?>
                                 
-                                <?php if($isDokumenLengkap): ?>
+                                <?php if($isDokumenLengkap || $bypassDokumen): ?>
                                     <form action="<?php echo e(route('rental.updateStatus', $rental->id)); ?>" method="POST" onsubmit="return confirm('Konfirmasi booking untuk rental ini?')">
                                         <?php echo csrf_field(); ?>
                                         <input type="hidden" name="status" value="booking">
@@ -995,7 +1137,7 @@
 
                             <?php elseif($currentStatus === 'booking'): ?>
                                 
-                                <?php if($isDokumenLengkap): ?>
+                                <?php if($isDokumenLengkap || $bypassDokumen): ?>
                                     <form action="<?php echo e(route('rental.updateStatus', $rental->id)); ?>" method="POST" onsubmit="return confirm('Aktifkan rental ini? Kendaraan akan berstatus DISEWA.')">
                                         <?php echo csrf_field(); ?>
                                         <input type="hidden" name="status" value="aktif">
@@ -1015,7 +1157,7 @@
 
                             <?php elseif($currentStatus === 'aktif'): ?>
                                 
-                                <?php if($isDokumenLengkap): ?>
+                                <?php if($isDokumenLengkap || $bypassDokumen): ?>
                                     <form action="<?php echo e(route('rental.updateStatus', $rental->id)); ?>" method="POST" onsubmit="return confirm('Selesaikan rental ini? Kendaraan akan kembali TERSEDIA.')">
                                         <?php echo csrf_field(); ?>
                                         <input type="hidden" name="status" value="selesai">
@@ -1188,6 +1330,23 @@
 
                 
                 <?php if($rentalIndex === 0): ?>
+                    <?php
+                        // Deteksi apakah ada campuran tipe dalam booking ini
+                        $allTipesSame = true;
+                        $firstTipe = $booking->tipe ?? 'harian';
+                        
+                        foreach ($rentals as $rental) {
+                            $rentalTipe = $rental->tipe ?? 'harian';
+                            if ($rentalTipe !== $firstTipe) {
+                                $allTipesSame = false;
+                                break;
+                            }
+                        }
+                        
+                        // Jika ada campuran tipe (tidak semua sama), set flag
+                        $hasMixedTypes = !$allTipesSame;
+                    ?>
+                    
                     <div class="space-y-6">
                         
                         
@@ -1201,210 +1360,588 @@
                                         <h2 class="font-bold text-gray-800 text-sm">Ringkasan Biaya</h2>
                                         <p class="text-xs text-gray-400">Total Semua Kendaraan</p>
                                     </div>
+                                    <?php
+                                        // Deteksi tipe dari durasi rental pertama
+                                        $detectedTipe = 'harian';
+                                        if ($firstRental->durasi_tahun > 0) {
+                                            $detectedTipe = 'tahunan';
+                                        } elseif ($firstRental->durasi_bulan > 0) {
+                                            $detectedTipe = 'bulanan';
+                                        }
+                                        $isBulananTahunan = in_array($detectedTipe, ['bulanan', 'tahunan']);
+                                    ?>
                                 </div>
+                                
+                                <?php if(!$isBulananTahunan && $sisaTagihan > 0): ?>
+                                    <button type="button" 
+                                        onclick="toggleEditRingkasanBooking()" 
+                                        id="btnEditRingkasanBooking"
+                                        class="inline-flex items-center gap-2 px-4 py-2 bg-green-600 hover:bg-green-700 text-white text-xs font-bold rounded-lg shadow-md hover:shadow-lg transition-all">
+                                        <i class="fa fa-edit"></i>
+                                        <span>Edit</span>
+                                    </button>
+                                <?php endif; ?>
                             </div>
 
-                            <div class="px-5 py-4 space-y-3">
-                                
-                                <?php $__currentLoopData = $rentals; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $rental): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
-                                    <?php
-                                        $kendaraanInfo = $rental->kendaraan->merk ?? 'Unknown';
-                                        $nopol = $rental->kendaraan->nopol ?? '-';
-                                        $dpRental = $rental->nominal_dp ?? 0;
-                                    ?>
+                            
+                            <div id="ringkasanBookingReadOnly" class="px-5 py-4">
+                                <div class="space-y-3">
                                     
-                                    <div class="border-l-4 border-blue-400 pl-3 py-1">
-                                        <div class="flex justify-between items-center mb-1">
-                                            <span class="text-sm text-gray-700 font-medium">
-                                                <?php echo e($kendaraanInfo); ?> (<?php echo e($nopol); ?>)
+                                    <?php $__currentLoopData = $rentals; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $rental): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
+                                        <?php
+                                            $kendaraanInfo = $rental->kendaraan->merk ?? 'Unknown';
+                                            $nopol = $rental->kendaraan->nopol ?? '-';
+                                            $dpRental = $rental->nominal_dp ?? 0;
+                                        ?>
+                                        
+                                        <div class="border-l-4 border-blue-400 pl-3 py-1">
+                                            <div class="flex justify-between items-center mb-1">
+                                                <span class="text-sm text-gray-700 font-medium">
+                                                    <?php echo e($kendaraanInfo); ?> (<?php echo e($nopol); ?>)
+                                                    <?php
+                                                        // Hitung biaya per unit dan durasi
+                                                        $biayaPerUnit = 0;
+                                                        $durasiText = '';
+                                                        
+                                                        if ($rental->durasi_tahun > 0) {
+                                                            $biayaPerUnit = $rental->biaya_dasar / $rental->durasi_tahun;
+                                                            $durasiText = $rental->durasi_tahun . ' Tahun';
+                                                        } elseif ($rental->durasi_bulan > 0) {
+                                                            $biayaPerUnit = $rental->biaya_dasar / $rental->durasi_bulan;
+                                                            $durasiText = $rental->durasi_bulan . ' Bulan';
+                                                        } elseif ($rental->durasi_hari > 0) {
+                                                            $biayaPerUnit = $rental->biaya_dasar / $rental->durasi_hari;
+                                                            $durasiText = $rental->durasi_hari . ' Hari';
+                                                        } else {
+                                                            $biayaPerUnit = $rental->biaya_dasar;
+                                                            $durasiText = '1 Unit';
+                                                        }
+                                                    ?>
+                                                    <span class="text-xs text-gray-500 font-normal ml-1">
+                                                        (Rp <?php echo e(number_format($biayaPerUnit, 0, ',', '.')); ?> x <?php echo e($durasiText); ?>)
+                                                    </span>
+                                                </span>
+                                                <span class="text-sm font-semibold text-gray-800">
+                                                    Rp <?php echo e(number_format($rental->biaya_dasar, 0, ',', '.')); ?>
+
+                                                </span>
+                                            </div>
+                                            
+                                            <?php if($dpRental > 0): ?>
+                                                <div class="flex justify-between items-center pl-4">
+                                                    <span class="text-xs text-blue-600 flex items-center gap-1">
+                                                        <i class="fa fa-arrow-turn-down-right"></i>
+                                                        DP Terbayar (Detail Rental)
+                                                    </span>
+                                                    <span class="text-xs font-semibold text-blue-600">
+                                                        - Rp <?php echo e(number_format($dpRental, 0, ',', '.')); ?>
+
+                                                    </span>
+                                                </div>
+                                            <?php endif; ?>
+                                        </div>
+                                    <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
+                                    
+                                    <div class="border-t-2 border-gray-200 pt-3 mt-2"></div>
+                                    
+                                    
+                                    <div class="flex justify-between items-center py-2 border-b border-dashed border-gray-100">
+                                        <span class="text-sm text-gray-500">Biaya Kendaraan (Sewa Murni)</span>
+                                        <span class="text-sm font-semibold text-gray-800">Rp <?php echo e(number_format($totalBiayaKendaraan, 0, ',', '.')); ?></span>
+                                    </div>
+                                    
+                                    <?php
+                                        // Cek apakah ada rental dengan status EXCLUDE untuk menampilkan label
+                                        $hasExclude = $rentals->contains('status_pembookingan', 'exclude');
+                                    ?>
+                                    <div class="flex justify-between items-center py-2 border-b border-dashed border-gray-100">
+                                        <span class="text-sm text-gray-500">
+                                            Biaya Driver
+                                            <?php if($hasExclude): ?>
+                                                <span class="text-xs text-amber-600">(Zona)</span>
+                                            <?php endif; ?>
+                                        </span>
+                                        <span class="text-sm font-semibold <?php echo e($totalBiayaDriver > 0 ? 'text-orange-600' : 'text-gray-800'); ?>">
+                                            Rp <?php echo e(number_format($totalBiayaDriver, 0, ',', '.')); ?>
+
+                                        </span>
+                                    </div>
+                                    
+                                    
+                                    <div class="flex justify-between items-center py-2 border-b border-dashed border-gray-200 bg-blue-50 px-3 rounded-lg">
+                                        <span class="text-sm text-gray-700 font-bold">Subtotal</span>
+                                        <span class="text-sm font-bold text-gray-800">Rp <?php echo e(number_format($subtotal, 0, ',', '.')); ?></span>
+                                    </div>
+
+                                    
+                                    <?php if(!$isBulananTahunan): ?>
+                                        <div class="flex justify-between items-center py-2 border-b border-dashed border-gray-100 <?php echo e($ppnPersen > 0 ? 'bg-green-50' : 'bg-gray-50'); ?> px-3 rounded-lg">
+                                            <span class="text-sm <?php echo e($ppnPersen > 0 ? 'text-gray-700' : 'text-gray-400'); ?> flex items-center gap-2">
+                                                <i class="fa fa-plus-circle <?php echo e($ppnPersen > 0 ? 'text-green-600' : 'text-gray-400'); ?>"></i>
+                                                PPN (<?php echo e(number_format($ppnPersen, 2)); ?>%)
                                             </span>
-                                            <span class="text-sm font-semibold text-gray-800">
-                                                Rp <?php echo e(number_format($rental->biaya_dasar, 0, ',', '.')); ?>
+                                            <span class="text-sm font-semibold <?php echo e($ppnPersen > 0 ? 'text-green-600' : 'text-gray-400'); ?>">
+                                                + Rp <?php echo e(number_format($ppnNominal, 0, ',', '.')); ?>
+
+                                            </span>
+                                        </div>
+                                    <?php endif; ?>
+
+                                    
+                                    <?php if(!$isBulananTahunan): ?>
+                                        <div class="flex justify-between items-center py-2 border-b border-dashed border-gray-100 <?php echo e($pphPersen > 0 ? 'bg-red-50' : 'bg-gray-50'); ?> px-3 rounded-lg">
+                                            <span class="text-sm <?php echo e($pphPersen > 0 ? 'text-gray-700' : 'text-gray-400'); ?> flex items-center gap-2">
+                                                <i class="fa fa-minus-circle <?php echo e($pphPersen > 0 ? 'text-red-600' : 'text-gray-400'); ?>"></i>
+                                                PPH (<?php echo e(number_format($pphPersen, 2)); ?>%)
+                                            </span>
+                                            <span class="text-sm font-semibold <?php echo e($pphPersen > 0 ? 'text-red-600' : 'text-gray-400'); ?>">
+                                                - Rp <?php echo e(number_format($pphNominal, 0, ',', '.')); ?>
 
                                             </span>
                                         </div>
                                         
-                                        <?php if($dpRental > 0): ?>
-                                            <div class="flex justify-between items-center pl-4">
-                                                <span class="text-xs text-blue-600 flex items-center gap-1">
-                                                    <i class="fa fa-arrow-turn-down-right"></i>
-                                                    DP Terbayar (Detail Rental)
-                                                </span>
-                                                <span class="text-xs font-semibold text-blue-600">
-                                                    - Rp <?php echo e(number_format($dpRental, 0, ',', '.')); ?>
-
-                                                </span>
+                                        
+                                        <?php if($ppnPersen > 0): ?>
+                                            <div class="bg-blue-50 border border-blue-200 rounded-lg p-3 my-2">
+                                                
+                                                <div id="rekeningPpnReadOnly">
+                                                    <div class="flex items-center justify-between mb-2">
+                                                        <div class="flex items-center gap-2">
+                                                            <i class="fa fa-university text-blue-600 text-xs"></i>
+                                                            <h4 class="text-xs font-bold text-blue-700 uppercase">Rekening Pembayaran</h4>
+                                                        </div>
+                                                        
+                                                        <?php if($sisaTagihan > 0): ?>
+                                                            <button type="button" onclick="toggleEditRekeningPpnBooking()" 
+                                                                class="inline-flex items-center gap-1 px-2 py-1 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded transition-all">
+                                                                <i class="fa fa-edit"></i>
+                                                                <span>Edit</span>
+                                                            </button>
+                                                        <?php endif; ?>
+                                                    </div>
+                                                    <div class="grid grid-cols-1 gap-2">
+                                                        <div class="flex justify-between items-center">
+                                                            <span class="text-xs text-gray-600">Nama Bank:</span>
+                                                            <span class="text-xs font-semibold text-gray-800"><?php echo e($firstRental->nama_bank_ppn ?? '-'); ?></span>
+                                                        </div>
+                                                        <div class="flex justify-between items-center">
+                                                            <span class="text-xs text-gray-600">No. Rekening:</span>
+                                                            <span class="text-xs font-semibold text-gray-800"><?php echo e($firstRental->no_rekening_ppn ?? '-'); ?></span>
+                                                        </div>
+                                                        <div class="flex justify-between items-center">
+                                                            <span class="text-xs text-gray-600">Nama Pemilik:</span>
+                                                            <span class="text-xs font-semibold text-gray-800"><?php echo e($firstRental->nama_pemilik_ppn ?? '-'); ?></span>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                                
+                                                
+                                                <?php if($sisaTagihan > 0): ?>
+                                                    <div id="rekeningPpnEditForm" style="display: none;">
+                                                        <form action="<?php echo e(route('booking.updateRekeningPpn', $no_rental)); ?>" method="POST">
+                                                            <?php echo csrf_field(); ?>
+                                                            <div class="flex items-center justify-between mb-3">
+                                                                <div class="flex items-center gap-2">
+                                                                    <i class="fa fa-university text-blue-600 text-xs"></i>
+                                                                    <h4 class="text-xs font-bold text-blue-700 uppercase">Edit Rekening Pembayaran</h4>
+                                                                </div>
+                                                            </div>
+                                                            
+                                                            <div class="space-y-2">
+                                                                <div>
+                                                                    <label class="block text-xs font-semibold text-gray-700 mb-1">Nama Bank</label>
+                                                                    <input type="text" name="nama_bank_ppn" 
+                                                                        value="<?php echo e($firstRental->nama_bank_ppn); ?>" 
+                                                                        placeholder="Contoh: BCA, Mandiri, BNI"
+                                                                        class="w-full border border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 rounded px-2 py-1.5 text-xs">
+                                                                </div>
+                                                                <div>
+                                                                    <label class="block text-xs font-semibold text-gray-700 mb-1">No. Rekening</label>
+                                                                    <input type="text" name="no_rekening_ppn" 
+                                                                        value="<?php echo e($firstRental->no_rekening_ppn); ?>" 
+                                                                        placeholder="Nomor rekening"
+                                                                        class="w-full border border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 rounded px-2 py-1.5 text-xs">
+                                                                </div>
+                                                                <div>
+                                                                    <label class="block text-xs font-semibold text-gray-700 mb-1">Nama Pemilik</label>
+                                                                    <input type="text" name="nama_pemilik_ppn" 
+                                                                        value="<?php echo e($firstRental->nama_pemilik_ppn); ?>" 
+                                                                        placeholder="Nama pemilik rekening"
+                                                                        class="w-full border border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 rounded px-2 py-1.5 text-xs">
+                                                                </div>
+                                                            </div>
+                                                            
+                                                            <div class="flex gap-2 mt-3">
+                                                                <button type="submit" 
+                                                                    class="flex-1 inline-flex items-center justify-center gap-1 bg-green-600 hover:bg-green-700 text-white text-xs font-semibold py-2 rounded transition-all">
+                                                                    <i class="fa fa-save"></i>
+                                                                    Simpan
+                                                                </button>
+                                                                <button type="button" onclick="toggleEditRekeningPpnBooking()" 
+                                                                    class="flex-1 inline-flex items-center justify-center gap-1 bg-gray-500 hover:bg-gray-600 text-white text-xs font-semibold py-2 rounded transition-all">
+                                                                    <i class="fa fa-times"></i>
+                                                                    Batal
+                                                                </button>
+                                                            </div>
+                                                        </form>
+                                                    </div>
+                                                <?php endif; ?>
                                             </div>
+                                            
+                                            
+                                            <script>
+                                                function toggleEditRekeningPpnBooking() {
+                                                    const readOnly = document.getElementById('rekeningPpnReadOnly');
+                                                    const editForm = document.getElementById('rekeningPpnEditForm');
+                                                    
+                                                    if (readOnly.style.display === 'none') {
+                                                        readOnly.style.display = 'block';
+                                                        editForm.style.display = 'none';
+                                                    } else {
+                                                        readOnly.style.display = 'none';
+                                                        editForm.style.display = 'block';
+                                                    }
+                                                }
+                                            </script>
                                         <?php endif; ?>
-                                    </div>
-                                <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
-                                
-                                <div class="border-t-2 border-gray-200 pt-3 mt-2"></div>
-                                
-                                
-                                <div class="flex justify-between items-center py-2 border-b border-dashed border-gray-100">
-                                    <span class="text-sm text-gray-500">Biaya Kendaraan (Sewa Murni)</span>
-                                    <span class="text-sm font-semibold text-gray-800">Rp <?php echo e(number_format($totalBiayaKendaraan, 0, ',', '.')); ?></span>
-                                </div>
-                                
-                                <?php
-                                    // Cek apakah ada rental dengan status EXCLUDE untuk menampilkan label
-                                    $hasExclude = $rentals->contains('status_pembookingan', 'exclude');
-                                ?>
-                                <div class="flex justify-between items-center py-2 border-b border-dashed border-gray-100">
-                                    <span class="text-sm text-gray-500">
-                                        Biaya Driver
-                                        <?php if($hasExclude): ?>
-                                            <span class="text-xs text-amber-600">(Zona)</span>
-                                        <?php endif; ?>
-                                    </span>
-                                    <span class="text-sm font-semibold <?php echo e($totalBiayaDriver > 0 ? 'text-orange-600' : 'text-gray-800'); ?>">
-                                        Rp <?php echo e(number_format($totalBiayaDriver, 0, ',', '.')); ?>
+                                    <?php endif; ?>
 
-                                    </span>
-                                </div>
-                                
-                                
-                                <div class="flex justify-between items-center py-2 border-b border-dashed border-gray-200 bg-blue-50 px-3 rounded-lg">
-                                    <span class="text-sm text-gray-700 font-bold">Subtotal</span>
-                                    <span class="text-sm font-bold text-gray-800">Rp <?php echo e(number_format($subtotal, 0, ',', '.')); ?></span>
-                                </div>
-
-                                
-                                <?php if($ppnPersen > 0): ?>
-                                    <div class="flex justify-between items-center py-2 border-b border-dashed border-gray-100 bg-green-50 px-3 rounded-lg">
-                                        <span class="text-sm text-gray-500 flex items-center gap-2">
-                                            <i class="fa fa-plus-circle text-green-600"></i>
-                                            PPN (<?php echo e(number_format($ppnPersen, 2)); ?>%)
-                                        </span>
-                                        <span class="text-sm font-semibold text-green-600">
-                                            + Rp <?php echo e(number_format($ppnNominal, 0, ',', '.')); ?>
-
-                                        </span>
-                                    </div>
-                                <?php endif; ?>
-
-                                
-                                <?php if($pphPersen > 0): ?>
-                                    <div class="flex justify-between items-center py-2 border-b border-dashed border-gray-100 bg-red-50 px-3 rounded-lg">
-                                        <span class="text-sm text-gray-500 flex items-center gap-2">
-                                            <i class="fa fa-minus-circle text-red-600"></i>
-                                            PPH (<?php echo e(number_format($pphPersen, 2)); ?>%)
-                                        </span>
-                                        <span class="text-sm font-semibold text-red-600">
-                                            - Rp <?php echo e(number_format($pphNominal, 0, ',', '.')); ?>
-
-                                        </span>
-                                    </div>
-                                <?php endif; ?>
-
-                                
-                                <?php if($totalDp > 0): ?>
-                                    <div class="py-2 border-b border-dashed border-gray-100">
-                                        <div class="flex justify-between items-center mb-1">
-                                            <span class="text-sm text-gray-500 font-semibold">DP Terbayar</span>
-                                            <span class="text-sm font-semibold text-blue-600">- Rp <?php echo e(number_format($totalDp, 0, ',', '.')); ?></span>
-                                        </div>
-                                        
-                                        
-                                        <?php if($totalDpBooking > 0): ?>
-                                            <div class="flex justify-between items-center pl-4 mt-1">
-                                                <span class="text-xs text-gray-500 flex items-center gap-1">
-                                                    <i class="fa fa-arrow-turn-down-right"></i>
-                                                    DP Booking
-                                                </span>
-                                                <span class="text-xs font-medium text-gray-600">
-                                                    Rp <?php echo e(number_format($totalDpBooking, 0, ',', '.')); ?>
-
-                                                </span>
+                                    
+                                    
+                                    <?php if($totalDp > 0): ?>
+                                        <div class="py-2 border-b border-dashed border-gray-100">
+                                            <div class="flex justify-between items-center mb-1">
+                                                <span class="text-sm text-gray-500 font-semibold">DP Terbayar</span>
+                                                <span class="text-sm font-semibold text-blue-600">- Rp <?php echo e(number_format($totalDp, 0, ',', '.')); ?></span>
                                             </div>
-                                        <?php endif; ?>
-                                        
-                                        
-                                        <?php if($totalDpRentals > 0): ?>
+                                            
+                                            
                                             <div class="flex justify-between items-center pl-4 mt-1">
                                                 <span class="text-xs text-gray-500 flex items-center gap-1">
                                                     <i class="fa fa-arrow-turn-down-right"></i>
                                                     DP dari <?php echo e($rentals->where('nominal_dp', '>', 0)->count()); ?> Rental
+                                                    <?php if($rentals->where('nominal_dp', '>', 0)->count() > 1): ?>
+                                                        (@ Rp <?php echo e(number_format($rentals->where('nominal_dp', '>', 0)->first()->nominal_dp ?? 0, 0, ',', '.')); ?>/unit)
+                                                    <?php endif; ?>
                                                 </span>
                                                 <span class="text-xs font-medium text-gray-600">
                                                     Rp <?php echo e(number_format($totalDpRentals, 0, ',', '.')); ?>
 
                                                 </span>
                                             </div>
-                                        <?php endif; ?>
-                                    </div>
-                                <?php endif; ?>
-
-                                
-                                <?php if($totalPelunasan > 0): ?>
-                                    <div class="py-2 border-b border-dashed border-gray-100">
-                                        <div class="flex justify-between items-center mb-1">
-                                            <span class="text-sm text-gray-500 font-semibold">Pelunasan Terbayar</span>
-                                            <span class="text-sm font-semibold text-green-600">- Rp <?php echo e(number_format($totalPelunasan, 0, ',', '.')); ?></span>
                                         </div>
-                                        
-                                        
-                                        <?php if($totalPelunasanBooking > 0): ?>
-                                            <div class="flex justify-between items-center pl-4 mt-1">
-                                                <span class="text-xs text-gray-500 flex items-center gap-1">
-                                                    <i class="fa fa-arrow-turn-down-right"></i>
-                                                    Pelunasan Booking
-                                                </span>
-                                                <span class="text-xs font-medium text-gray-600">
-                                                    Rp <?php echo e(number_format($totalPelunasanBooking, 0, ',', '.')); ?>
+                                    <?php endif; ?>
 
+                                    
+                                    <?php if(isset($totalInvoicePayments) && $totalInvoicePayments > 0): ?>
+                                        <div class="py-2 border-b border-dashed border-gray-100">
+                                            <div class="flex justify-between items-center mb-1">
+                                                <span class="text-sm text-gray-500 font-semibold">
+                                                    <i class="fa fa-file-invoice text-blue-500"></i>
+                                                    Pembayaran via Invoice
                                                 </span>
+                                                <span class="text-sm font-semibold text-green-600">- Rp <?php echo e(number_format($totalInvoicePayments, 0, ',', '.')); ?></span>
                                             </div>
-                                        <?php endif; ?>
-                                        
-                                        
-                                        <?php if($totalPelunasanRentals > 0): ?>
+                                            
+                                            
+                                            <?php if(isset($invoicePaymentBreakdown) && count($invoicePaymentBreakdown) > 0): ?>
+                                                <?php $__currentLoopData = $invoicePaymentBreakdown; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $idx => $payment): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
+                                                    <div class="flex justify-between items-center pl-4 mt-1">
+                                                        <span class="text-xs text-blue-600 flex items-center gap-1">
+                                                            <i class="fa fa-file-invoice-dollar"></i>
+                                                            <?php echo e($payment['invoice_no']); ?>
+
+                                                            <span class="text-gray-400 text-xs">(<?php echo e($payment['vehicle_count']); ?> unit)</span>
+                                                        </span>
+                                                        <span class="text-xs font-medium text-blue-600">
+                                                            Rp <?php echo e(number_format($payment['total_paid'], 0, ',', '.')); ?>
+
+                                                        </span>
+                                                    </div>
+                                                <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
+                                            <?php endif; ?>
+                                        </div>
+                                    <?php endif; ?>
+
+                                    
+                                    
+                                    <?php if($totalPelunasan > 0): ?>
+                                        <div class="py-2 border-b border-dashed border-gray-100">
+                                            <div class="flex justify-between items-center mb-1">
+                                                <span class="text-sm text-gray-500 font-semibold">Pelunasan Terbayar</span>
+                                                <span class="text-sm font-semibold text-green-600">- Rp <?php echo e(number_format($totalPelunasan, 0, ',', '.')); ?></span>
+                                            </div>
+                                            
+                                            
                                             <div class="flex justify-between items-center pl-4 mt-1">
                                                 <span class="text-xs text-gray-500 flex items-center gap-1">
                                                     <i class="fa fa-arrow-turn-down-right"></i>
                                                     Pelunasan dari <?php echo e($rentals->where('nominal_pelunasan', '>', 0)->count()); ?> Rental
+                                                    <?php if($rentals->where('nominal_pelunasan', '>', 0)->count() > 1): ?>
+                                                        (@ Rp <?php echo e(number_format($rentals->where('nominal_pelunasan', '>', 0)->first()->nominal_pelunasan ?? 0, 0, ',', '.')); ?>/unit)
+                                                    <?php endif; ?>
                                                 </span>
                                                 <span class="text-xs font-medium text-gray-600">
                                                     Rp <?php echo e(number_format($totalPelunasanRentals, 0, ',', '.')); ?>
 
                                                 </span>
                                             </div>
-                                        <?php endif; ?>
-                                    </div>
-                                <?php endif; ?>
-
-                                
-                                <div class="pt-2 rounded-xl bg-gradient-to-br from-green-50 to-emerald-50 px-4 py-3">
-                                    <div class="flex justify-between items-center">
-                                        <span class="text-sm font-bold text-gray-700">Total</span>
-                                        <div class="flex items-center gap-3">
-                                            <span class="text-2xl font-black text-green-600">Rp <?php echo e(number_format($totalBiaya, 0, ',', '.')); ?></span>
-                                            
-                                            
-                                            <?php if($booking && (($booking->jenis_pembayaran === 'lunas' && $booking->bukti_lunas) || ($booking->jenis_pembayaran === 'dp' && $booking->bukti_pelunasan))): ?>
-                                                <span class="inline-flex items-center gap-2 px-3 py-1.5 bg-green-100 border-2 border-green-400 rounded-lg text-xs font-bold text-green-700">
-                                                    <i class="fa fa-check-circle"></i>
-                                                    LUNAS
-                                                </span>
-                                            <?php endif; ?>
                                         </div>
-                                    </div>
-                                </div>
+                                    <?php endif; ?>
 
-                                
-                                <?php if($sisaTagihan > 0): ?>
-                                    <div class="pt-2 rounded-xl bg-gradient-to-br from-red-50 to-pink-50 px-4 py-3">
+                                    
+                                    <div class="pt-2 rounded-xl bg-gradient-to-br from-green-50 to-emerald-50 px-4 py-3">
                                         <div class="flex justify-between items-center">
-                                            <span class="text-sm font-bold text-gray-700">Sisa Tagihan</span>
-                                            <span class="text-xl font-black text-red-600">Rp <?php echo e(number_format($sisaTagihan, 0, ',', '.')); ?></span>
+                                            <span class="text-sm font-bold text-gray-700">Total</span>
+                                            <div class="flex items-center gap-3">
+                                                <span class="text-2xl font-black text-green-600">Rp <?php echo e(number_format($totalBiaya, 0, ',', '.')); ?></span>
+                                                
+                                                
+                                                <?php
+                                                    // Hitung total terbayar dari semua sumber
+                                                    $totalTerbayar = $totalDp + $totalPelunasan + $totalInvoicePayments;
+                                                    
+                                                    // Determine payment status
+                                                    if ($totalTerbayar >= $totalBiaya) {
+                                                        $paymentStatus = 'paid'; // LUNAS
+                                                    } elseif ($totalTerbayar > 0) {
+                                                        $paymentStatus = 'partial'; // PARTIAL
+                                                    } else {
+                                                        $paymentStatus = 'unpaid'; // BELUM BAYAR
+                                                    }
+                                                ?>
+                                                <?php if($paymentStatus === 'paid'): ?>
+                                                    <span class="inline-flex items-center gap-2 px-3 py-1.5 bg-green-100 border-2 border-green-400 rounded-lg text-xs font-bold text-green-700">
+                                                        <i class="fa fa-check-circle"></i>
+                                                        LUNAS
+                                                    </span>
+                                                <?php elseif($paymentStatus === 'partial'): ?>
+                                                    <span class="inline-flex items-center gap-2 px-3 py-1.5 bg-orange-100 border-2 border-orange-400 rounded-lg text-xs font-bold text-orange-700">
+                                                        <i class="fa fa-clock"></i>
+                                                        PARTIAL
+                                                    </span>
+                                                <?php endif; ?>
+                                            </div>
                                         </div>
                                     </div>
-                                <?php endif; ?>
+
+                                    
+                                    <?php if($sisaTagihan > 0): ?>
+                                        <div class="pt-2 rounded-xl bg-gradient-to-br from-red-50 to-pink-50 px-4 py-3">
+                                            <div class="flex justify-between items-center">
+                                                <span class="text-sm font-bold text-gray-700">Sisa Tagihan</span>
+                                                <span class="text-xl font-black text-red-600">Rp <?php echo e(number_format($sisaTagihan, 0, ',', '.')); ?></span>
+                                            </div>
+                                        </div>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+
+                            
+                            <div id="ringkasanBookingEditForm" class="px-5 py-4" style="display: none;">
+                                <form action="<?php echo e(route('booking.updateRingkasan', $no_rental)); ?>" method="POST">
+                                    <?php echo csrf_field(); ?>
+                                    <div class="space-y-4">
+                                        
+                                        <div>
+                                            <label class="block text-sm font-bold text-gray-700 mb-2">
+                                                <i class="fa fa-car text-blue-600"></i> Biaya Kendaraan (Rp)
+                                            </label>
+                                            <input type="number" 
+                                                   name="biaya_kendaraan" 
+                                                   id="inputBiayaKendaraan" 
+                                                   step="1000" 
+                                                   min="0"
+                                                   value="<?php echo e(old('biaya_kendaraan', $totalBiayaKendaraan)); ?>"
+                                                   placeholder="0"
+                                                   oninput="calculateBookingTotals()"
+                                                   class="w-full border-2 border-gray-200 focus:border-blue-400 focus:ring-2 focus:ring-blue-100 rounded-xl px-4 py-3 text-sm bg-white transition-all">
+                                            <p class="text-xs text-gray-500 mt-1">Total biaya sewa kendaraan murni</p>
+                                        </div>
+
+                                        
+                                        <div>
+                                            <label class="block text-sm font-bold text-gray-700 mb-2">
+                                                <i class="fa fa-user-tie text-blue-600"></i> Biaya Driver (Rp)
+                                            </label>
+                                            <input type="number" 
+                                                   name="biaya_driver" 
+                                                   id="inputBiayaDriver" 
+                                                   step="1000" 
+                                                   min="0"
+                                                   value="<?php echo e(old('biaya_driver', $totalBiayaDriver)); ?>"
+                                                   placeholder="0"
+                                                   oninput="calculateBookingTotals()"
+                                                   class="w-full border-2 border-gray-200 focus:border-blue-400 focus:ring-2 focus:ring-blue-100 rounded-xl px-4 py-3 text-sm bg-white transition-all">
+                                            <p class="text-xs text-gray-500 mt-1">Total biaya sopir</p>
+                                        </div>
+
+                                        
+                                        <div class="bg-blue-50 border-2 border-blue-200 rounded-lg px-4 py-3">
+                                            <div class="flex justify-between items-center">
+                                                <span class="text-sm font-bold text-gray-700">Subtotal</span>
+                                                <span id="subtotalPreview" class="text-lg font-bold text-blue-600">Rp <?php echo e(number_format($subtotal, 0, ',', '.')); ?></span>
+                                            </div>
+                                            <input type="hidden" name="subtotal" id="inputSubtotal" value="<?php echo e($subtotal); ?>">
+                                        </div>
+
+                                        
+                                        <div>
+                                            <label class="block text-sm font-bold text-gray-700 mb-2">
+                                                <i class="fa fa-plus-circle text-green-600"></i> PPN (%)
+                                            </label>
+                                            <input type="number" 
+                                                   name="ppn_persen" 
+                                                   id="inputPpnBooking" 
+                                                   step="0.01" 
+                                                   min="0" 
+                                                   max="100"
+                                                   value="<?php echo e(old('ppn_persen', $ppnPersen)); ?>"
+                                                   placeholder="0.00"
+                                                   oninput="calculateBookingTotals()"
+                                                   class="w-full border-2 border-gray-200 focus:border-green-400 focus:ring-2 focus:ring-green-100 rounded-xl px-4 py-3 text-sm bg-white transition-all">
+                                            <p class="text-xs text-gray-500 mt-1">
+                                                Nominal: <span id="ppnNominalPreview" class="font-semibold text-green-600">Rp <?php echo e(number_format($ppnNominal, 0, ',', '.')); ?></span>
+                                            </p>
+                                        </div>
+
+                                        
+                                        <div>
+                                            <label class="block text-sm font-bold text-gray-700 mb-2">
+                                                <i class="fa fa-minus-circle text-red-600"></i> PPH (%)
+                                            </label>
+                                            <input type="number" 
+                                                   name="pph_persen" 
+                                                   id="inputPphBooking" 
+                                                   step="0.01" 
+                                                   min="0" 
+                                                   max="100"
+                                                   value="<?php echo e(old('pph_persen', $pphPersen)); ?>"
+                                                   placeholder="0.00"
+                                                   oninput="calculateBookingTotals()"
+                                                   class="w-full border-2 border-gray-200 focus:border-red-400 focus:ring-2 focus:ring-red-100 rounded-xl px-4 py-3 text-sm bg-white transition-all">
+                                            <p class="text-xs text-gray-500 mt-1">
+                                                Nominal: <span id="pphNominalPreview" class="font-semibold text-red-600">Rp <?php echo e(number_format($pphNominal, 0, ',', '.')); ?></span>
+                                            </p>
+                                        </div>
+
+                                        
+                                        <?php if(!$isBulananTahunan): ?>
+                                            <div>
+                                                <label class="block text-sm font-bold text-gray-700 mb-2">
+                                                    <i class="fa fa-money-bill text-blue-600"></i> DP Booking (Rp)
+                                                </label>
+                                                <input type="number" 
+                                                       name="nominal_dp" 
+                                                       id="inputDpBooking" 
+                                                       step="1000" 
+                                                       min="0"
+                                                       value="<?php echo e(old('nominal_dp', $totalDpBooking)); ?>"
+                                                       placeholder="0"
+                                                       oninput="calculateBookingTotals()"
+                                                       class="w-full border-2 border-gray-200 focus:border-blue-400 focus:ring-2 focus:ring-blue-100 rounded-xl px-4 py-3 text-sm bg-white transition-all">
+                                                <p class="text-xs text-gray-500 mt-1">DP khusus untuk booking (terpisah dari DP rentals)</p>
+                                            </div>
+                                        <?php endif; ?>
+
+                                        
+                                        <div>
+                                            <label class="block text-sm font-bold text-gray-700 mb-2">
+                                                <i class="fa fa-check-circle text-blue-600"></i> Pelunasan Booking (Rp)
+                                            </label>
+                                            <input type="number" 
+                                                   name="nominal_pelunasan" 
+                                                   id="inputPelunasanBooking" 
+                                                   step="1000" 
+                                                   min="0"
+                                                   value="<?php echo e(old('nominal_pelunasan', $totalPelunasanBooking)); ?>"
+                                                   placeholder="0"
+                                                   oninput="calculateBookingTotals()"
+                                                   class="w-full border-2 border-gray-200 focus:border-blue-400 focus:ring-2 focus:ring-blue-100 rounded-xl px-4 py-3 text-sm bg-white transition-all">
+                                            <p class="text-xs text-gray-500 mt-1">Pelunasan khusus untuk booking (terpisah dari pelunasan rentals)</p>
+                                        </div>
+
+                                        
+                                        <div class="bg-gray-100 border-2 border-gray-200 rounded-xl px-4 py-4 space-y-3">
+                                            
+                                            <div class="flex items-center justify-between">
+                                                <span class="text-sm font-bold text-gray-700">Total Biaya</span>
+                                                
+                                                <?php if(!$isBulananTahunan && $sisaTagihan > 0): ?>
+                                                    <button type="button" 
+                                                        onclick="toggleManualTotal()" 
+                                                        id="btnToggleManualTotal"
+                                                        class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gray-600 hover:bg-gray-700 text-white text-xs font-bold rounded-lg transition-all">
+                                                        <i class="fa fa-edit"></i>
+                                                        <span id="btnToggleManualTotalText">Edit Manual</span>
+                                                    </button>
+                                                <?php endif; ?>
+                                            </div>
+                                            
+                                            
+                                            <div id="totalPreviewMode" class="space-y-2">
+                                                <div class="flex justify-between items-center">
+                                                    <span class="text-xs text-gray-500">Auto-calculate</span>
+                                                    <span id="totalBiayaPreview" class="text-2xl font-black text-gray-800">Rp <?php echo e(number_format($totalBiaya, 0, ',', '.')); ?></span>
+                                                </div>
+                                                <div class="flex justify-between items-center text-gray-600 text-xs border-t border-gray-300 pt-2">
+                                                    <span>Sisa Tagihan</span>
+                                                    <span id="sisaTagihanPreview" class="font-bold">Rp <?php echo e(number_format($sisaTagihan, 0, ',', '.')); ?></span>
+                                                </div>
+                                            </div>
+                                            
+                                            
+                                            <div id="totalEditMode" style="display: none;">
+                                                <div class="space-y-3">
+                                                    <div>
+                                                        <label class="block text-xs font-semibold text-gray-700 mb-2 flex items-center gap-2">
+                                                            <i class="fa fa-pen"></i>
+                                                            Input Total Manual
+                                                        </label>
+                                                        <input type="number" 
+                                                               id="inputTotalBiayaManual" 
+                                                               step="1000" 
+                                                               min="0"
+                                                               value="<?php echo e($totalBiaya); ?>"
+                                                               placeholder="Masukkan total manual"
+                                                               oninput="updateManualTotal()"
+                                                               class="w-full border-2 border-gray-300 focus:border-gray-500 focus:ring-2 focus:ring-gray-200 rounded-lg px-4 py-2.5 text-sm bg-white text-gray-800 placeholder-gray-400 font-bold transition-all">
+                                                        <p class="text-xs text-gray-500 mt-1.5">
+                                                            <i class="fa fa-info-circle"></i> Total akan diubah sesuai input manual Anda
+                                                        </p>
+                                                    </div>
+                                                    <div class="flex justify-between items-center text-gray-600 text-xs border-t border-gray-300 pt-2">
+                                                        <span>Sisa Tagihan</span>
+                                                        <span id="sisaTagihanManualPreview" class="font-bold text-gray-800">Rp <?php echo e(number_format($sisaTagihan, 0, ',', '.')); ?></span>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            
+                                            
+                                            <input type="hidden" name="total_biaya" id="inputTotalBiaya" value="<?php echo e($totalBiaya); ?>">
+                                        </div>
+
+                                        
+                                        <div class="flex gap-3">
+                                            <button type="submit" 
+                                                class="flex-1 inline-flex items-center justify-center gap-2 bg-green-600 hover:bg-green-700 text-white text-sm font-bold py-3 rounded-xl shadow-md hover:shadow-lg transition-all">
+                                                <i class="fa fa-save"></i>
+                                                Simpan Semua Perubahan
+                                            </button>
+                                            <button type="button" 
+                                                onclick="toggleEditRingkasanBooking()" 
+                                                class="flex-1 inline-flex items-center justify-center gap-2 bg-gray-500 hover:bg-gray-600 text-white text-sm font-bold py-3 rounded-xl shadow-md hover:shadow-lg transition-all">
+                                                <i class="fa fa-times"></i>
+                                                Batal
+                                            </button>
+                                        </div>
+                                    </div>
+                                </form>
                             </div>
                         </div>
 
                         
+                        <?php if(!$hasPenawaran && !in_array($booking->tipe, ['bulanan', 'tahunan']) && !$hasMixedTypes): ?>
                         <div class="section-card">
                             <div class="section-header">
                                 <div class="flex items-center gap-3">
@@ -1705,10 +2242,81 @@
                                 });
                             </script>
 
+                            
+                            <script>
+                                // Toggle Edit Ringkasan Biaya Booking
+                                function toggleEditRingkasanBooking() {
+                                    const readOnly = document.getElementById('ringkasanBookingReadOnly');
+                                    const editForm = document.getElementById('ringkasanBookingEditForm');
+                                    const btnEdit = document.getElementById('btnEditRingkasanBooking');
+                                    
+                                    if (editForm.style.display === 'none') {
+                                        // Switch to EDIT mode
+                                        readOnly.style.display = 'none';
+                                        editForm.style.display = 'block';
+                                        
+                                        // Update button text & icon
+                                        if (btnEdit) {
+                                            btnEdit.innerHTML = '<i class="fa fa-times"></i><span>Batal</span>';
+                                            btnEdit.classList.remove('bg-green-600', 'hover:bg-green-700');
+                                            btnEdit.classList.add('bg-red-600', 'hover:bg-red-700');
+                                        }
+                                    } else {
+                                        // Switch to READONLY mode
+                                        readOnly.style.display = 'block';
+                                        editForm.style.display = 'none';
+                                        
+                                        // Update button text & icon
+                                        if (btnEdit) {
+                                            btnEdit.innerHTML = '<i class="fa fa-edit"></i><span>Edit</span>';
+                                            btnEdit.classList.remove('bg-red-600', 'hover:bg-red-700');
+                                            btnEdit.classList.add('bg-green-600', 'hover:bg-green-700');
+                                        }
+                                    }
+                                }
+
+                                // Auto-calculate PPN/PPH Nominal & Total
+                                document.addEventListener('DOMContentLoaded', function() {
+                                    const inputPpn = document.getElementById('inputPpnBooking');
+                                    const inputPph = document.getElementById('inputPphBooking');
+                                    const ppnPreview = document.getElementById('ppnNominalPreview');
+                                    const pphPreview = document.getElementById('pphNominalPreview');
+                                    const totalPreview = document.getElementById('totalPreview');
+                                    
+                                    if (!inputPpn || !inputPph) return;
+                                    
+                                    const subtotal = <?php echo e($subtotal); ?>;
+                                    
+                                    function hitungUlang() {
+                                        const ppnPersen = parseFloat(inputPpn.value) || 0;
+                                        const ppnNominal = Math.round(subtotal * ppnPersen / 100);
+                                        const afterPpn = subtotal + ppnNominal;
+                                        
+                                        const pphPersen = parseFloat(inputPph.value) || 0;
+                                        const pphNominal = Math.round(afterPpn * pphPersen / 100);
+                                        
+                                        const total = afterPpn - pphNominal;
+                                        
+                                        // Update preview
+                                        if (ppnPreview) ppnPreview.textContent = 'Rp ' + ppnNominal.toLocaleString('id-ID');
+                                        if (pphPreview) pphPreview.textContent = 'Rp ' + pphNominal.toLocaleString('id-ID');
+                                        if (totalPreview) totalPreview.textContent = 'Rp ' + total.toLocaleString('id-ID');
+                                    }
+                                    
+                                    inputPpn.addEventListener('input', hitungUlang);
+                                    inputPph.addEventListener('input', hitungUlang);
+                                    
+                                    // Trigger on load
+                                    hitungUlang();
+                                });
+                            </script>
+
                         </div>
+                        <?php endif; ?> 
 
                         
-                        <?php if($booking && $booking->jenis_pembayaran === 'dp' && $booking->bukti_dp && !$booking->bukti_pelunasan): ?>
+                        
+                        <?php if(!in_array($booking->tipe, ['bulanan', 'tahunan']) && !$hasMixedTypes && $booking && $booking->jenis_pembayaran === 'dp' && $booking->bukti_dp && !$booking->bukti_pelunasan && $sisaTagihan > 0): ?>
                             <div class="section-card">
                                 <div class="section-header">
                                     <div class="flex items-center gap-3">
@@ -1787,7 +2395,7 @@
                         <?php endif; ?>
 
                         
-                        <?php if($booking): ?>
+                        <!-- <?php if($booking): ?>
                             <div class="section-card">
                                 <div class="section-header">
                                     <div class="flex items-center gap-3">
@@ -1835,9 +2443,10 @@
                                     </div>
                                 </div>
                             </div>
-                        <?php endif; ?>
+                        <?php endif; ?> -->
 
                         
+                        <?php if(!$hasMixedTypes): ?>
                         <div class="section-card">
                             <div class="section-header">
                                 <div class="flex items-center gap-3">
@@ -1858,10 +2467,19 @@
                                     // Get status dari rental pertama sebagai referensi (asumsi semua rental punya status sama)
                                     $currentBulkStatus = $firstRental->status;
                                     
-                                    // Check kelengkapan dokumen untuk bulk
-                                    // Cek dari data booking (karena booking menyimpan data pembayaran untuk semua kendaraan)
-                                    $isBulkDokumenLengkap = false;
-                                    if ($booking) {
+                                    // Cek apakah booking dari penawaran
+                                    $isFromPenawaran = $hasPenawaran;
+                                    
+                                    // Cek tipe rental (harian, bulanan, tahunan)
+                                    $tipeSewa = $booking->tipe ?? 'harian';
+                                    $isTipeHarian = $tipeSewa === 'harian';
+                                    
+                                    // Check kelengkapan dokumen untuk bulk - HANYA untuk tipe HARIAN
+                                    // Untuk bulanan/tahunan ATAU dari penawaran, langsung set TRUE (tidak perlu validasi dokumen)
+                                    $isBulkDokumenLengkap = true; // Default TRUE untuk bulanan/tahunan/penawaran
+                                    
+                                    if ($isTipeHarian && !$isFromPenawaran && $booking) {
+                                        // Hanya validasi dokumen jika tipe HARIAN DAN BUKAN dari penawaran
                                         $isMetodeLengkap = !empty($booking->metode_pembayaran);
                                         $isJenisLengkap = !empty($booking->jenis_pembayaran);
                                         $isBuktiLengkap = false;
@@ -1901,10 +2519,18 @@
                                 </div>
 
                                 
-                                <?php if(!$isBulkDokumenLengkap && in_array($currentBulkStatus, ['Pending', 'booking', 'aktif'])): ?>
+                                <?php if($isTipeHarian && !$isFromPenawaran && !$isBulkDokumenLengkap && in_array($currentBulkStatus, ['Pending', 'booking', 'aktif'])): ?>
                                     <div class="flex items-start gap-3 bg-yellow-50 border border-yellow-200 text-yellow-700 px-4 py-3 rounded-xl">
                                         <i class="fa fa-exclamation-triangle mt-0.5 flex-shrink-0"></i>
                                         <p class="text-xs">Lengkapi data pembayaran terlebih dahulu sebelum mengubah status rental.</p>
+                                    </div>
+                                <?php endif; ?>
+
+                                
+                                <?php if(!$isTipeHarian): ?>
+                                    <div class="flex items-start gap-3 bg-blue-50 border border-blue-200 text-blue-700 px-4 py-3 rounded-xl">
+                                        <i class="fa fa-info-circle mt-0.5 flex-shrink-0"></i>
+                                        <p class="text-xs"><strong>Tipe <?php echo e(ucfirst($tipeSewa)); ?>:</strong> Tidak memerlukan validasi dokumen pembayaran.</p>
                                     </div>
                                 <?php endif; ?>
 
@@ -1921,13 +2547,15 @@
                                         </form>
                                     <?php endif; ?>
 
-                                    <form action="<?php echo e(route('booking.updateStatusBulk', $no_rental)); ?>" method="POST" onsubmit="return confirm('Yakin ingin membatalkan SEMUA <?php echo e($rentals->count()); ?> kendaraan?')">
-                                        <?php echo csrf_field(); ?>
-                                        <input type="hidden" name="status" value="batal">
-                                        <button type="submit" class="btn-modern w-full inline-flex items-center justify-center gap-2 bg-red-50 hover:bg-red-100 text-red-600 text-sm py-2.5 border border-red-200 rounded-lg font-semibold transition-colors">
-                                            <i class="fa fa-times-circle"></i> Batalkan Semua Rental
-                                        </button>
-                                    </form>
+                                    <?php if(!$isFromPenawaran): ?>
+                                        <form action="<?php echo e(route('booking.updateStatusBulk', $no_rental)); ?>" method="POST" onsubmit="return confirm('Yakin ingin membatalkan SEMUA <?php echo e($rentals->count()); ?> kendaraan?')">
+                                            <?php echo csrf_field(); ?>
+                                            <input type="hidden" name="status" value="batal">
+                                            <button type="submit" class="btn-modern w-full inline-flex items-center justify-center gap-2 bg-red-50 hover:bg-red-100 text-red-600 text-sm py-2.5 border border-red-200 rounded-lg font-semibold transition-colors">
+                                                <i class="fa fa-times-circle"></i> Batalkan Semua Rental
+                                            </button>
+                                        </form>
+                                    <?php endif; ?>
 
                                 <?php elseif($currentBulkStatus === 'booking'): ?>
                                     
@@ -1941,13 +2569,15 @@
                                         </form>
                                     <?php endif; ?>
 
-                                    <form action="<?php echo e(route('booking.updateStatusBulk', $no_rental)); ?>" method="POST" onsubmit="return confirm('Yakin ingin membatalkan SEMUA <?php echo e($rentals->count()); ?> kendaraan?')">
-                                        <?php echo csrf_field(); ?>
-                                        <input type="hidden" name="status" value="batal">
-                                        <button type="submit" class="btn-modern w-full inline-flex items-center justify-center gap-2 bg-red-50 hover:bg-red-100 text-red-600 text-sm py-2.5 border border-red-200 rounded-lg font-semibold transition-colors">
-                                            <i class="fa fa-times-circle"></i> Batalkan Semua Rental
-                                        </button>
-                                    </form>
+                                    <?php if(!$isFromPenawaran): ?>
+                                        <form action="<?php echo e(route('booking.updateStatusBulk', $no_rental)); ?>" method="POST" onsubmit="return confirm('Yakin ingin membatalkan SEMUA <?php echo e($rentals->count()); ?> kendaraan?')">
+                                            <?php echo csrf_field(); ?>
+                                            <input type="hidden" name="status" value="batal">
+                                            <button type="submit" class="btn-modern w-full inline-flex items-center justify-center gap-2 bg-red-50 hover:bg-red-100 text-red-600 text-sm py-2.5 border border-red-200 rounded-lg font-semibold transition-colors">
+                                                <i class="fa fa-times-circle"></i> Batalkan Semua Rental
+                                            </button>
+                                        </form>
+                                    <?php endif; ?>
 
                                 <?php elseif($currentBulkStatus === 'aktif'): ?>
                                     
@@ -1960,15 +2590,18 @@
                                             </button>
                                         </form>
                                     <?php else: ?>
-                                        <div class="bg-orange-50 border border-orange-200 rounded-xl px-4 py-3">
-                                            <div class="flex items-center gap-3">
-                                                <i class="fa fa-lock text-orange-600"></i>
-                                                <p class="text-xs text-orange-700">
-                                                    <strong>Rental tidak bisa diselesaikan.</strong><br>
-                                                    Lengkapi semua dokumen pembayaran terlebih dahulu.
-                                                </p>
+                                        
+                                        <?php if($isTipeHarian): ?>
+                                            <div class="bg-orange-50 border border-orange-200 rounded-xl px-4 py-3">
+                                                <div class="flex items-center gap-3">
+                                                    <i class="fa fa-lock text-orange-600"></i>
+                                                    <p class="text-xs text-orange-700">
+                                                        <strong>Rental tidak bisa diselesaikan.</strong><br>
+                                                        Lengkapi semua dokumen pembayaran terlebih dahulu.
+                                                    </p>
+                                                </div>
                                             </div>
-                                        </div>
+                                        <?php endif; ?>
                                     <?php endif; ?>
 
                                 <?php elseif($currentBulkStatus === 'selesai'): ?>
@@ -1995,9 +2628,10 @@
                                 <?php endif; ?>
                             </div>
                         </div>
+                        <?php endif; ?> 
 
                     </div>
-                <?php endif; ?>
+                <?php endif; ?> 
 
             </div>
 
@@ -2005,5 +2639,124 @@
 
     </div>
 <?php $__env->stopSection(); ?>
+
+
+
+<script>
+    function calculateBookingTotals() {
+        // Get input values
+        const biayaKendaraan = parseFloat(document.getElementById('inputBiayaKendaraan')?.value) || 0;
+        const biayaDriver = parseFloat(document.getElementById('inputBiayaDriver')?.value) || 0;
+        const ppnPersen = parseFloat(document.getElementById('inputPpnBooking')?.value) || 0;
+        const pphPersen = parseFloat(document.getElementById('inputPphBooking')?.value) || 0;
+        const dpBooking = parseFloat(document.getElementById('inputDpBooking')?.value) || 0;
+        const pelunasanBooking = parseFloat(document.getElementById('inputPelunasanBooking')?.value) || 0;
+        
+        // Get DP & Pelunasan dari Rentals (readonly, dari server)
+        const dpRentals = <?php echo e($totalDpRentals); ?>;
+        const pelunasanRentals = <?php echo e($totalPelunasanRentals); ?>;
+        
+        // Calculate Subtotal (Biaya Kendaraan + Biaya Driver)
+        const subtotal = biayaKendaraan + biayaDriver;
+        
+        // Calculate PPN (ditambahkan ke subtotal)
+        const ppnNominal = Math.round(subtotal * ppnPersen / 100);
+        const afterPpn = subtotal + ppnNominal;
+        
+        // Calculate PPH (dikurangkan dari subtotal+PPN)
+        const pphNominal = Math.round(afterPpn * pphPersen / 100);
+        const total = afterPpn - pphNominal;
+        
+        // Calculate Sisa Tagihan (Total - semua DP - semua Pelunasan)
+        const totalDpTerbayar = dpBooking + dpRentals;
+        const totalPelunasanTerbayar = pelunasanBooking + pelunasanRentals;
+        const sisa = Math.max(0, total - totalDpTerbayar - totalPelunasanTerbayar);
+        
+        // Update preview displays
+        const subtotalPreview = document.getElementById('subtotalPreview');
+        const ppnPreview = document.getElementById('ppnNominalPreview');
+        const pphPreview = document.getElementById('pphNominalPreview');
+        const totalPreview = document.getElementById('totalBiayaPreview');
+        const sisaPreview = document.getElementById('sisaTagihanPreview');
+        
+        if (subtotalPreview) subtotalPreview.textContent = 'Rp ' + subtotal.toLocaleString('id-ID');
+        if (ppnPreview) ppnPreview.textContent = 'Rp ' + ppnNominal.toLocaleString('id-ID');
+        if (pphPreview) pphPreview.textContent = 'Rp ' + pphNominal.toLocaleString('id-ID');
+        if (totalPreview) totalPreview.textContent = 'Rp ' + total.toLocaleString('id-ID');
+        if (sisaPreview) sisaPreview.textContent = 'Rp ' + sisa.toLocaleString('id-ID');
+        
+        // Update hidden input values (untuk dikirim ke server)
+        const inputSubtotal = document.getElementById('inputSubtotal');
+        const inputTotalBiaya = document.getElementById('inputTotalBiaya');
+        
+        if (inputSubtotal) inputSubtotal.value = subtotal;
+        
+        // Hanya update total jika BUKAN dalam mode manual
+        const isManualMode = document.getElementById('totalEditMode')?.style.display !== 'none';
+        if (!isManualMode && inputTotalBiaya) {
+            inputTotalBiaya.value = total;
+        }
+    }
+    
+    // Toggle Manual Total (Opsi 2: Auto-calculate vs Manual Input)
+    let isManualTotalMode = false;
+    
+    function toggleManualTotal() {
+        const previewMode = document.getElementById('totalPreviewMode');
+        const editMode = document.getElementById('totalEditMode');
+        const btnText = document.getElementById('btnToggleManualTotalText');
+        const inputManual = document.getElementById('inputTotalBiayaManual');
+        const inputHidden = document.getElementById('inputTotalBiaya');
+        
+        if (!previewMode || !editMode || !btnText || !inputManual || !inputHidden) return;
+        
+        isManualTotalMode = !isManualTotalMode;
+        
+        if (isManualTotalMode) {
+            // SWITCH TO MANUAL MODE
+            previewMode.style.display = 'none';
+            editMode.style.display = 'block';
+            btnText.textContent = 'Auto Calculate';
+            
+            // Set manual input dengan nilai auto-calculate saat ini
+            inputManual.value = inputHidden.value;
+        } else {
+            // SWITCH TO AUTO MODE
+            previewMode.style.display = 'block';
+            editMode.style.display = 'none';
+            btnText.textContent = 'Edit Manual';
+            
+            // Re-calculate dengan nilai auto
+            calculateBookingTotals();
+        }
+    }
+    
+    // Update Manual Total (dipanggil saat user ketik di input manual)
+    function updateManualTotal() {
+        const inputManual = document.getElementById('inputTotalBiayaManual');
+        const inputHidden = document.getElementById('inputTotalBiaya');
+        const sisaManualPreview = document.getElementById('sisaTagihanManualPreview');
+        
+        if (!inputManual || !inputHidden || !sisaManualPreview) return;
+        
+        const totalManual = parseFloat(inputManual.value) || 0;
+        
+        // Get DP & Pelunasan
+        const dpBooking = parseFloat(document.getElementById('inputDpBooking')?.value) || 0;
+        const pelunasanBooking = parseFloat(document.getElementById('inputPelunasanBooking')?.value) || 0;
+        const dpRentals = <?php echo e($totalDpRentals); ?>;
+        const pelunasanRentals = <?php echo e($totalPelunasanRentals); ?>;
+        
+        const totalDpTerbayar = dpBooking + dpRentals;
+        const totalPelunasanTerbayar = pelunasanBooking + pelunasanRentals;
+        const sisaManual = Math.max(0, totalManual - totalDpTerbayar - totalPelunasanTerbayar);
+        
+        // Update preview
+        sisaManualPreview.textContent = 'Rp ' + sisaManual.toLocaleString('id-ID');
+        
+        // Update hidden input (ini yang dikirim ke server)
+        inputHidden.value = totalManual;
+    }
+</script>
 
 <?php echo $__env->make('admin.layouts.app', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?><?php /**PATH C:\xampp\htdocs\apyrent2\resources\views/admin/booking/show_booking.blade.php ENDPATH**/ ?>

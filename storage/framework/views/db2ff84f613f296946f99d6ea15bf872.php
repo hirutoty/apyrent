@@ -186,6 +186,23 @@
         .proof-link:hover {
             background: #DBEAFE;
         }
+        
+        /* Notification Animation */
+        @keyframes slide-in {
+            from {
+                transform: translateX(100px);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+        
+        .animate-slide-in {
+            animation: slide-in 0.3s ease-out;
+            transition: all 0.3s ease-out;
+        }
     </style>
 <?php $__env->stopPush(); ?>
 
@@ -210,6 +227,13 @@
                         <?php echo e(strtoupper($rental->status)); ?>
 
                     </span>
+                    
+                    
+                    <?php if($hasPenawaran && $penawaran): ?>
+                        <span class="px-3 py-1 rounded-full text-xs font-bold shadow-sm bg-purple-100 text-purple-700 border border-purple-200">
+                            <i class="fa fa-file-contract"></i> Dari Penawaran
+                        </span>
+                    <?php endif; ?>
                 </div>
                 <p class="text-sm text-gray-400 ml-6">
                     ID #<?php echo e($rental->id); ?> &bull;
@@ -229,6 +253,53 @@
                 </a>
             </div>
         </div>
+
+        
+        <?php if($hasPenawaran && $penawaran): ?>
+            <div class="bg-gradient-to-r from-purple-50 to-indigo-50 border-2 border-purple-200 rounded-2xl p-5 shadow-sm">
+                <div class="flex items-start gap-4">
+                    <div class="flex-shrink-0 w-12 h-12 bg-purple-100 rounded-xl flex items-center justify-center">
+                        <i class="fa fa-file-contract text-purple-600 text-xl"></i>
+                    </div>
+                    <div class="flex-1">
+                        <h3 class="text-sm font-bold text-purple-900 mb-1">
+                            <i class="fa fa-info-circle"></i> Rental ini dibuat dari Penawaran
+                        </h3>
+                        <p class="text-xs text-purple-700 mb-3">
+                            Data pembayaran dan dokumen dikelola melalui modul Penawaran. 
+                            Klik link di bawah untuk melihat detail penawaran.
+                        </p>
+                        <div class="flex flex-wrap items-center gap-3">
+                            <a href="<?php echo e(route('penawaran.index')); ?>#penawaran-<?php echo e($penawaran->id); ?>" 
+                               class="inline-flex items-center gap-2 px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white text-sm font-semibold rounded-xl transition-all shadow-sm hover:shadow-md">
+                                <i class="fa fa-external-link-alt"></i>
+                                Lihat Penawaran <?php echo e($penawaran->no_penawaran); ?>
+
+                            </a>
+                            <div class="flex items-center gap-2 text-xs text-purple-700">
+                                <i class="fa fa-calendar-alt"></i>
+                                <span>Tanggal: <?php echo e(\Carbon\Carbon::parse($penawaran->tanggal_penawaran)->format('d M Y')); ?></span>
+                            </div>
+                            <div class="flex items-center gap-2 text-xs text-purple-700">
+                                <i class="fa fa-user"></i>
+                                <span>Customer: <?php echo e($penawaran->customer_name ?? $penawaran->kepada); ?></span>
+                            </div>
+                            <div class="flex items-center gap-2 text-xs font-semibold">
+                                <span class="px-2 py-1 rounded-lg
+                                    <?php if($penawaran->status == 'approved'): ?> bg-green-100 text-green-700
+                                    <?php elseif($penawaran->status == 'pending'): ?> bg-yellow-100 text-yellow-700
+                                    <?php elseif($penawaran->status == 'rejected'): ?> bg-red-100 text-red-700
+                                    <?php else: ?> bg-gray-100 text-gray-700
+                                    <?php endif; ?>">
+                                    <i class="fa fa-tag"></i> <?php echo e(strtoupper($penawaran->status)); ?>
+
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        <?php endif; ?>
 
         
 
@@ -491,6 +562,31 @@
                 <?php endif; ?>
 
                 
+                <?php
+                    // Hitung biaya sopir untuk total
+                    $biayaSopirForTotal = 0;
+                    if ($rental->status_kunci === 'dengan_sopir') {
+                        if ($rental->status_pembookingan === 'include') {
+                            $biayaSopirForTotal = ($rental->total_biaya_sopir ?? 0);
+                        } elseif ($rental->status_pembookingan === 'exclude') {
+                            $biayaSopirForTotal = ($rental->zona_harga ?? 0);
+                        }
+                    }
+                    
+                    // Hitung total dengan PPN dan PPH
+                    $subTotalSebelumPajak = ($rental->biaya_dasar ?? 0) + $biayaSopirForTotal;
+                    $ppnPct = floatval($rental->ppn ?? 0);
+                    $pphPct = floatval($rental->pph ?? 0);
+                    
+                    $ppnNominal = round($subTotalSebelumPajak * $ppnPct / 100);
+                    $afterPpn = $subTotalSebelumPajak + $ppnNominal;
+                    $pphNominal = round($afterPpn * $pphPct / 100);
+                    
+                    // ✅ TOTAL FINAL = Subtotal + PPN - PPH
+                    $totalBiayaFinal = $subTotalSebelumPajak + $ppnNominal - $pphNominal;
+                    
+                    $sisaTagihan = $totalBiayaFinal - ($rental->nominal_dp ?? 0) - ($rental->nominal_pelunasan ?? 0) - ($totalInvoicePayments ?? 0);
+                ?>
 
                 
                 <?php if($rental->status_kunci === 'dengan_sopir'): ?>
@@ -555,6 +651,8 @@
                         
                         
                         <?php
+                            // Note: $sisaTagihan sudah dihitung di bagian atas (sebelum section Biaya Sopir)
+                            
                             $isBulananTahunan = $rental->durasi_bulan || $rental->durasi_tahun;
                             $isExclude = $rental->status_pembookingan === 'exclude';
                             $shouldHideBiayaSopir = $isBulananTahunan && $isExclude;
@@ -604,6 +702,17 @@
                                 <?php if(!$shouldHideBiayaSopir): ?>
                                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                                     
+                                    
+                                    <?php if($rental->tarif_sopir): ?>
+                                        <div class="bg-gradient-to-br from-teal-50 to-cyan-50 border border-teal-200 rounded-xl px-4 py-3">
+                                            <div class="flex items-center gap-2 mb-2">
+                                                <i class="fa fa-user-tie text-teal-500"></i>
+                                                <p class="text-xs font-semibold text-teal-600">Tarif Sopir</p>
+                                            </div>
+                                            <p class="text-base font-black text-gray-800">Rp <?php echo e(number_format($rental->tarif_sopir, 0, ',', '.')); ?></p>
+                                        </div>
+                                    <?php endif; ?>
+                                    
                                     <?php if($rental->zona): ?>
                                         <div class="bg-gradient-to-br from-indigo-50 to-purple-50 border border-indigo-200 rounded-xl px-4 py-3">
                                             <div class="flex items-center gap-2 mb-2">
@@ -622,13 +731,14 @@
                                         <p class="text-base font-black text-gray-800">Rp <?php echo e(number_format($rental->harga_zona ?? 0, 0, ',', '.')); ?></p>
                                     </div>
                                     
-                                    <?php if($rental->harga_akomodasi): ?>
+                                    
+                                    <?php if($rental->akomodasi): ?>
                                         <div class="bg-gradient-to-br from-purple-50 to-indigo-50 border border-purple-200 rounded-xl px-4 py-3">
                                             <div class="flex items-center gap-2 mb-2">
                                                 <i class="fa fa-bed text-purple-500"></i>
                                                 <p class="text-xs font-semibold text-purple-600">Akomodasi</p>
                                             </div>
-                                            <p class="text-base font-black text-gray-800">Rp <?php echo e(number_format($rental->harga_akomodasi ?? 0, 0, ',', '.')); ?></p>
+                                            <p class="text-base font-black text-gray-800">Rp <?php echo e(number_format($rental->akomodasi, 0, ',', '.')); ?></p>
                                         </div>
                                     <?php endif; ?>
                                     
@@ -685,12 +795,14 @@
                                 </div>
                                 
                                 
-                                <div class="pt-2">
-                                    <button type="button" onclick="toggleEditBiayaSopir()" class="w-full inline-flex items-center justify-center gap-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-sm font-bold py-3 rounded-xl shadow-lg hover:shadow-xl transition-all">
-                                        <i class="fa fa-edit text-lg"></i>
-                                        <span>Edit Data Biaya Sopir</span>
-                                    </button>
-                                </div>
+                                <?php if($sisaTagihan > 0): ?>
+                                    <div class="pt-2">
+                                        <button type="button" onclick="toggleEditBiayaSopir()" class="w-full inline-flex items-center justify-center gap-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-sm font-bold py-3 rounded-xl shadow-lg hover:shadow-xl transition-all">
+                                            <i class="fa fa-edit text-lg"></i>
+                                            <span>Edit Data Biaya Sopir</span>
+                                        </button>
+                                    </div>
+                                <?php endif; ?>
                                 <?php else: ?>
                                     
                                     <div class="bg-amber-50 border border-amber-200 rounded-xl px-5 py-4">
@@ -910,6 +1022,29 @@
                             <?php else: ?>
                             
                             <?php if($rental->durasi_bulan || $rental->durasi_tahun): ?>
+                                
+                                <?php if($rental->tarif_sopir || $rental->akomodasi): ?>
+                                    <div class="px-6 py-4 bg-blue-50 border-b border-blue-100">
+                                        <p class="text-xs font-bold text-blue-700 mb-3 flex items-center gap-2">
+                                            <i class="fa fa-info-circle text-blue-500"></i> 
+                                            Data Tarif (Tersimpan)
+                                        </p>
+                                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                            <?php if($rental->tarif_sopir): ?>
+                                                <div class="bg-white rounded-lg px-3 py-2 border border-blue-100">
+                                                    <p class="text-xs text-gray-500 mb-0.5">Tarif Sopir (Rp/hari)</p>
+                                                    <p class="text-sm font-bold text-gray-800">Rp <?php echo e(number_format($rental->tarif_sopir, 0, ',', '.')); ?></p>
+                                                </div>
+                                            <?php endif; ?>
+                                            <?php if($rental->akomodasi): ?>
+                                                <div class="bg-white rounded-lg px-3 py-2 border border-blue-100">
+                                                    <p class="text-xs text-gray-500 mb-0.5">Akomodasi</p>
+                                                    <p class="text-sm font-bold text-gray-800">Rp <?php echo e(number_format($rental->akomodasi, 0, ',', '.')); ?></p>
+                                                </div>
+                                            <?php endif; ?>
+                                        </div>
+                                    </div>
+                                <?php endif; ?>
                                 <div class="p-8 text-center">
                                     <div class="max-w-md mx-auto">
                                         <div class="w-20 h-20 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
@@ -929,6 +1064,35 @@
                                     </div>
                                 </div>
                             <?php else: ?>
+                            
+                            
+                            
+                            <?php if($rental->tarif_sopir || $rental->akomodasi): ?>
+                                <div class="px-6 py-4 bg-gradient-to-r from-blue-50 to-indigo-50 border-b border-blue-100">
+                                    <p class="text-xs font-bold text-blue-700 mb-3 flex items-center gap-2">
+                                        <i class="fa fa-info-circle text-blue-500"></i> 
+                                        Data Tarif (Tersimpan)
+                                    </p>
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                        <?php if($rental->tarif_sopir): ?>
+                                            <div class="bg-white rounded-lg px-4 py-3 border border-blue-200">
+                                                <p class="text-xs text-gray-500 mb-0.5 flex items-center gap-1.5">
+                                                    <i class="fa fa-user-tie text-teal-500"></i> Tarif Sopir (Rp/hari)
+                                                </p>
+                                                <p class="text-base font-bold text-gray-800">Rp <?php echo e(number_format($rental->tarif_sopir, 0, ',', '.')); ?></p>
+                                            </div>
+                                        <?php endif; ?>
+                                        <?php if($rental->akomodasi): ?>
+                                            <div class="bg-white rounded-lg px-4 py-3 border border-blue-200">
+                                                <p class="text-xs text-gray-500 mb-0.5 flex items-center gap-1.5">
+                                                    <i class="fa fa-bed text-purple-500"></i> Akomodasi
+                                                </p>
+                                                <p class="text-base font-bold text-gray-800">Rp <?php echo e(number_format($rental->akomodasi, 0, ',', '.')); ?></p>
+                                            </div>
+                                        <?php endif; ?>
+                                    </div>
+                                </div>
+                            <?php endif; ?>
                             
                             <form action="<?php echo e(route('rental.updateBiayaSopir', $rental->id)); ?>" method="POST" enctype="multipart/form-data" class="p-6 space-y-4">
                                 <?php echo csrf_field(); ?>
@@ -1386,6 +1550,8 @@
 
                 
                 <div class="section-card">
+                    
+                    
                     <div class="section-header">
                         <div class="flex items-center gap-3">
                             <div class="section-icon bg-green-100 text-green-600">
@@ -1393,36 +1559,84 @@
                             </div>
                             <div>
                                 <h2 class="font-bold text-gray-800 text-sm">Ringkasan Biaya</h2>
+                                <p class="text-xs text-gray-400">Klik "Edit" untuk mengubah biaya</p>
                             </div>
                         </div>
-                    </div>
-                    <div class="px-5 py-4 space-y-3">
-                        <div class="flex justify-between items-center py-2 border-b border-dashed border-gray-100">
-                            <span class="text-sm text-gray-500">Biaya Kendaraan</span>
-                            <span class="text-sm font-semibold text-gray-800">Rp
-                                <?php echo e(number_format($rental->biaya_dasar)); ?></span>
-                        </div>
                         <?php
-                            // Hitung biaya sopir yang masuk ke ringkasan biaya
-                            $biayaSopirDisplay = 0;
-                            if ($rental->status_kunci === 'dengan_sopir' && $rental->total_biaya_sopir) {
-                                if ($rental->status_pembookingan === 'include') {
-                                    // INCLUDE: Semua biaya masuk ke total
-                                    $biayaSopirDisplay = $rental->total_biaya_sopir ?? 0;
-                                } else {
-                                    // EXCLUDE (atau null/default): Hanya zona masuk (akomodasi tidak masuk seperti bensin/tol/parkir)
-                                    $biayaSopirDisplay = ($rental->harga_zona ?? 0);
-                                }
-                            }
-                            
-                            // NEW: Hitung PPN dan PPH untuk ringkasan
-                            $subTotalSebelumPajak = $rental->biaya_dasar + $biayaSopirDisplay;
-                            $ppnPct = floatval($rental->ppn ?? 0);
-                            $pphPct = floatval($rental->pph ?? 0);
-                            $ppnNominal = round($subTotalSebelumPajak * $ppnPct / 100);
-                            $afterPpn = $subTotalSebelumPajak + $ppnNominal;
-                            $pphNominal = round($afterPpn * $pphPct / 100);
+                            // Deteksi tipe rental dari durasi
+                            $isBulananTahunan = ($rental->durasi_tahun > 0) || ($rental->durasi_bulan > 0);
                         ?>
+                        
+                        <?php if(!$isBulananTahunan && $sisaTagihan > 0): ?>
+                            <button type="button" onclick="toggleEditRingkasanBiaya()" id="btnEditRingkasan" class="text-xs bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg transition-colors font-semibold">
+                                <i class="fa fa-edit"></i> Edit
+                            </button>
+                        <?php endif; ?>
+                    </div>
+                    
+                    <?php
+                        // Hitung biaya sopir yang masuk ke ringkasan biaya
+                        $biayaSopirDisplay = 0;
+                        if ($rental->status_kunci === 'dengan_sopir') {
+                            if ($rental->status_pembookingan === 'include') {
+                                // INCLUDE: Semua biaya masuk ke total (7 komponen)
+                                $biayaSopirDisplay = ($rental->tarif_sopir ?? 0) + 
+                                                    ($rental->harga_zona ?? 0) + 
+                                                    ($rental->akomodasi ?? 0) + 
+                                                    ($rental->biaya_bensin ?? 0) + 
+                                                    ($rental->biaya_toll ?? 0) + 
+                                                    ($rental->biaya_parkir ?? 0) + 
+                                                    ($rental->uang_makan ?? 0);
+                            } else {
+                                // EXCLUDE (atau null/default): Hanya zona masuk
+                                $biayaSopirDisplay = ($rental->harga_zona ?? 0);
+                            }
+                        }
+                        
+                        // Hitung PPN dan PPH untuk ringkasan
+                        $subTotalSebelumPajak = $rental->biaya_dasar + $biayaSopirDisplay;
+                        $ppnPct = floatval($rental->ppn ?? 0);
+                        $pphPct = floatval($rental->pph ?? 0);
+                        
+                        // Kalkulasi PPN/PPH
+                        $ppnNominal = round($subTotalSebelumPajak * $ppnPct / 100);
+                        $afterPpn = $subTotalSebelumPajak + $ppnNominal;
+                        $pphNominal = round($afterPpn * $pphPct / 100);
+                        
+                        // (sisaTagihan sudah dihitung di atas)
+                    ?>
+                    
+                    
+                    <div id="ringkasanReadOnly" class="px-5 py-4 space-y-3">
+                        <div class="flex justify-between items-center py-2 border-b border-dashed border-gray-100">
+                            <span class="text-sm text-gray-500">
+                                Biaya Kendaraan
+                                <?php
+                                    // Hitung biaya per unit dan durasi
+                                    $biayaPerUnit = 0;
+                                    $durasiText = '';
+                                    
+                                    if ($rental->durasi_tahun > 0) {
+                                        $biayaPerUnit = $rental->biaya_dasar / $rental->durasi_tahun;
+                                        $durasiText = $rental->durasi_tahun . ' Tahun';
+                                    } elseif ($rental->durasi_bulan > 0) {
+                                        $biayaPerUnit = $rental->biaya_dasar / $rental->durasi_bulan;
+                                        $durasiText = $rental->durasi_bulan . ' Bulan';
+                                    } elseif ($rental->durasi_hari > 0) {
+                                        $biayaPerUnit = $rental->biaya_dasar / $rental->durasi_hari;
+                                        $durasiText = $rental->durasi_hari . ' Hari';
+                                    } else {
+                                        $biayaPerUnit = $rental->biaya_dasar;
+                                        $durasiText = '1 Unit';
+                                    }
+                                ?>
+                                <span class="text-xs text-gray-400 font-normal ml-1">
+                                    (Rp <?php echo e(number_format($biayaPerUnit, 0, ',', '.')); ?> x <?php echo e($durasiText); ?>)
+                                </span>
+                            </span>
+                            <span class="text-sm font-semibold text-gray-800">Rp <?php echo e(number_format($rental->biaya_dasar)); ?></span>
+                        </div>
+                        
                         <div class="flex justify-between items-center py-2 border-b border-dashed border-gray-100">
                             <span class="text-sm text-gray-500">
                                 Biaya Driver
@@ -1430,15 +1644,14 @@
                                     <span class="text-xs text-amber-600">(Zona)</span>
                                 <?php endif; ?>
                             </span>
-                            <span
-                                class="text-sm font-semibold <?php echo e($biayaSopirDisplay > 0 ? 'text-orange-600' : 'text-gray-800'); ?>">
+                            <span class="text-sm font-semibold <?php echo e($biayaSopirDisplay > 0 ? 'text-orange-600' : 'text-gray-800'); ?>">
                                 Rp <?php echo e(number_format($biayaSopirDisplay, 0, ',', '.')); ?>
 
                             </span>
                         </div>
                         
                         
-                        <?php if($ppnPct > 0): ?>
+                        <?php if(!$isBulananTahunan): ?>
                             <div class="flex justify-between items-center py-2 border-b border-dashed border-gray-100 bg-green-50 px-3 rounded-lg">
                                 <span class="text-sm text-gray-500 flex items-center gap-2">
                                     <i class="fa fa-plus-circle text-green-600"></i>
@@ -1452,7 +1665,7 @@
                         <?php endif; ?>
                         
                         
-                        <?php if($pphPct > 0): ?>
+                        <?php if(!$isBulananTahunan): ?>
                             <div class="flex justify-between items-center py-2 border-b border-dashed border-gray-100 bg-red-50 px-3 rounded-lg">
                                 <span class="text-sm text-gray-500 flex items-center gap-2">
                                     <i class="fa fa-minus-circle text-red-600"></i>
@@ -1463,46 +1676,487 @@
 
                                 </span>
                             </div>
+                            
+                            
+                            <?php if($rental->tipe_rental === 'harian'): ?>
+                                <div class="bg-blue-50 border border-blue-200 rounded-lg p-3 my-2">
+                                    <div class="flex items-center justify-between mb-3">
+                                        <div class="flex items-center gap-2">
+                                            <i class="fa fa-university text-blue-600 text-xs"></i>
+                                            <h4 class="text-xs font-bold text-blue-700 uppercase">Rekening PPN</h4>
+                                        </div>
+                                        
+                                        <?php if($sisaTagihan > 0): ?>
+                                            <button type="button" onclick="toggleEditRekeningPpn()" 
+                                                class="text-xs px-2 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded transition">
+                                                <i class="fa fa-edit"></i> Edit
+                                            </button>
+                                        <?php endif; ?>
+                                    </div>
+                                    
+                                    
+                                    <div id="rekeningPpnReadonly" class="grid grid-cols-1 gap-2">
+                                        <div class="flex justify-between items-center">
+                                            <span class="text-xs text-gray-600">Nama Bank:</span>
+                                            <span class="text-xs font-semibold text-gray-800"><?php echo e($rental->nama_bank_ppn ?? '-'); ?></span>
+                                        </div>
+                                        <div class="flex justify-between items-center">
+                                            <span class="text-xs text-gray-600">No. Rekening:</span>
+                                            <span class="text-xs font-semibold text-gray-800"><?php echo e($rental->no_rekening_ppn ?? '-'); ?></span>
+                                        </div>
+                                        <div class="flex justify-between items-center">
+                                            <span class="text-xs text-gray-600">Nama Pemilik:</span>
+                                            <span class="text-xs font-semibold text-gray-800"><?php echo e($rental->nama_pemilik_ppn ?? '-'); ?></span>
+                                        </div>
+                                    </div>
+                                    
+                                    
+                                    <form id="formEditRekeningPpn" class="hidden" 
+                                        action="<?php echo e(route('rental.updateRekeningPpn', $rental->id)); ?>" 
+                                        method="POST">
+                                        <?php echo csrf_field(); ?>
+                                        <?php echo method_field('PATCH'); ?>
+                                        
+                                        <div class="space-y-2">
+                                            <div>
+                                                <label class="block text-xs font-semibold text-gray-700 mb-1">Nama Bank</label>
+                                                <input type="text" name="nama_bank_ppn" 
+                                                    value="<?php echo e($rental->nama_bank_ppn); ?>" 
+                                                    placeholder="Contoh: BCA, Mandiri, BNI"
+                                                    class="w-full border border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 rounded px-2 py-1.5 text-xs">
+                                            </div>
+                                            
+                                            <div>
+                                                <label class="block text-xs font-semibold text-gray-700 mb-1">No. Rekening</label>
+                                                <input type="text" name="no_rekening_ppn" 
+                                                    value="<?php echo e($rental->no_rekening_ppn); ?>" 
+                                                    placeholder="Nomor rekening"
+                                                    class="w-full border border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 rounded px-2 py-1.5 text-xs">
+                                            </div>
+                                            
+                                            <div>
+                                                <label class="block text-xs font-semibold text-gray-700 mb-1">Nama Pemilik</label>
+                                                <input type="text" name="nama_pemilik_ppn" 
+                                                    value="<?php echo e($rental->nama_pemilik_ppn); ?>" 
+                                                    placeholder="Nama pemilik rekening"
+                                                    class="w-full border border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 rounded px-2 py-1.5 text-xs">
+                                            </div>
+                                            
+                                            <div class="flex gap-2 pt-2">
+                                                <button type="submit" 
+                                                    class="flex-1 bg-green-600 hover:bg-green-700 text-white text-xs font-semibold py-1.5 px-3 rounded transition">
+                                                    <i class="fa fa-save"></i> Simpan
+                                                </button>
+                                                <button type="button" onclick="toggleEditRekeningPpn()" 
+                                                    class="flex-1 bg-gray-400 hover:bg-gray-500 text-white text-xs font-semibold py-1.5 px-3 rounded transition">
+                                                    <i class="fa fa-times"></i> Batal
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </form>
+                                </div>
+                            <?php endif; ?>
                         <?php endif; ?>
+
                         
-                        <?php if($rental->nominal_dp): ?>
-                            <div class="flex justify-between items-center py-2 border-b border-dashed border-gray-100">
-                                <span class="text-sm text-gray-500">DP Terbayar</span>
-                                <span class="text-sm font-semibold text-blue-600">- Rp
-                                    <?php echo e(number_format($rental->nominal_dp)); ?></span>
+                        <?php if(isset($totalInvoicePayments) && $totalInvoicePayments > 0): ?>
+                            <div class="py-2 border-b border-dashed border-gray-100">
+                                <div class="flex justify-between items-center mb-1">
+                                    <span class="text-sm text-gray-500 font-semibold">
+                                        <i class="fa fa-file-invoice text-blue-500"></i>
+                                        Pembayaran via Invoice
+                                    </span>
+                                    <span class="text-sm font-semibold text-green-600">- Rp <?php echo e(number_format($totalInvoicePayments, 0, ',', '.')); ?></span>
+                                </div>
+                                
+                                
+                                <?php if(isset($invoicePaymentBreakdown) && count($invoicePaymentBreakdown) > 0): ?>
+                                    <?php $__currentLoopData = $invoicePaymentBreakdown; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $idx => $payment): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
+                                        <div class="pl-4 mt-1">
+                                            <div class="flex justify-between items-center">
+                                                <span class="text-xs text-blue-600 flex items-center gap-1">
+                                                    <i class="fa fa-file-invoice-dollar"></i>
+                                                    <?php echo e($payment['invoice_no']); ?>
+
+                                                    <span class="text-gray-400 text-xs">(<?php echo e($payment['vehicle_count']); ?> unit)</span>
+                                                </span>
+                                                <span class="text-xs font-medium text-blue-600">
+                                                    Rp <?php echo e(number_format($payment['total_paid'], 0, ',', '.')); ?>
+
+                                                </span>
+                                            </div>
+                                            <div class="text-xs text-gray-500 mt-0.5 italic">
+                                                <?php echo e($payment['vehicle_name'] ?? 'N/A'); ?>: Rp <?php echo e(number_format($payment['total_paid'], 0, ',', '.')); ?>
+
+                                            </div>
+                                        </div>
+                                    <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
+                                <?php endif; ?>
                             </div>
                         <?php endif; ?>
                         
+                        
+                        <div class="pt-2 rounded-xl bg-gradient-to-br from-green-50 to-emerald-50 px-4 py-3">
+                            <div class="flex justify-between items-center">
+                                <div class="flex items-center gap-3">
+                                    <span class="text-sm font-bold text-gray-700">Total</span>
+                                    <?php
+                                        $totalTerbayar = ($rental->nominal_dp ?? 0) + ($rental->nominal_pelunasan ?? 0) + ($totalInvoicePayments ?? 0);
+                                        $isLunas = $totalTerbayar >= $totalBiayaFinal;
+                                    ?>
+                                    <?php if($isLunas): ?>
+                                        <span class="inline-flex items-center gap-1.5 px-3 py-1 bg-green-600 text-white text-xs font-bold rounded-full shadow-md">
+                                            <i class="fa fa-check-circle"></i>
+                                            <span>LUNAS</span>
+                                        </span>
+                                    <?php endif; ?>
+                                </div>
+                                <span class="text-2xl font-black text-green-600">Rp <?php echo e(number_format($totalBiayaFinal)); ?></span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    
+                    <form action="<?php echo e(route('rental.updateRingkasanBiaya', $rental->id)); ?>" method="POST" id="ringkasanEditForm" style="display: none;" class="px-5 py-4 space-y-4">
+                        <?php echo csrf_field(); ?>
+                        
+                        
+                        <div class="bg-blue-50 border border-blue-200 rounded-lg px-4 py-3">
+                            <p class="text-xs text-blue-700">
+                                <i class="fa fa-info-circle"></i> 
+                                Total akan dihitung otomatis: <strong>Subtotal + PPN - PPH</strong>
+                            </p>
+                        </div>
+                        
+                        
+                        <div>
+                            <label class="block text-xs font-bold text-gray-700 mb-2">
+                                <i class="fa fa-car text-blue-500"></i> Biaya Kendaraan
+                            </label>
+                            <div class="relative">
+                                <span class="absolute left-4 top-1/2 -translate-y-1/2 text-sm text-gray-500 font-semibold">Rp</span>
+                                <input type="number" name="biaya_dasar" id="editBiayaDasar" value="<?php echo e($rental->biaya_dasar); ?>" 
+                                    required min="0"
+                                    oninput="hitungUlangTotal()"
+                                    class="w-full border-2 border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 rounded-lg pl-12 pr-4 py-2.5 text-sm">
+                            </div>
+                        </div>
+                        
+                        
+                        <div>
+                            <label class="block text-xs font-bold text-gray-700 mb-2">
+                                <i class="fa fa-user-tie text-orange-500"></i> Biaya Driver
+                            </label>
+                            <div class="relative">
+                                <span class="absolute left-4 top-1/2 -translate-y-1/2 text-sm text-gray-500 font-semibold">Rp</span>
+                                <input type="number" name="biaya_driver" id="editBiayaDriver" value="<?php echo e($biayaSopirDisplay); ?>" 
+                                    min="0"
+                                    oninput="hitungUlangTotal()"
+                                    class="w-full border-2 border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 rounded-lg pl-12 pr-4 py-2.5 text-sm">
+                            </div>
+                        </div>
+                        
+                        
+                        <div>
+                            <label class="block text-xs font-bold text-gray-700 mb-2">
+                                <i class="fa fa-plus-circle text-green-500"></i> PPN (%)
+                            </label>
+                            <div class="relative">
+                                <input type="number" name="ppn" id="editPPN" value="<?php echo e($ppnPct); ?>" 
+                                    min="0" max="100" step="0.01"
+                                    oninput="hitungUlangTotal()"
+                                    class="w-full border-2 border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 rounded-lg px-4 py-2.5 text-sm pr-10">
+                                <span class="absolute right-4 top-1/2 -translate-y-1/2 text-sm text-gray-500 font-semibold">%</span>
+                            </div>
+                            <p class="text-xs text-green-600 mt-1" id="ppnNominalPreview">Nominal: Rp 0</p>
+                        </div>
+                        
+                        
+                        <div>
+                            <label class="block text-xs font-bold text-gray-700 mb-2">
+                                <i class="fa fa-minus-circle text-red-500"></i> PPH (%)
+                            </label>
+                            <div class="relative">
+                                <input type="number" name="pph" id="editPPH" value="<?php echo e($pphPct); ?>" 
+                                    min="0" max="100" step="0.01"
+                                    oninput="hitungUlangTotal()"
+                                    class="w-full border-2 border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 rounded-lg px-4 py-2.5 text-sm pr-10">
+                                <span class="absolute right-4 top-1/2 -translate-y-1/2 text-sm text-gray-500 font-semibold">%</span>
+                            </div>
+                            <p class="text-xs text-red-600 mt-1" id="pphNominalPreview">Nominal: Rp 0</p>
+                        </div>
+                        
+                        
+                        <div class="border-t border-gray-200 pt-4">
+                            <h4 class="text-xs font-bold text-blue-700 mb-3 flex items-center gap-2">
+                                <i class="fa fa-university"></i> Rekening PPN (Opsional)
+                            </h4>
+                            
+                            
+                            <div class="mb-3">
+                                <label class="block text-xs font-semibold text-gray-700 mb-1">Nama Bank</label>
+                                <input type="text" name="nama_bank_ppn" value="<?php echo e($rental->nama_bank_ppn); ?>" 
+                                    placeholder="Contoh: BCA, Mandiri, BNI"
+                                    class="w-full border border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 rounded-lg px-3 py-2 text-sm">
+                            </div>
+                            
+                            
+                            <div class="mb-3">
+                                <label class="block text-xs font-semibold text-gray-700 mb-1">No. Rekening</label>
+                                <input type="text" name="no_rekening_ppn" value="<?php echo e($rental->no_rekening_ppn); ?>" 
+                                    placeholder="Nomor rekening"
+                                    class="w-full border border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 rounded-lg px-3 py-2 text-sm">
+                            </div>
+                            
+                            
+                            <div>
+                                <label class="block text-xs font-semibold text-gray-700 mb-1">Nama Pemilik</label>
+                                <input type="text" name="nama_pemilik_ppn" value="<?php echo e($rental->nama_pemilik_ppn); ?>" 
+                                    placeholder="Nama pemilik rekening"
+                                    class="w-full border border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 rounded-lg px-3 py-2 text-sm">
+                            </div>
+                        </div>
+                        
+                        
+                        <div class="pt-3 rounded-xl bg-gradient-to-br from-blue-50 to-indigo-50 px-4 py-4 border-2 border-blue-200">
+                            <div class="flex justify-between items-center">
+                                <span class="text-sm font-bold text-gray-700">Total (Preview)</span>
+                                <span class="text-2xl font-black text-blue-600" id="totalPreview">Rp <?php echo e(number_format($totalBiayaFinal)); ?></span>
+                            </div>
+                        </div>
+                        
+                        
+                        <div class="flex gap-3 pt-2">
+                            <button type="submit" class="flex-1 inline-flex items-center justify-center gap-2 bg-green-600 hover:bg-green-700 text-white text-sm font-bold py-3 rounded-xl shadow-lg hover:shadow-xl transition-all">
+                                <i class="fa fa-save"></i> Simpan
+                            </button>
+                            <button type="button" onclick="toggleEditRingkasanBiaya()" class="flex-1 inline-flex items-center justify-center gap-2 bg-gray-500 hover:bg-gray-600 text-white text-sm font-bold py-3 rounded-xl shadow-lg hover:shadow-xl transition-all">
+                                <i class="fa fa-times"></i> Batal
+                            </button>
+                        </div>
+                    </form>
+                    
+                    
+                    <div class="px-5 pb-4">
+                        <?php if($rental->nominal_dp): ?>
+                            <div class="flex justify-between items-center py-2 border-b border-dashed border-gray-100">
+                                <span class="text-sm text-gray-500">DP Terbayar</span>
+                                <span class="text-sm font-semibold text-blue-600">- Rp <?php echo e(number_format($rental->nominal_dp)); ?></span>
+                            </div>
+                            
+                            
+                            <?php
+                                $invoicePayments = $rental->getInvoicePaymentSummary();
+                            ?>
+                            <?php if(count($invoicePayments) > 0): ?>
+                                <div class="mt-2 pl-4 border-l-2 border-blue-200">
+                                    <div class="text-xs font-semibold text-gray-600 mb-2">
+                                        <i class="fa fa-file-invoice text-blue-500"></i> Pembayaran via Invoice:
+                                    </div>
+                                    <?php $__currentLoopData = $invoicePayments; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $idx => $payment): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
+                                        <div class="mb-2 p-2 bg-blue-50 rounded-lg">
+                                            <div class="flex justify-between items-center">
+                                                <span class="text-xs text-blue-700 font-bold">
+                                                    #<?php echo e($idx + 1); ?> <?php echo e($payment['invoice_no']); ?>
+
+                                                </span>
+                                                <span class="text-xs font-bold text-blue-600">
+                                                    Rp <?php echo e(number_format($payment['total_paid'], 0, ',', '.')); ?>
+
+                                                </span>
+                                            </div>
+                                            <div class="flex justify-between items-center mt-1 text-xs text-gray-500">
+                                                <span><?php echo e($payment['vehicle_count']); ?> kendaraan</span>
+                                                <span class="font-semibold text-blue-600">
+                                                    Per kendaraan: Rp <?php echo e(number_format($payment['per_vehicle'], 0, ',', '.')); ?>
+
+                                                </span>
+                                            </div>
+                                        </div>
+                                    <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
+                                </div>
+                            <?php endif; ?>
+                        <?php endif; ?>
                         
                         <?php if($rental->nominal_pelunasan): ?>
                             <div class="flex justify-between items-center py-2 border-b border-dashed border-gray-100">
                                 <span class="text-sm text-gray-500">Pelunasan Terbayar</span>
-                                <span class="text-sm font-semibold text-green-600">- Rp
-                                    <?php echo e(number_format($rental->nominal_pelunasan)); ?></span>
+                                <span class="text-sm font-semibold text-green-600">- Rp <?php echo e(number_format($rental->nominal_pelunasan)); ?></span>
                             </div>
                         <?php endif; ?>
                         
-                        <div class="pt-2 rounded-xl bg-gradient-to-br from-green-50 to-emerald-50 px-4 py-3">
-                            <div class="flex justify-between items-center" id="totalBiayaDisplay">
-                                <span class="text-sm font-bold text-gray-700">Total</span>
-                                <div class="flex items-center gap-3">
-                                    <span class="text-2xl font-black text-green-600">Rp <?php echo e(number_format($rental->total_biaya)); ?></span>
-                                    
-                                    
-                                    <?php if($rental->jenis_pembayaran === 'lunas' || ($rental->jenis_pembayaran === 'dp' && $rental->bukti_pelunasan)): ?>
-                                        <span class="inline-flex items-center gap-2 px-3 py-1.5 bg-green-100 border-2 border-green-400 rounded-lg text-xs font-bold text-green-700">
-                                            <i class="fa fa-check-circle"></i>
-                                            LUNAS
-                                        </span>
-                                    <?php else: ?>
-                                        
-                                        <button type="button" onclick="toggleEditTotalBiaya()" class="text-xs bg-blue-500 hover:bg-blue-600 text-white px-3 py-1 rounded-lg transition-colors">
-                                            <i class="fa fa-edit"></i> Ubah
-                                        </button>
-                                    <?php endif; ?>
+                        <?php if($rental->jenis_pembayaran === 'lunas' || ($rental->jenis_pembayaran === 'dp' && $rental->bukti_pelunasan)): ?>
+                            <div class="mt-3 inline-flex items-center gap-2 px-4 py-2 bg-green-100 border-2 border-green-400 rounded-lg text-sm font-bold text-green-700">
+                                <i class="fa fa-check-circle"></i>
+                                LUNAS
+                            </div>
+                        <?php else: ?>
+                            <?php
+                                // Cek apakah ada pembayaran via DP/Pelunasan langsung
+                                $totalDirectPayment = ($rental->nominal_dp ?? 0) + ($rental->nominal_pelunasan ?? 0);
+                                
+                                // Cek payment status
+                                if ($sisaTagihan == 0) {
+                                    $paymentStatus = 'paid'; // LUNAS
+                                } elseif ($totalDirectPayment > 0 || ($totalInvoicePayments ?? 0) > 0) {
+                                    $paymentStatus = 'partial'; // PARTIAL
+                                } else {
+                                    $paymentStatus = 'unpaid'; // BELUM BAYAR
+                                }
+                                
+                                // Tentukan apakah via Invoice atau Direct
+                                $isViaInvoice = ($totalInvoicePayments ?? 0) > 0 && $totalDirectPayment == 0;
+                            ?>
+                            <?php if($paymentStatus === 'paid'): ?>
+                                <div class="mt-3 inline-flex items-center gap-2 px-4 py-2 bg-green-100 border-2 border-green-400 rounded-lg text-sm font-bold text-green-700">
+                                    <i class="fa fa-check-circle"></i>
+                                    LUNAS <?php if($isViaInvoice): ?>(via Invoice)<?php endif; ?>
+                                </div>
+                            <?php elseif($paymentStatus === 'partial'): ?>
+                                <div class="mt-3 inline-flex items-center gap-2 px-4 py-2 bg-orange-100 border-2 border-orange-400 rounded-lg text-sm font-bold text-orange-700">
+                                    <i class="fa fa-clock"></i>
+                                    PARTIAL
+                                </div>
+                            <?php endif; ?>
+                        <?php endif; ?>
+                        
+                        <?php if($sisaTagihan > 0): ?>
+                            <div class="flex justify-between items-center bg-red-50 px-3 py-2.5 rounded-xl mt-3">
+                                <span class="text-xs font-semibold text-red-500">Sisa Tagihan</span>
+                                <span class="text-sm font-bold text-red-600">Rp <?php echo e(number_format($sisaTagihan)); ?></span>
+                            </div>
+                        <?php endif; ?>
+                    </div>
+                </div>
+                
+                
+                <?php if(!$isBulananTahunan && $sisaTagihan > 0): ?>
+                    <div class="section-card">
+                        <div class="section-header">
+                            <div class="flex items-center gap-3">
+                                <div class="section-icon bg-purple-100 text-purple-600">
+                                    <i class="fa fa-money-bill-wave"></i>
+                                </div>
+                                <div>
+                                    <h2 class="font-bold text-gray-800 text-sm">Edit DP & Pelunasan</h2>
+                                    <p class="text-xs text-gray-400">Kelola pembayaran rental</p>
                                 </div>
                             </div>
-                            
+                            <button type="button" onclick="toggleEditPayment()" id="btnEditPayment" class="text-xs bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded-lg transition-colors font-semibold">
+                                <i class="fa fa-edit"></i> Edit
+                            </button>
+                        </div>
+                    
+                    
+                    <div id="paymentReadOnly" class="px-5 py-4 space-y-3">
+                        <div class="flex justify-between items-center py-2 border-b border-dashed border-gray-100">
+                            <span class="text-sm text-gray-500">
+                                <i class="fa fa-coins text-blue-500 mr-1"></i> DP Terbayar
+                            </span>
+                            <span class="text-sm font-semibold text-blue-600">Rp <?php echo e(number_format($rental->nominal_dp ?? 0)); ?></span>
+                        </div>
+                        
+                        <div class="flex justify-between items-center py-2 border-b border-dashed border-gray-100">
+                            <span class="text-sm text-gray-500">
+                                <i class="fa fa-wallet text-green-500 mr-1"></i> Pelunasan Terbayar
+                            </span>
+                            <span class="text-sm font-semibold text-green-600">Rp <?php echo e(number_format($rental->nominal_pelunasan ?? 0)); ?></span>
+                        </div>
+                        
+                        <div class="pt-2 rounded-xl bg-gradient-to-br from-purple-50 to-indigo-50 px-4 py-3">
+                            <div class="flex justify-between items-center">
+                                <span class="text-sm font-bold text-gray-700">Sisa Tagihan</span>
+                                <span class="text-xl font-black text-purple-600">
+                                    Rp <?php echo e(number_format(max(0, $rental->total_biaya - ($rental->nominal_dp ?? 0) - ($rental->nominal_pelunasan ?? 0)))); ?>
+
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    
+                    <form action="<?php echo e(route('rental.updatePayment', $rental->id)); ?>" method="POST" id="paymentEditForm" style="display: none;" class="px-5 py-4 space-y-4">
+                        <?php echo csrf_field(); ?>
+                        
+                        
+                        <div class="bg-purple-50 border border-purple-200 rounded-lg px-4 py-3">
+                            <p class="text-xs text-purple-700">
+                                <i class="fa fa-info-circle"></i> 
+                                Perubahan akan dicatat ke <strong>Cashflow</strong> (Keuangan & Buku Besar) secara otomatis
+                            </p>
+                        </div>
+                        
+                        
+                        <div>
+                            <label class="block text-xs font-bold text-gray-700 mb-2">
+                                <i class="fa fa-coins text-blue-500"></i> DP Terbayar
+                            </label>
+                            <div class="relative">
+                                <span class="absolute left-4 top-1/2 -translate-y-1/2 text-sm text-gray-500 font-semibold">Rp</span>
+                                <input type="number" name="nominal_dp" id="editNominalDp" value="<?php echo e($rental->nominal_dp ?? 0); ?>" 
+                                    min="0" step="1000"
+                                    oninput="hitungSisaTagihan()"
+                                    class="w-full border-2 border-gray-300 focus:border-purple-500 focus:ring-2 focus:ring-purple-200 rounded-lg pl-12 pr-4 py-2.5 text-sm">
+                            </div>
+                        </div>
+                        
+                        
+                        <div>
+                            <label class="block text-xs font-bold text-gray-700 mb-2">
+                                <i class="fa fa-wallet text-green-500"></i> Pelunasan Terbayar
+                            </label>
+                            <div class="relative">
+                                <span class="absolute left-4 top-1/2 -translate-y-1/2 text-sm text-gray-500 font-semibold">Rp</span>
+                                <input type="number" name="nominal_pelunasan" id="editNominalPelunasan" value="<?php echo e($rental->nominal_pelunasan ?? 0); ?>" 
+                                    min="0" step="1000"
+                                    oninput="hitungSisaTagihan()"
+                                    class="w-full border-2 border-gray-300 focus:border-purple-500 focus:ring-2 focus:ring-purple-200 rounded-lg pl-12 pr-4 py-2.5 text-sm">
+                            </div>
+                        </div>
+                        
+                        
+                        <div class="pt-3 rounded-xl bg-gradient-to-br from-purple-50 to-indigo-50 px-4 py-4 border-2 border-purple-200">
+                            <div class="flex justify-between items-center">
+                                <span class="text-sm font-bold text-gray-700">Sisa Tagihan (Preview)</span>
+                                <span class="text-xl font-black text-purple-600" id="sisaTagihanPreview">
+                                    Rp <?php echo e(number_format(max(0, $rental->total_biaya - ($rental->nominal_dp ?? 0) - ($rental->nominal_pelunasan ?? 0)))); ?>
+
+                                </span>
+                            </div>
+                        </div>
+                        
+                        
+                        <div class="flex gap-3 pt-2">
+                            <button type="submit" class="flex-1 inline-flex items-center justify-center gap-2 bg-green-600 hover:bg-green-700 text-white text-sm font-bold py-3 rounded-xl shadow-lg hover:shadow-xl transition-all">
+                                <i class="fa fa-save"></i> Simpan & Catat Cashflow
+                            </button>
+                            <button type="button" onclick="toggleEditPayment()" class="flex-1 inline-flex items-center justify-center gap-2 bg-gray-500 hover:bg-gray-600 text-white text-sm font-bold py-3 rounded-xl shadow-lg hover:shadow-xl transition-all">
+                                <i class="fa fa-times"></i> Batal
+                            </button>
+                        </div>
+                    </form>
+                </div>
+                <?php endif; ?>
+                
+                
+                <?php if(!$isBulananTahunan && $sisaTagihan > 0): ?>
+                    <div class="section-card">
+                        <div class="section-header">
+                            <div class="flex items-center gap-3">
+                                <div class="section-icon bg-yellow-100 text-yellow-600">
+                                    <i class="fa fa-edit"></i>
+                                </div>
+                                <div>
+                                    <h2 class="font-bold text-gray-800 text-sm">Edit Total Manual</h2>
+                                    <p class="text-xs text-gray-400">Override total biaya (backup)</p>
+                                </div>
+                            </div>
+                            <button type="button" onclick="toggleEditTotalBiaya()" class="text-xs bg-yellow-600 hover:bg-yellow-700 text-white px-3 py-1 rounded-lg transition-colors">
+                                <i class="fa fa-edit"></i> Ubah
+                            </button>
+                        </div>
+                        
+                        <div class="px-5 py-4">
                             <!-- FORM EDIT TOTAL BIAYA (hidden by default) -->
                             <form action="<?php echo e(route('rental.updateTotalBiaya', $rental->id)); ?>" method="POST" id="editTotalBiayaForm" style="display: none;" class="mt-3 pt-3 border-t border-green-200">
                                 <?php echo csrf_field(); ?>
@@ -1514,10 +2168,6 @@
                                             <input type="number" name="total_biaya" value="<?php echo e($rental->total_biaya); ?>" required min="0" 
                                                 class="w-full border-2 border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 rounded-lg pl-10 pr-4 py-2 text-sm">
                                         </div>
-                                        <p class="text-xs text-gray-500 mt-1">
-                                            <i class="fa fa-info-circle"></i> Auto: Rp <?php echo e(number_format(($rental->biaya_dasar ?? 0) + ($rental->total_biaya_sopir ?? 0), 0, ',', '.')); ?> 
-                                            (Kendaraan + Driver)
-                                        </p>
                                     </div>
                                     <button type="submit" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg text-sm font-semibold transition-colors">
                                         <i class="fa fa-save"></i> Simpan
@@ -1528,16 +2178,11 @@
                                 </div>
                             </form>
                         </div>
-                        <?php if($sisa > 0): ?>
-                            <div class="flex justify-between items-center bg-red-50 px-3 py-2.5 rounded-xl">
-                                <span class="text-xs font-semibold text-red-500">Sisa Tagihan</span>
-                                <span class="text-sm font-bold text-red-600">Rp <?php echo e(number_format($sisa)); ?></span>
-                            </div>
-                        <?php endif; ?>
                     </div>
-                </div>
+                <?php endif; ?>
 
                 
+                <?php if(!$hasPenawaran && !in_array($booking->tipe ?? '', ['bulanan', 'tahunan'])): ?>
                 <div class="section-card">
                     <div class="section-header">
                         <div class="flex items-center gap-3">
@@ -2015,9 +2660,10 @@
                     <?php endif; ?> 
 
                 </div>
+                <?php endif; ?> 
 
                 
-                <?php if($rental->jenis_pembayaran === 'dp' && $rental->bukti_dp && !$rental->bukti_pelunasan): ?>
+                <?php if(!in_array($booking->tipe ?? '', ['bulanan', 'tahunan']) && $rental->jenis_pembayaran === 'dp' && $rental->bukti_dp && !$rental->bukti_pelunasan): ?>
                     <div class="section-card">
                         <div class="section-header">
                             <div class="flex items-center gap-3">
@@ -2117,28 +2763,61 @@
                         <?php else: ?>
                             
                             <?php
+                                // Cek tipe rental
+                                $tipeSewa = $booking->tipe ?? 'harian';
+                                $isTipeHarian = $tipeSewa === 'harian';
+                                
+                                // Cek apakah rental dari penawaran (untuk bypass dokumen)
+                                $isFromPenawaran = $hasPenawaran;
+                                $bypassDokumen = $hasPenawaran && $penawaran;
+                                
+                                // Validasi dokumen - HANYA untuk tipe HARIAN dan BUKAN dari penawaran
                                 $readyToFinish = true;
                                 $missingDocs = [];
                                 
-                                if (!$rental->metode_pembayaran) { $missingDocs[] = 'Metode Pembayaran'; $readyToFinish = false; }
-                                if (!$rental->jenis_pembayaran) { $missingDocs[] = 'Jenis Pembayaran'; $readyToFinish = false; }
-                                
-                                if ($rental->jenis_pembayaran === 'lunas' && !$rental->bukti_lunas) {
-                                    $missingDocs[] = 'Bukti Lunas';
-                                    $readyToFinish = false;
+                                if ($isTipeHarian && !$bypassDokumen) {
+                                    // Validasi hanya untuk tipe HARIAN yang BUKAN dari penawaran
+                                    if (!$rental->metode_pembayaran) { $missingDocs[] = 'Metode Pembayaran'; $readyToFinish = false; }
+                                    if (!$rental->jenis_pembayaran) { $missingDocs[] = 'Jenis Pembayaran'; $readyToFinish = false; }
+                                    
+                                    if ($rental->jenis_pembayaran === 'lunas' && !$rental->bukti_lunas) {
+                                        $missingDocs[] = 'Bukti Lunas';
+                                        $readyToFinish = false;
+                                    }
+                                    if ($rental->jenis_pembayaran === 'dp') {
+                                        if (!$rental->bukti_dp) { $missingDocs[] = 'Bukti DP'; $readyToFinish = false; }
+                                        if (!$rental->bukti_pelunasan) { $missingDocs[] = 'Bukti Pelunasan'; $readyToFinish = false; }
+                                    }
+                                    
+                                    if (!$rental->invoice) { $missingDocs[] = 'Invoice'; $readyToFinish = false; }
+                                    if (!$rental->kelayakan) { $missingDocs[] = 'Surat Kelayakan'; $readyToFinish = false; }
                                 }
-                                if ($rental->jenis_pembayaran === 'dp') {
-                                    if (!$rental->bukti_dp) { $missingDocs[] = 'Bukti DP'; $readyToFinish = false; }
-                                    if (!$rental->bukti_pelunasan) { $missingDocs[] = 'Bukti Pelunasan'; $readyToFinish = false; }
-                                }
-                                
-                                if (!$rental->invoice) { $missingDocs[] = 'Invoice'; $readyToFinish = false; }
-                                if (!$rental->kelayakan) { $missingDocs[] = 'Surat Kelayakan'; $readyToFinish = false; }
+                                // Untuk bulanan/tahunan ATAU dari penawaran, $readyToFinish = true (tidak perlu validasi)
                             ?>
+                            
+                            
+                            <?php if(!$isTipeHarian || $bypassDokumen): ?>
+                                <div class="flex items-start gap-3 bg-blue-50 border border-blue-200 text-blue-700 px-4 py-3 rounded-xl mb-3">
+                                    <i class="fa fa-info-circle mt-0.5 flex-shrink-0"></i>
+                                    <p class="text-xs">
+                                        <?php if(!$isTipeHarian): ?>
+                                            <strong>Tipe <?php echo e(ucfirst($tipeSewa)); ?>:</strong> Tidak memerlukan validasi dokumen pembayaran.
+                                        <?php elseif($bypassDokumen): ?>
+                                            <strong>Dari Penawaran:</strong> Validasi dokumen pembayaran di-bypass.
+                                        <?php endif; ?>
+                                    </p>
+                                </div>
+                            <?php endif; ?>
 
                             
                             <?php if($rental->status == 'booking'): ?>
-                                <?php if($rental->metode_pembayaran && $rental->jenis_pembayaran): ?>
+                                <?php
+                                    // Untuk bulanan/tahunan ATAU dari penawaran, langsung bisa aktif tanpa validasi
+                                    // Untuk harian (non-penawaran), perlu validasi metode & jenis pembayaran
+                                    $canActivate = !$isTipeHarian || $bypassDokumen || ($rental->metode_pembayaran && $rental->jenis_pembayaran);
+                                ?>
+                                
+                                <?php if($canActivate): ?>
                                     <form action="<?php echo e(route('rental.updateStatus', $rental->id)); ?>" method="POST">
                                         <?php echo csrf_field(); ?>
                                         <input type="hidden" name="status" value="aktif">
@@ -2187,7 +2866,7 @@
                             <?php endif; ?>
 
                             
-                            <?php if(in_array($rental->status, ['booking', 'aktif'])): ?>
+                            <?php if(!$isFromPenawaran && in_array($rental->status, ['booking', 'aktif'])): ?>
                                 <form action="<?php echo e(route('rental.updateStatus', $rental->id)); ?>" method="POST" onsubmit="return confirm('Yakin ingin membatalkan rental ini?')">
                                     <?php echo csrf_field(); ?>
                                     <input type="hidden" name="status" value="batal">
@@ -2375,7 +3054,198 @@
             // Trigger on page load
             checkboxBiayaSopirAktif.dispatchEvent(new Event('change'));
         }
+        
+        // ═══════════════════════════════════════════════════════════
+        // NEW: Toggle Edit Ringkasan Biaya & Auto-Calculate Total
+        // ═══════════════════════════════════════════════════════════
+        function toggleEditRingkasanBiaya() {
+            const readOnly = document.getElementById('ringkasanReadOnly');
+            const editForm = document.getElementById('ringkasanEditForm');
+            const btnEdit = document.getElementById('btnEditRingkasan');
+            
+            if (editForm.style.display === 'none') {
+                // Switch to EDIT mode
+                readOnly.style.display = 'none';
+                editForm.style.display = 'block';
+                btnEdit.innerHTML = '<i class="fa fa-times"></i> Batal';
+                btnEdit.classList.remove('bg-blue-600', 'hover:bg-blue-700');
+                btnEdit.classList.add('bg-gray-500', 'hover:bg-gray-600');
+                
+                // Trigger initial calculation
+                hitungUlangTotal();
+            } else {
+                // Switch to READ-ONLY mode
+                readOnly.style.display = 'block';
+                editForm.style.display = 'none';
+                btnEdit.innerHTML = '<i class="fa fa-edit"></i> Edit';
+                btnEdit.classList.remove('bg-gray-500', 'hover:bg-gray-600');
+                btnEdit.classList.add('bg-blue-600', 'hover:bg-blue-700');
+            }
+        }
+        
+        function hitungUlangTotal() {
+            // Get input values
+            const biayaDasar = parseFloat(document.getElementById('editBiayaDasar').value) || 0;
+            const biayaDriver = parseFloat(document.getElementById('editBiayaDriver').value) || 0;
+            const ppnPersen = parseFloat(document.getElementById('editPPN').value) || 0;
+            const pphPersen = parseFloat(document.getElementById('editPPH').value) || 0;
+            
+            // Calculate
+            const subtotal = biayaDasar + biayaDriver;
+            const ppnNominal = Math.round(subtotal * ppnPersen / 100);
+            const afterPpn = subtotal + ppnNominal;
+            const pphNominal = Math.round(afterPpn * pphPersen / 100);
+            const totalBiaya = afterPpn - pphNominal;
+            
+            // Update preview displays
+            document.getElementById('ppnNominalPreview').textContent = 
+                'Nominal: Rp ' + ppnNominal.toLocaleString('id-ID');
+            document.getElementById('pphNominalPreview').textContent = 
+                'Nominal: Rp ' + pphNominal.toLocaleString('id-ID');
+            document.getElementById('totalPreview').textContent = 
+                'Rp ' + totalBiaya.toLocaleString('id-ID');
+        }
     </script>
 <?php $__env->stopPush(); ?>
+
+
+<script>
+// ══════════════════════════════════════════════════════════════
+// JAVASCRIPT FUNCTIONS FOR EDITABLE SECTIONS
+// ══════════════════════════════════════════════════════════════
+
+// ────────────────────────────────────────────────────────────
+// 1. TOGGLE EDIT RINGKASAN BIAYA
+// ────────────────────────────────────────────────────────────
+function toggleEditRingkasanBiaya() {
+    const readOnly = document.getElementById('ringkasanReadOnly');
+    const editForm = document.getElementById('ringkasanEditForm');
+    const btnEdit = document.getElementById('btnEditRingkasan');
+    
+    if (readOnly.style.display === 'none') {
+        // Switch back to read-only mode
+        readOnly.style.display = 'block';
+        editForm.style.display = 'none';
+        btnEdit.innerHTML = '<i class="fa fa-edit"></i> Edit';
+    } else {
+        // Switch to edit mode
+        readOnly.style.display = 'none';
+        editForm.style.display = 'block';
+        btnEdit.innerHTML = '<i class="fa fa-times"></i> Tutup';
+        
+        // Trigger calculation on first open
+        hitungUlangTotal();
+    }
+}
+
+// ────────────────────────────────────────────────────────────
+// 2. HITUNG ULANG TOTAL (FOR RINGKASAN BIAYA EDIT)
+// ────────────────────────────────────────────────────────────
+function hitungUlangTotal() {
+    // Get input values
+    const biayaDasar = parseFloat(document.getElementById('editBiayaDasar').value) || 0;
+    const biayaDriver = parseFloat(document.getElementById('editBiayaDriver').value) || 0;
+    const ppnPct = parseFloat(document.getElementById('editPPN').value) || 0;
+    const pphPct = parseFloat(document.getElementById('editPPH').value) || 0;
+    
+    // Calculate subtotal before tax
+    const subtotal = biayaDasar + biayaDriver;
+    
+    // Calculate PPN (added)
+    const ppnNominal = Math.round(subtotal * ppnPct / 100);
+    
+    // Calculate PPH (subtracted from subtotal + PPN)
+    const afterPpn = subtotal + ppnNominal;
+    const pphNominal = Math.round(afterPpn * pphPct / 100);
+    
+    // Calculate final total
+    const totalFinal = afterPpn - pphNominal;
+    
+    // Update preview displays
+    document.getElementById('ppnNominalPreview').textContent = 'Nominal: Rp ' + ppnNominal.toLocaleString('id-ID');
+    document.getElementById('pphNominalPreview').textContent = 'Nominal: Rp ' + pphNominal.toLocaleString('id-ID');
+    document.getElementById('totalPreview').textContent = 'Rp ' + totalFinal.toLocaleString('id-ID');
+}
+
+// ────────────────────────────────────────────────────────────
+// 3. TOGGLE EDIT TOTAL BIAYA (MANUAL OVERRIDE)
+// ────────────────────────────────────────────────────────────
+function toggleEditTotalBiaya() {
+    const form = document.getElementById('editTotalBiayaForm');
+    if (form.style.display === 'none') {
+        form.style.display = 'block';
+    } else {
+        form.style.display = 'none';
+    }
+}
+
+// ────────────────────────────────────────────────────────────
+// 4. TOGGLE EDIT PAYMENT (DP & PELUNASAN)
+// ────────────────────────────────────────────────────────────
+function toggleEditPayment() {
+    const readOnly = document.getElementById('paymentReadOnly');
+    const editForm = document.getElementById('paymentEditForm');
+    const btnEdit = document.getElementById('btnEditPayment');
+    
+    if (readOnly.style.display === 'none') {
+        // Switch back to read-only mode
+        readOnly.style.display = 'block';
+        editForm.style.display = 'none';
+        btnEdit.innerHTML = '<i class="fa fa-edit"></i> Edit';
+    } else {
+        // Switch to edit mode
+        readOnly.style.display = 'none';
+        editForm.style.display = 'block';
+        btnEdit.innerHTML = '<i class="fa fa-times"></i> Tutup';
+        
+        // Trigger calculation on first open
+        hitungSisaTagihan();
+    }
+}
+
+// ────────────────────────────────────────────────────────────
+// 6. TOGGLE EDIT REKENING PPN
+// ────────────────────────────────────────────────────────────
+function toggleEditRekeningPpn() {
+    const readOnly = document.getElementById('rekeningPpnReadonly');
+    const editForm = document.getElementById('formEditRekeningPpn');
+    
+    if (readOnly.style.display === 'none') {
+        // Switch back to read-only mode
+        readOnly.style.display = 'block';
+        editForm.style.display = 'none';
+    } else {
+        // Switch to edit mode
+        readOnly.style.display = 'none';
+        editForm.style.display = 'block';
+    }
+}
+
+// ────────────────────────────────────────────────────────────
+// 5. HITUNG SISA TAGIHAN (FOR PAYMENT EDIT)
+// ────────────────────────────────────────────────────────────
+function hitungSisaTagihan() {
+    // Get total biaya from rental data (passed from PHP)
+    const totalBiaya = <?php echo e($rental->total_biaya); ?>;
+    
+    // Get DP and Pelunasan input values
+    const nominalDp = parseFloat(document.getElementById('editNominalDp').value) || 0;
+    const nominalPelunasan = parseFloat(document.getElementById('editNominalPelunasan').value) || 0;
+    
+    // Calculate sisa tagihan
+    const sisaTagihan = Math.max(0, totalBiaya - nominalDp - nominalPelunasan);
+    
+    // Update preview display
+    document.getElementById('sisaTagihanPreview').textContent = 'Rp ' + sisaTagihan.toLocaleString('id-ID');
+}
+
+// ══════════════════════════════════════════════════════════════
+// AUTO-INIT: Add event listeners when DOM is ready
+// ══════════════════════════════════════════════════════════════
+document.addEventListener('DOMContentLoaded', function() {
+    // No auto-init needed, functions are called onclick from buttons
+    console.log('Rental detail page: JavaScript functions loaded');
+});
+</script>
 
 <?php echo $__env->make('admin.layouts.app', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?><?php /**PATH C:\xampp\htdocs\apyrent2\resources\views/admin/rental/show.blade.php ENDPATH**/ ?>

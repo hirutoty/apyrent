@@ -823,7 +823,8 @@
             </td>
             <td class="border p-2">
                 <input type="number" name="price[]" value="0"
-                    class="price w-full border rounded p-2 bg-gray-50" readonly>
+                    class="price w-full border rounded p-2"
+                    oninput="hitungTotal()">
             </td>
             <td class="border p-2">
                 <input type="number" name="durasi[]" value="1" min="1"
@@ -1091,7 +1092,8 @@
                 const tahun = kend ? kend.tahun : (item.tahun_unit ?? '');
                 const satuan = item.satuan_durasi ?? 'Bulan';
                 const durasi = item.durasi ?? 1;
-                const harga  = kend ? kalkulasiHarga(kend.id, durasi, satuan) : (item.price ?? 0);
+                // ✅ CHANGED: Use item.price directly (from penawaran item), not calculated
+                const harga = item.price ?? 0;
                 // ✅ FIX: Preserve rental_id from item
                 const rentalId = item.rental_id ?? '';
                 return `
@@ -1109,7 +1111,7 @@
                     <input type="number" name="tahun_unit[]" value="${tahun}" min="1900" max="2100" class="tahun-unit w-full border rounded p-2 bg-gray-50" readonly>
                 </td>
                 <td class="border p-2">
-                    <input type="number" name="price[]" value="${harga}" class="price w-full border rounded p-2 bg-gray-50" readonly>
+                    <input type="number" name="price[]" value="${harga}" class="price w-full border rounded p-2" oninput="hitungEditTotal()">
                 </td>
                 <td class="border p-2">
                     <input type="number" name="durasi[]" value="${durasi}" min="1" class="durasi w-full border rounded p-2" oninput="onEditDurasiChange(this)">
@@ -1219,7 +1221,7 @@
                 kendaraanSelect.classList.add('bg-gray-50', 'cursor-not-allowed', 'pointer-events-none');
                 kendaraanSelect.style.pointerEvents = 'none';
                 
-                // ✅ AMBIL TAHUN & HARGA DARI DATA KENDARAAN (bukan dari rental)
+                // ✅ AMBIL TAHUN DARI DATA KENDARAAN (bukan dari rental)
                 const kend = kendaraanOptions.find(k => String(k.id) === String(rental.kendaraan_id));
                 if (kend) {
                     newRow.querySelector('.tahun-unit').value = kend.tahun || '';
@@ -1254,8 +1256,12 @@
                 satuanSelect.classList.add('cursor-not-allowed', 'pointer-events-none');
                 satuanSelect.style.pointerEvents = 'none';
                 
-                // ✅ KALKULASI HARGA DARI DATA KENDARAAN (bukan dari rental)
-                updateTambahRowPrice(newRow);
+                // ✅ NEW: Set harga dari rental.biaya_perkendaraan (editable)
+                const priceInput = newRow.querySelector('.price');
+                priceInput.value = rental.biaya_perkendaraan || 0;
+                priceInput.classList.remove('bg-gray-50'); // Make editable
+                priceInput.removeAttribute('readonly');
+                console.log('Price set from rental.biaya_perkendaraan:', rental.biaya_perkendaraan);
                 
                 console.log('Before append - container children:', itemContainer.children.length);
                 
