@@ -3075,7 +3075,11 @@ function openDetailModal(id, currentTab) {
         .then(data => {
             console.log('Response data:', data);
             if (data.success) {
-                populateDetailModal(data.pembayaran, currentTab || 'semua');
+                // ✅ Cache full response untuk akses source_data di modal
+                if (!window.pembayaranDetailCache) window.pembayaranDetailCache = {};
+                window.pembayaranDetailCache[data.data.pembayaran.id] = data.data;
+                
+                populateDetailModal(data.data.pembayaran, currentTab || 'semua');
             } else {
                 console.error('API returned success=false:', data);
                 alert('Gagal memuat detail: ' + (data.message || 'Unknown error'));
@@ -3098,6 +3102,9 @@ function populateDetailModal(pr, activeTab) {
 
         const content = document.getElementById('d_content');
         content.classList.remove('hidden');
+        
+        // ✅ Ambil source_data dari response untuk data detail KIR/GPS/Pajak/Asuransi
+        const sourceData = (window.pembayaranDetailCache || {})[pr.id] || {};
 
     // ── Helper: file chip ────────────────────────────────────
     function fileChip(url, name, colorClass) {
@@ -3253,8 +3260,6 @@ function populateDetailModal(pr, activeTab) {
             + '<p class="text-[10px] text-blue-500 font-semibold uppercase tracking-wide mb-1">Alasan Permintaan</p>'
             + '<p class="text-sm text-blue-800">' + pr.alasan_permintaan + '</p></div>';
     }
-
-    // ── 4. Items / Daftar Part ────────────────────────────────
     const allItems = pr.items || [];
     const items = filterItemsByTab(allItems);
     const isTabRejected = activeTab === 'Ditolak';
@@ -3284,20 +3289,55 @@ function populateDetailModal(pr, activeTab) {
             const isServiceAsr = pr.source_type === 'service_asuransi';
             const isServicePart = pr.source_type === 'service_part';
             const isServiceIncident = pr.source_type === 'service_incident';
+            const isGps = pr.source_type === 'gps' || pr.source_type === 'gps_perpanjang';
+            const isKir = pr.source_type === 'kir' || pr.source_type === 'kir_perpanjang';
+            const isPajak = pr.source_type === 'pajak' || pr.source_type === 'pajak_perpanjang';
+            const isAsuransi = pr.source_type === 'asuransi_kendaraan' || pr.source_type === 'asuransi_kendaraan_perpanjang';
+
+            // ✅ FASE 3: Mapping label berdasarkan source_type
+            const labelConfig = {
+                'service_part': { nama: 'Nama Part', kode: 'Part Number' },
+                'service_incident': { nama: 'Nama Part', kode: 'Part Number' },
+                'service_asuransi': { nama: 'Nama Kejadian', kode: null },
+                'gps': { nama: 'Nama GPS', kode: 'Tipe GPS' },
+                'gps_perpanjang': { nama: 'Nama GPS', kode: 'Tipe GPS' },
+                'kir': { nama: 'Deskripsi', kode: 'No. Uji' },
+                'kir_perpanjang': { nama: 'Deskripsi', kode: 'No. Uji' },
+                'pajak': { nama: 'Jenis Pajak', kode: 'Tahun Pajak' },
+                'pajak_perpanjang': { nama: 'Jenis Pajak', kode: 'Tahun Pajak' },
+                'asuransi_kendaraan': { nama: 'Perusahaan Asuransi', kode: 'Jenis Asuransi' },
+                'asuransi_kendaraan_perpanjang': { nama: 'Perusahaan Asuransi', kode: 'Jenis Asuransi' }
+            };
+            const labels = labelConfig[pr.source_type] || labelConfig['service_part'];
+
+            // ✅ FASE 2 FIX: Bedakan single-item vs multi-item types untuk status badge
+            const isSingleItemType = ['kir', 'kir_perpanjang', 'gps', 'gps_perpanjang', 
+                                      'pajak', 'pajak_perpanjang', 'stnk', 
+                                      'asuransi_kendaraan', 'asuransi_kendaraan_perpanjang'].includes(pr.source_type);
+            
+            // Untuk single-item: gunakan PR-level status, bukan item-level
+            let effectiveStatus = item.status_item;
+            if (isSingleItemType) {
+                // Map PR status ke format yang sama dengan item.status_item
+                if (pr.status === 'Disetujui') effectiveStatus = 'approved';
+                else if (pr.status === 'Ditolak') effectiveStatus = 'rejected';
+                else if (pr.status === 'Diajukan') effectiveStatus = 'pending';
+                else effectiveStatus = null; // tidak ada status
+            }
 
             // Biaya color & card style sesuai status
             let biayaColor = 'text-emerald-600';
             let cardBorderColor = 'border-gray-200';
             let cardBgColor = 'bg-white';
-            if (item.status_item === 'rejected') {
+            if (effectiveStatus === 'rejected') {
                 biayaColor = 'text-red-500';
                 cardBorderColor = 'border-red-200';
                 cardBgColor = 'bg-red-50/30';
-            } else if (item.status_item === 'pending' || !item.status_item) {
+            } else if (effectiveStatus === 'pending' || !effectiveStatus) {
                 biayaColor = 'text-yellow-600';
                 cardBorderColor = 'border-yellow-200';
                 cardBgColor = 'bg-yellow-50/30';
-            } else if (item.status_item === 'approved') {
+            } else if (effectiveStatus === 'approved') {
                 cardBorderColor = 'border-green-200';
                 cardBgColor = 'bg-green-50/30';
             }
@@ -3317,13 +3357,13 @@ function populateDetailModal(pr, activeTab) {
                 html += '<span class="text-[11px] font-semibold text-gray-500">Item #' + (idx + 1) + '</span>';
             }
             
-            // Badge status
-            if (item.status_item === 'approved') {
+            // Badge status - gunakan effectiveStatus
+            if (effectiveStatus === 'approved') {
                 html += '<span class="inline-flex items-center gap-0.5 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-green-100 text-green-700"><i class="fa fa-check text-[8px]"></i> Disetujui</span>';
-            } else if (item.status_item === 'rejected') {
+            } else if (effectiveStatus === 'rejected') {
                 html += '<span class="inline-flex items-center gap-0.5 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-red-100 text-red-700"><i class="fa fa-times text-[8px]"></i> Ditolak</span>';
             } else {
-                html += '<span class="inline-flex items-center gap-0.5 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-yellow-100 text-yellow-700"><i class="fa fa-clock text-[8px]"></i> Pending</span>';
+                html += '<span class="inline-flex items-center gap-0.5 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-yellow-100 text-yellow-700"><i class="fa fa-clock text-[8px]"></i> Diajukan</span>';
             }
             html += '</div>';
             
@@ -3334,26 +3374,102 @@ function populateDetailModal(pr, activeTab) {
             // Body card
             html += '<div class="px-4 py-3">';
             
-            // Grid info utama part
+            // ✅ FASE 4: Grid info sesuai jenis pembayaran
             html += '<div class="grid grid-cols-2 gap-x-4 gap-y-3 mb-3 text-xs">';
             
-            // Nama Part / Nama Kejadian (full width)
-            html += '<div class="col-span-2">';
-            const namaPartLabel = isServiceAsr ? 'Nama Kejadian' : 'Nama Part';
-            html += '<p class="text-[10px] text-gray-400 uppercase font-semibold mb-1">' + namaPartLabel + '</p>';
-            html += '<div class="flex items-center gap-1.5 flex-wrap">';
-            if (item.kategori) {
-                html += '<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700">' + item.kategori + '</span>';
-            }
-            html += '<span class="text-sm font-semibold text-gray-800">' + (item.nama_barang || '-') + '</span>';
-            html += '</div></div>';
+            // ==== KHUSUS KIR/Perpanjangan: Tampilkan field lengkap ====
+            if (isKir) {
+                // ✅ Ambil data dari source_data, bukan dari item
+                const kirData = sourceData?.source_data || {};
+                const kendaraanObj = sourceData?.related_data?.kendaraan || null;
+                const kendaraanText = kendaraanObj 
+                    ? (kendaraanObj.nopol || '-') + ' -- ' + (kendaraanObj.merk_kendaraan || '-')
+                    : '-';
+                
+                // Kendaraan (full width)
+                html += '<div class="col-span-2">';
+                html += '<p class="text-[10px] text-gray-400 uppercase font-semibold mb-1">Kendaraan</p>';
+                html += '<p class="text-gray-900 text-sm font-medium">';
+                html += _escHtml(kendaraanText);
+                html += '</p></div>';
 
-            // Part Number (TIDAK untuk Service Asuransi)
-            if (!isServiceAsr) {
+                // No KTP & Nama KTP
                 html += '<div>';
-                html += '<p class="text-[10px] text-gray-400 uppercase font-semibold mb-0.5">Part Number</p>';
-                html += '<p class="font-mono text-gray-700 text-sm">' + (item.part_number ? item.part_number : '-') + '</p>';
+                html += '<p class="text-[10px] text-gray-400 uppercase font-semibold mb-0.5">No. KTP</p>';
+                html += '<p class="font-mono text-gray-700 text-sm">' + _escHtml(kirData.no_ktp || '-') + '</p>';
                 html += '</div>';
+                html += '<div>';
+                html += '<p class="text-[10px] text-gray-400 uppercase font-semibold mb-0.5">Nama KTP</p>';
+                html += '<p class="text-gray-700 text-sm">' + _escHtml(kirData.nama_ktp || '-') + '</p>';
+                html += '</div>';
+
+                // Lokasi Uji & Status Uji
+                html += '<div>';
+                html += '<p class="text-[10px] text-gray-400 uppercase font-semibold mb-0.5">Lokasi Uji</p>';
+                html += '<p class="text-gray-700 text-sm">' + _escHtml(kirData.lokasi_uji || '-') + '</p>';
+                html += '</div>';
+                html += '<div>';
+                html += '<p class="text-[10px] text-gray-400 uppercase font-semibold mb-0.5">Status Uji</p>';
+                html += '<p class="text-gray-700 text-sm">' + _escHtml(kirData.status_uji || '-') + '</p>';
+                html += '</div>';
+
+                // No. Uji & Masa Berlaku
+                html += '<div>';
+                html += '<p class="text-[10px] text-gray-400 uppercase font-semibold mb-0.5">No. Uji</p>';
+                html += '<p class="font-mono text-gray-700 text-sm">' + _escHtml(kirData.no_uji || '-') + '</p>';
+                html += '</div>';
+                html += '<div>';
+                html += '<p class="text-[10px] text-gray-400 uppercase font-semibold mb-0.5">Masa Berlaku</p>';
+                html += '<p class="text-gray-700 text-sm">' + _escHtml(kirData.masa_berlaku || '-') + '</p>';
+                html += '</div>';
+
+                // Persetujuan & Status
+                html += '<div>';
+                html += '<p class="text-[10px] text-gray-400 uppercase font-semibold mb-0.5">Persetujuan</p>';
+                html += '<p class="text-gray-700 text-sm">' + _escHtml(kirData.persetujuan || pr.status || '-') + '</p>';
+                html += '</div>';
+                html += '<div>';
+                html += '<p class="text-[10px] text-gray-400 uppercase font-semibold mb-0.5">Status Aktif</p>';
+                html += '<p class="text-gray-700 text-sm">' + _escHtml(kirData.status_aktif || kirData.status || '-') + '</p>';
+                html += '</div>';
+
+                // Info Bank (full width section)
+                html += '<div class="col-span-2 border-t border-gray-200 pt-3 mt-2">';
+                html += '<p class="text-[10px] text-gray-400 uppercase font-semibold mb-2">Informasi Rekening</p>';
+                html += '<div class="grid grid-cols-3 gap-2">';
+                html += '<div>';
+                html += '<p class="text-[9px] text-gray-400 uppercase mb-0.5">Bank</p>';
+                html += '<p class="text-gray-700 text-xs">' + _escHtml(kirData.nama_bank || item.nama_bank || '-') + '</p>';
+                html += '</div>';
+                html += '<div>';
+                html += '<p class="text-[9px] text-gray-400 uppercase mb-0.5">No. Rekening</p>';
+                html += '<p class="font-mono text-gray-700 text-xs">' + _escHtml(kirData.no_rekening || item.no_rekening || '-') + '</p>';
+                html += '</div>';
+                html += '<div>';
+                html += '<p class="text-[9px] text-gray-400 uppercase mb-0.5">Nama Rekening</p>';
+                html += '<p class="text-gray-700 text-xs">' + _escHtml(kirData.nama_rekening || item.nama_rekening || '-') + '</p>';
+                html += '</div>';
+                html += '</div></div>';
+
+            } else {
+                // ==== UNTUK NON-KIR: Tampilkan field default (Service Part/Asuransi/GPS/dll) ====
+                // Nama Part / Nama Kejadian / dll (full width) - gunakan label yang sesuai
+                html += '<div class="col-span-2">';
+                html += '<p class="text-[10px] text-gray-400 uppercase font-semibold mb-1">' + labels.nama + '</p>';
+                html += '<div class="flex items-center gap-1.5 flex-wrap">';
+                if (item.kategori) {
+                    html += '<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700">' + item.kategori + '</span>';
+                }
+                html += '<span class="text-sm font-semibold text-gray-800">' + (item.nama_barang || '-') + '</span>';
+                html += '</div></div>';
+
+                // Part Number / Tipe GPS / No. Uji / dll - gunakan label yang sesuai (hanya jika ada label kode)
+                if (labels.kode) {
+                    html += '<div>';
+                    html += '<p class="text-[10px] text-gray-400 uppercase font-semibold mb-0.5">' + labels.kode + '</p>';
+                    html += '<p class="font-mono text-gray-700 text-sm">' + (item.part_number ? item.part_number : '-') + '</p>';
+                    html += '</div>';
+                }
             }
 
             // Tanggal Service (HANYA untuk Service Asuransi)
@@ -3542,24 +3658,62 @@ function populateDetailModal(pr, activeTab) {
     }
 
     // ── 6. Info Approval ──────────────────────────────────────
-    const ap = pr.approval;
-    if (ap && (ap.oleh || ap.tanggal || ap.catatan)) {
-        const isApproved = ap.action === 'approved';
-        const apColor = isApproved ? 'green' : 'red';
-        const apIcon  = isApproved ? 'fa-check-circle' : 'fa-times-circle';
-        const apLabel = isApproved ? 'Disetujui' : 'Ditolak';
-        html += '<div class="bg-' + apColor + '-50 border border-' + apColor + '-200 rounded-xl px-4 py-3">'
-            + '<p class="text-[10px] font-semibold text-' + apColor + '-600 uppercase tracking-wide mb-2">'
-            + '<i class="fa ' + apIcon + ' mr-1"></i> Info Approval — ' + apLabel + '</p>'
-            + '<div class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">';
-        if (ap.oleh)    html += '<div><p class="text-[10px] text-gray-400 uppercase mb-0.5">Oleh</p><p class="font-semibold text-gray-700">' + ap.oleh + '</p></div>';
-        if (ap.tanggal) html += '<div><p class="text-[10px] text-gray-400 uppercase mb-0.5">Tanggal</p><p class="text-gray-700">' + ap.tanggal + '</p></div>';
-        if (ap.catatan) html += '<div class="col-span-2 sm:col-span-3"><p class="text-[10px] text-gray-400 uppercase mb-0.5">Catatan</p><p class="text-gray-700">' + ap.catatan + '</p></div>';
-        html += '</div></div>';
-    } else if (pr.catatan) {
-        html += '<div class="bg-red-50 border border-red-100 rounded-xl px-4 py-2.5">'
-            + '<p class="text-[10px] text-red-400 font-semibold uppercase tracking-wide mb-0.5">Catatan</p>'
-            + '<p class="text-sm text-red-700">' + pr.catatan + '</p></div>';
+    // ✅ Jangan tampilkan approval info jika PR masih Diajukan (belum ada approval)
+    const isStillPending = pr.status === 'Diajukan' || pr.status === 'Pending';
+    
+    if (!isStillPending) {
+        // Untuk partial approval: tampilkan approval info sesuai context
+        const hasPartialApproval = items.some(it => it.status_item === 'approved') && 
+                                   items.some(it => it.status_item === 'rejected');
+        
+        let approvalInfos = [];
+        
+        if (hasPartialApproval && activeTab !== 'semua') {
+            // Partial approval: tampilkan approval sesuai tab
+            const visibleItems = filterItemsByTab(allItems);
+            const hasApprovedVisible = visibleItems.some(it => it.status_item === 'approved');
+            const hasRejectedVisible = visibleItems.some(it => it.status_item === 'rejected');
+            
+            if (hasApprovedVisible && !hasRejectedVisible && pr.approval_approved) {
+                // Tab Disetujui: tampilkan approval approved
+                approvalInfos.push(pr.approval_approved);
+            } else if (hasRejectedVisible && !hasApprovedVisible && pr.approval_rejected) {
+                // Tab Ditolak: tampilkan approval rejected
+                approvalInfos.push(pr.approval_rejected);
+            }
+        } else if (activeTab === 'semua' && hasPartialApproval) {
+            // Tab Semua dengan partial approval: tampilkan kedua-duanya
+            if (pr.approval_approved) approvalInfos.push(pr.approval_approved);
+            if (pr.approval_rejected) approvalInfos.push(pr.approval_rejected);
+        } else {
+            // Non-partial atau single approval: tampilkan approval normal
+            if (pr.approval) approvalInfos.push(pr.approval);
+        }
+        
+        // Render approval info(s)
+        approvalInfos.forEach(function(ap) {
+            if (ap && (ap.oleh || ap.tanggal || ap.catatan)) {
+                const isApproved = ap.action === 'approved';
+                const apColor = isApproved ? 'green' : 'red';
+                const apIcon  = isApproved ? 'fa-check-circle' : 'fa-times-circle';
+                const apLabel = isApproved ? 'Disetujui' : 'Ditolak';
+                html += '<div class="bg-' + apColor + '-50 border border-' + apColor + '-200 rounded-xl px-4 py-3">'
+                    + '<p class="text-[10px] font-semibold text-' + apColor + '-600 uppercase tracking-wide mb-2">'
+                    + '<i class="fa ' + apIcon + ' mr-1"></i> Info Approval — ' + apLabel + '</p>'
+                    + '<div class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">';
+                if (ap.oleh)    html += '<div><p class="text-[10px] text-gray-400 uppercase mb-0.5">Oleh</p><p class="font-semibold text-gray-700">' + ap.oleh + '</p></div>';
+                if (ap.tanggal) html += '<div><p class="text-[10px] text-gray-400 uppercase mb-0.5">Tanggal</p><p class="text-gray-700">' + ap.tanggal + '</p></div>';
+                if (ap.catatan) html += '<div class="col-span-2 sm:col-span-3"><p class="text-[10px] text-gray-400 uppercase mb-0.5">Catatan</p><p class="text-gray-700">' + ap.catatan + '</p></div>';
+                html += '</div></div>';
+            }
+        });
+        
+        // Fallback: jika tidak ada approval info tapi ada catatan di PR
+        if (approvalInfos.length === 0 && pr.catatan) {
+            html += '<div class="bg-red-50 border border-red-100 rounded-xl px-4 py-2.5">'
+                + '<p class="text-[10px] text-red-400 font-semibold uppercase tracking-wide mb-0.5">Catatan</p>'
+                + '<p class="text-sm text-red-700">' + pr.catatan + '</p></div>';
+        }
     }
 
     content.innerHTML = html;

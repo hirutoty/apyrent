@@ -439,6 +439,9 @@ class KirController extends Controller
                 return response()->json(['success' => false, 'message' => 'Record ini tidak dapat diajukan ulang.'], 422);
             }
 
+            // ✅ FASE 1 FIX: Strip format rupiah dari biaya
+            $biayaClean = (int) str_replace([',', '.'], '', $request->biaya);
+
             $request->validate([
                 'tanggal_bayar' => 'required|date',
                 'masa_berlaku'  => 'required|date',
@@ -450,7 +453,7 @@ class KirController extends Controller
                 'no_uji'        => $request->no_uji        ?? $kir->no_uji,
                 'tanggal_bayar' => $request->tanggal_bayar,
                 'masa_berlaku'  => $request->masa_berlaku,
-                'biaya'         => $request->biaya,
+                'biaya'         => $biayaClean, // ✅ gunakan cleaned value
                 'lokasi_uji'    => $request->lokasi_uji    ?? $kir->lokasi_uji,
                 'penguji'       => $request->penguji       ?? $kir->penguji,
                 'persetujuan'   => 'Diajukan ke Pembayaran',
@@ -464,28 +467,27 @@ class KirController extends Controller
             // Reset Pembayaran ke Diajukan
             $pembayaran = \App\Models\Pembayaran::find($kir->pembayaran_id);
             if ($pembayaran) {
-                $sourceData = $pembayaran->source_data ?? [];
-                $sourceData = array_merge($sourceData, [
+                // Update source_data dengan auto-sync nominal
+                $pembayaran->updateSourceDataWithSync([
                     'no_uji'        => $request->no_uji        ?? $kir->no_uji,
                     'tanggal_bayar' => $request->tanggal_bayar,
                     'masa_berlaku'  => $request->masa_berlaku,
-                    'biaya'         => $request->biaya,
+                    'biaya'         => $biayaClean, // ✅ gunakan cleaned value
                     'lokasi_uji'    => $request->lokasi_uji    ?? $kir->lokasi_uji,
                     'penguji'       => $request->penguji       ?? $kir->penguji,
                     'nama_bank'     => $request->nama_bank     ?? $kir->nama_bank,
                     'no_rekening'   => $request->no_rekening   ?? $kir->no_rekening,
                     'nama_rekening' => $request->nama_rekening ?? $kir->nama_rekening,
                 ]);
-                $pembayaran->update([
-                    'source_data'       => $sourceData,
-                    'nominal'           => $request->biaya,
-                    'nama_bank'         => $request->nama_bank     ?? $pembayaran->nama_bank,
-                    'no_rekening'       => $request->no_rekening   ?? $pembayaran->no_rekening,
-                    'nama_rekening'     => $request->nama_rekening ?? $pembayaran->nama_rekening,
-                    'status'            => 'Diajukan',
-                    'can_edit'          => false,
-                    'terakhir_diajukan' => now(),
-                ]);
+                
+                // Update status dan metadata
+                $pembayaran->nama_bank         = $request->nama_bank     ?? $pembayaran->nama_bank;
+                $pembayaran->no_rekening       = $request->no_rekening   ?? $pembayaran->no_rekening;
+                $pembayaran->nama_rekening     = $request->nama_rekening ?? $pembayaran->nama_rekening;
+                $pembayaran->status            = 'Diajukan';
+                $pembayaran->can_edit          = false;
+                $pembayaran->terakhir_diajukan = now();
+                $pembayaran->save();
 
                 // Update PO terkait jika ada (agar nominal di PO juga ikut berubah)
                 $po = \App\Models\PurchaseOrder::where('source_type', 'kir')
@@ -497,7 +499,7 @@ class KirController extends Controller
                 if ($po) {
                     $poSourceData = $po->source_data ?? [];
                     $poSourceData = array_merge($poSourceData, [
-                        'biaya'         => $request->biaya,
+                        'biaya'         => $biayaClean, // ✅ gunakan cleaned value
                         'tanggal_bayar' => $request->tanggal_bayar,
                         'masa_berlaku'  => $request->masa_berlaku,
                         'nama_bank'     => $request->nama_bank     ?? ($poSourceData['nama_bank'] ?? null),
@@ -506,7 +508,7 @@ class KirController extends Controller
                     ]);
                     $po->update([
                         'source_data' => $poSourceData,
-                        'total_harga' => $request->biaya,
+                        'total_harga' => $biayaClean, // ✅ gunakan cleaned value
                     ]);
                 }
             }
@@ -775,6 +777,11 @@ class KirController extends Controller
         // ===========================================================================
         
         try {
+            // ✅ FASE 1 FIX: Strip format rupiah (koma) dari input biaya sebelum dikirim ke service
+            $request->merge([
+                'biaya' => (int) str_replace([',', '.'], '', $request->biaya)
+            ]);
+            
             $pembayaran = $interceptor->perpanjangViaPembayaran($request, 'kir', $kir);
             
             return redirect()

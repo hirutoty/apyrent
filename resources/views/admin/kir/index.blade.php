@@ -781,16 +781,32 @@ function openModalPerpanjang(id, nopol, merk, noUji, biaya, masaBerlaku, namaBan
         id, nopol, merk, noUji, biaya, masaBerlaku, namaBank, noRekening, namaRekening
     });
     
+    // ✅ FASE 1 FIX: Parse biaya dengan benar
+    // Jika format "100,00" → ambil bagian sebelum koma
+    // Jika format "100.00" → ambil bagian sebelum titik
+    // Jika format "100" → gunakan langsung
+    let biayaClean = String(biaya || '0');
+    if (biayaClean.includes(',')) {
+        // Format Indonesia: 100,00 → ambil 100
+        biayaClean = biayaClean.split(',')[0];
+    } else if (biayaClean.includes('.') && biayaClean.split('.')[1]?.length <= 2) {
+        // Format desimal: 100.00 → ambil 100
+        biayaClean = biayaClean.split('.')[0];
+    }
+    // Hapus separator ribuan jika ada (1.000 atau 1,000)
+    biayaClean = biayaClean.replace(/[.,]/g, '');
+    
     document.getElementById('formPerpanjang').action = `/admin/kir/${id}/perpanjang`;
     document.getElementById('perpanjang_kendaraan_text').innerText = `${nopol} — ${merk}`;
     document.getElementById('perpanjang_no_uji').value   = noUji;
-    document.getElementById('perpanjang_biaya').value    = biaya;
+    document.getElementById('perpanjang_biaya').value    = biayaClean;
     // Pre-fill info bank dari data lama
     document.getElementById('perpanjang_nama_bank').value     = namaBank     || '';
     document.getElementById('perpanjang_no_rekening').value   = noRekening   || '';
     document.getElementById('perpanjang_nama_pemilik').value  = namaRekening || '';
     
     console.log('perpanjang_nama_pemilik set to:', namaRekening);
+    console.log('biaya parsed:', biaya, '->', biayaClean);
     
     // Simpan masa berlaku lama
     currentMasaBerlakuLama = masaBerlaku;
@@ -986,7 +1002,20 @@ function openKirResubmitModal(id) {
             catatanEl.classList.remove('hidden');
         } else { catatanEl.classList.add('hidden'); }
         document.getElementById('kr_tanggal_bayar').value = new Date().toISOString().split('T')[0];
-        document.getElementById('kr_biaya').value         = data.biaya         || '';
+        
+        // ✅ FASE 1 FIX: Parse biaya dengan benar
+        let biayaClean = String(data.biaya || '0');
+        if (biayaClean.includes(',')) {
+            // Format Indonesia: 100,00 → ambil 100
+            biayaClean = biayaClean.split(',')[0];
+        } else if (biayaClean.includes('.') && biayaClean.split('.')[1]?.length <= 2) {
+            // Format desimal: 100.00 → ambil 100
+            biayaClean = biayaClean.split('.')[0];
+        }
+        // Hapus separator ribuan
+        biayaClean = biayaClean.replace(/[.,]/g, '');
+        document.getElementById('kr_biaya').value = biayaClean;
+        
         document.getElementById('kirResubmitLoading').classList.add('hidden');
         document.getElementById('kirResubmitBody').classList.remove('hidden');
     })

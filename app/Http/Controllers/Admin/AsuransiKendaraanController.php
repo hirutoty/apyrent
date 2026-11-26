@@ -764,6 +764,11 @@ class AsuransiKendaraanController extends Controller
         // ===========================================================================
         
         try {
+            // ✅ FASE 1 FIX: Strip format rupiah dari biaya sebelum dikirim ke service
+            $request->merge([
+                'biaya' => (int) str_replace([',', '.'], '', $request->biaya)
+            ]);
+            
             $pembayaran = $interceptor->perpanjangViaPembayaran($request, 'asuransi_kendaraan', $asuransi);
             
             return redirect()

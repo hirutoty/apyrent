@@ -527,9 +527,34 @@ class PembayaranController extends Controller
 
             // ── Info approval dari approvals relation ────────────────
             $approvalInfo = null;
+            $approvalApproved = null;
+            $approvalRejected = null;
+            
             $approvedRec  = $pembayaran->approvals->where('action', 'approved')->sortByDesc('created_at')->first();
             $rejectedRec  = $pembayaran->approvals->where('action', 'rejected')->sortByDesc('created_at')->first();
             $latestRec    = $pembayaran->approvals->sortByDesc('created_at')->first();
+            
+            // Build approval info for approved items
+            if ($approvedRec) {
+                $approvalApproved = [
+                    'action'         => 'approved',
+                    'oleh'           => $approvedRec->approved_by ?? $pembayaran->disetujui_oleh,
+                    'tanggal'        => $approvedRec->created_at ? $approvedRec->created_at->format('d M Y') : null,
+                    'catatan'        => $approvedRec->catatan,
+                ];
+            }
+            
+            // Build approval info for rejected items
+            if ($rejectedRec) {
+                $approvalRejected = [
+                    'action'         => 'rejected',
+                    'oleh'           => $rejectedRec->approved_by,
+                    'tanggal'        => $rejectedRec->created_at ? $rejectedRec->created_at->format('d M Y') : null,
+                    'catatan'        => $rejectedRec->catatan,
+                ];
+            }
+            
+            // Latest approval (for backward compatibility)
             if ($latestRec) {
                 $approvalInfo = [
                     'action'         => $latestRec->action,
@@ -585,6 +610,8 @@ class PembayaranController extends Controller
                 'gps_info'               => $gpsInfo,
                 'pajak_kir_asuransi_info'=> $pajakKirAsuransiInfo,
                 'approval'               => $approvalInfo,
+                'approval_approved'      => $approvalApproved,
+                'approval_rejected'      => $approvalRejected,
             ];
 
             // Items data (new structure — belanja/purchase order)

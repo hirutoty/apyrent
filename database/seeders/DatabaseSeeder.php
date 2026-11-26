@@ -31,8 +31,8 @@ class DatabaseSeeder extends Seeder
         );
 
         $this->call([
-            // JenisSeeder::class,
-            // KendaraanSeeder::class,
+             JenisSeeder::class,
+             KendaraanSeeder::class,
             // StnkSeeder::class,               // Tambah: butuh Kendaraan
             // StnkHistorySeeder::class,        // Tambah: butuh Stnk & Kendaraan
             // DataKontrakSeeder::class,
@@ -42,14 +42,14 @@ class DatabaseSeeder extends Seeder
             // AsuransiSeeder::class,
             // // AsuransiKendaraanSeeder::class,
             // // PajakKendaraanSeeder::class,
-            // GpsSeeder::class,
-            // // GpsKendaraanSeeder::class,
+             GpsSeeder::class,
+              GpsKendaraanSeeder::class,
             // SupplierSeeder::class,
             // // ServiceSeeder::class,
             // // ServiceHistorySeeder::class,
             // // ServiceDetailSeeder::class,
             // // ServiceDummySeeder::class,
-            // KirSeeder::class,
+             KirSeeder::class,
             // MemberSeeder::class,             // Tambah: standalone, tidak ada dependency
             // PelangganSeeder::class,
             // RentalSeeder::class,
