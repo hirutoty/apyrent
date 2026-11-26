@@ -59,7 +59,7 @@ class VendorPerformanceController extends Controller
             'kualitas_barang' => 'required|numeric|min:0|max:100',
             'komplain'        => 'required|integer|min:0',
             'penilaian_akhir' => 'required|numeric|min:0|max:100',
-            'catatan'         => 'nullable|string',
+            'catatan'         => 'nullable|string', 
         ]);
     }
 }

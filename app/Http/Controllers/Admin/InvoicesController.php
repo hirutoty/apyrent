@@ -10,6 +10,7 @@ use App\Models\InvPenawaran;
 use App\Models\InvKontrak;
 use App\Models\InvSummary;
 use App\Models\Kendaraan;
+use App\Models\Rental;
 use App\Models\Setting;
 use Illuminate\Support\Facades\Mail;
 use App\Mail\InvoiceMail;
@@ -110,7 +111,7 @@ class InvoicesController extends Controller
         $endDate  = $periodeAkhir->copy();
         $periodeNo = 0;
 
-        while ($cursor->lte($endDate)) {
+        while ($cursor->lt($endDate)) { // ✅ Ubah lte jadi lt — stop SEBELUM cursor reach endDate
             $periodeEnd = $cursor->copy()->addMonth()->subDay();
             if ($periodeEnd->gt($endDate)) {
                 $periodeEnd = $endDate->copy();
@@ -168,10 +169,10 @@ class InvoicesController extends Controller
             'penawaran_id'       => $penawaran?->id,
             'no_penawaran'       => $penawaran?->no_penawaran,
             'customer_name'      => $customerName,
-            'type'               => $penawaran?->jenis_pelanggan ?? 'perorangan',
-            'customer_address'   => $penawaran?->alamat ?? '',
-            'telephone'          => $penawaran?->contact_person ?? $kontrak->contact_kedua ?? '',
-            'email'              => $penawaran?->email_person ?? '',
+            'type'               => $kontrak->jenis_pelanggan ?? $penawaran?->jenis_pelanggan ?? 'perorangan',
+            'customer_address'   => $kontrak->alamat_kedua ?? $penawaran?->alamat ?? '',
+            'telephone'          => $kontrak->contact_kedua ?? $penawaran?->contact_person ?? '',
+            'email'              => $kontrak->email_kedua ?? $penawaran?->email_person ?? '',
             'contact_person'     => $customerName,
             'kendaraans'         => $kendaraans,
             'rental_details'     => $rentalDetails,
@@ -361,6 +362,14 @@ class InvoicesController extends Controller
             'ppn'   => 'nullable|numeric',
             'pph'   => 'nullable|numeric',
             'total' => 'nullable|numeric',
+            
+            // Field rekening PPN (nullable)
+            'nama_bank_ppn'    => 'nullable|string|max:255',
+            'no_rekening_ppn'  => 'nullable|string|max:255',
+            'nama_pemilik_ppn' => 'nullable|string|max:255',
+            
+            // Field no_rental (nullable, bisa diisi manual atau auto dari kontrak)
+            'no_rental' => 'nullable|string|max:255',
         ]);
 
         if ($validator->fails()) {
@@ -389,6 +398,22 @@ class InvoicesController extends Controller
         $validated['kontrak_id']   = !empty($kontrakIds)   ? $kontrakIds[0]   : null;
         $validated['kendaraan_id'] = !empty($kendaraanIds) ? $kendaraanIds[0] : null;
 
+        // ✅ AUTO-SET no_rental: Priority 1 = kontrak.no_rental, Priority 2 = penawaran.no_rental, Priority 3 = manual input
+        $noRental = $request->input('no_rental'); // Manual input (lowest priority)
+        
+        // Priority 1: Ambil dari Kontrak (paling reliable)
+        if (!$noRental && !empty($kontrakIds)) {
+            $kontrak = \App\Models\InvKontrak::find($kontrakIds[0]);
+            $noRental = $kontrak->no_rental ?? null;
+        }
+        
+        // Priority 2: Ambil dari Penawaran (fallback jika kontrak belum ada)
+        if (!$noRental && !empty($penawaranIds)) {
+            $penawaran = \App\Models\InvPenawaran::find($penawaranIds[0]);
+            $noRental = $penawaran->no_rental ?? null;
+        }
+        
+        $validated['no_rental'] = $noRental;
         $validated['invoice_no'] = $this->generateInvoiceNo();
 
         $removeBg = new RemoveBgService();
@@ -560,6 +585,41 @@ class InvoicesController extends Controller
             $postBB->setAccessible(true);
             $postBB->invoke($paymentsController, $payment);
 
+            // ✅ Sync payment to Rental/Booking (UPDATE: gunakan subtotal tanpa PPN/PPH)
+            if (!empty($inv->no_rental)) {
+                $booking = \App\Models\Booking::where('no_rental', $inv->no_rental)->first();
+                if ($booking) {
+                    // Update booking DP dengan total payment yang sudah dibayar
+                    // PENTING: Gunakan subtotal invoice (tanpa PPN/PPH) untuk sync ke rental/booking
+                    $totalPaidSubtotal = 0;
+                    
+                    $allInvoices = \App\Models\Invoice::where('no_rental', $inv->no_rental)->get();
+                    foreach ($allInvoices as $invoice) {
+                        $totalPaidForInvoice = \App\Models\InvoicePayment::where('invoice_id', $invoice->id)
+                            ->where('status', 'Verified')
+                            ->sum('amount');
+                        
+                        // Convert payment (dengan PPN/PPH) ke subtotal (tanpa PPN/PPH)
+                        // Formula: subtotal = paid / (1 + ppn%) * (1 - pph%)
+                        // Simplified: subtotal ≈ paid / (1 + (ppn - pph) / 100)
+                        $invoiceSubtotal = $invoice->getSubtotalForRental();
+                        $invoiceGrandTotal = $invoice->computeTotal();
+                        
+                        if ($invoiceGrandTotal > 0) {
+                            // Proporsi: payment terhadap grand total, lalu apply ke subtotal
+                            $paymentSubtotal = round(($totalPaidForInvoice / $invoiceGrandTotal) * $invoiceSubtotal);
+                            $totalPaidSubtotal += $paymentSubtotal;
+                        }
+                    }
+                    
+                    $booking->nominal_dp = $totalPaidSubtotal;
+                    $booking->save();
+                    
+                    // Distribute ke semua rental (equal split)
+                    $booking->distributeDpToRentals();
+                }
+            }
+
             \DB::commit();
 
             return redirect()
@@ -644,6 +704,11 @@ class InvoicesController extends Controller
             'ppn'   => 'nullable|numeric',
             'pph'   => 'nullable|numeric',
             'total' => 'nullable|numeric',
+            
+            // Field rekening PPN (nullable)
+            'nama_bank_ppn'    => 'nullable|string|max:255',
+            'no_rekening_ppn'  => 'nullable|string|max:255',
+            'nama_pemilik_ppn' => 'nullable|string|max:255',
         ]);
 
         // Filter nilai kosong dari array relasi
@@ -856,6 +921,60 @@ class InvoicesController extends Controller
     {
         $invoice = Invoice::with(['periodes.remaks', 'kendaraan', 'kendaraans', 'penawaran.items', 'kontrak', 'penawarans', 'kontraks'])->findOrFail($id);
         $setting = Setting::first();
+        
+        // DEBUG: Log invoice details
+        \Log::info("Invoice ID: {$id}, Customer: {$invoice->customer_name}");
+        
+        // Cari rental terkait dengan prioritas:
+        // 1. Match kendaraan_id yang sama dengan invoice
+        // 2. Match customer_name
+        // 3. Rental terbaru yang aktif/selesai
+        $rental = null;
+        
+        // Kumpulkan kendaraan_ids dari invoice
+        $kendaraanIds = [];
+        if ($invoice->kendaraan_id) {
+            $kendaraanIds[] = $invoice->kendaraan_id;
+        }
+        foreach ($invoice->kendaraans as $kendaraan) {
+            $kendaraanIds[] = $kendaraan->id;
+        }
+        $kendaraanIds = array_unique($kendaraanIds);
+        
+        if (!empty($kendaraanIds) && $invoice->customer_name) {
+            // Prioritas 1: Match kendaraan + customer
+            $rental = \App\Models\Rental::with('member', 'kendaraan', 'sopir')
+                ->whereHas('member', function($q) use ($invoice) {
+                    $q->where('nama_pelanggan', $invoice->customer_name);
+                })
+                ->whereIn('kendaraan_id', $kendaraanIds)
+                ->whereIn('status', ['aktif', 'selesai', 'booking'])
+                ->orderByRaw("FIELD(status, 'aktif', 'selesai', 'booking')")
+                ->orderBy('id', 'desc')
+                ->first();
+        }
+        
+        // Fallback: hanya match customer (seperti kode lama)
+        if (!$rental && $invoice->customer_name) {
+            $rental = \App\Models\Rental::with('member', 'kendaraan', 'sopir')
+                ->whereHas('member', function($q) use ($invoice) {
+                    $q->where('nama_pelanggan', $invoice->customer_name);
+                })
+                ->whereIn('status', ['aktif', 'selesai', 'booking'])
+                ->orderBy('id', 'desc')
+                ->first();
+        }
+        
+        // DEBUG: Log rental details
+        if ($rental) {
+            \Log::info("Rental found - ID: {$rental->id}, Status: {$rental->status}, Driver: " . ($rental->nama_driver ?? 'NULL') . ", Biaya Driver: " . ($rental->biaya_driver ?? 0));
+            \Log::info("Zona: " . ($rental->harga_zona ?? 0) . ", Akomodasi: " . ($rental->harga_akomodasi ?? 0));
+            \Log::info("Uang Makan: " . ($rental->uang_makan ?? 0) . ", Bensin: " . ($rental->biaya_bensin ?? 0));
+            \Log::info("Tol: " . ($rental->biaya_toll ?? 0) . ", Parkir: " . ($rental->biaya_parkir ?? 0));
+        } else {
+            \Log::warning("Rental NOT found for customer: {$invoice->customer_name}, Kendaraan IDs: " . implode(',', $kendaraanIds));
+        }
+
 
         // Ambil hanya periode PERTAMA dari invoice ini untuk ditampilkan di PDF
         $periodeUntukPdf = $invoice->periodes->sortBy('periode_awal')->first();
@@ -953,6 +1072,7 @@ class InvoicesController extends Controller
 
         $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('admin.invoice.print', [
             'invoice'        => $invoice,
+            'rental'         => $rental, // Pass rental untuk ambil biaya sopir
             'setting'        => $setting,
             'ppn_pct'        => $ppnPct,
             'pph_pct'        => $pphPct,

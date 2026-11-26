@@ -129,17 +129,63 @@
 
             {{-- REMAKS --}}
             <td class="l">
+                {{-- DEBUG: ALWAYS SHOW - Moved outside conditional --}}
+                <span style="color:#ff0000;font-size:10pt;font-weight:bold;">
+                    [DEBUG: Rental {{ isset($rental) ? 'FOUND ID='.$rental->id : 'NOT FOUND' }}]
+                </span>
+                @if(isset($rental) && $rental)
+                    <br><span style="color:#ff0000;font-size:9pt;">
+                        Driver={{ $rental->nama_driver ?? 'NULL' }}, BiayaDriver={{ $rental->biaya_driver ?? 0 }}
+                    </span>
+                    <br><span style="color:#ff0000;font-size:9pt;">
+                        Zona={{ $rental->harga_zona ?? 0 }}, Bensin={{ $rental->biaya_bensin ?? 0 }}, Tol={{ $rental->biaya_toll ?? 0 }}
+                    </span>
+                @endif
+                <br><br>
+                
                 @if($remakList->isEmpty())
                     <span style="color:#888;font-style:italic;">
                         Belum ada remaks
                     </span>
                 @else
                     @foreach($remakList as $item)
-                        {!! nl2br(e($item->remaks)) !!}
+                        @php
+                            // Parse remaks untuk format 2 baris: Sewa Mobil [Merk]\nNopol [Nopol]
+                            $remarksText = $item->remaks;
+                            if (preg_match('/^(.+?)\s+([A-Z\s]+\d+\s+[A-Z]+)$/i', $remarksText, $matches)) {
+                                // Format: "Merk Nopol" → "Sewa Mobil Merk\nNopol Nopol"
+                                $merk = trim($matches[1]);
+                                $nopol = trim($matches[2]);
+                                $remarksText = "Sewa Mobil {$merk}\nNopol {$nopol}";
+                            }
+                        @endphp
+                        {!! nl2br(e($remarksText)) !!}
                         @if(!$loop->last)
                             <br>
                         @endif
                     @endforeach
+                    
+                    {{-- Tambahkan biaya sopir jika ada rental data --}}
+                    @if(isset($rental) && $rental && ($rental->nama_driver || ($rental->biaya_driver ?? 0) > 0))
+                        @if(($rental->harga_zona ?? 0) > 0)
+                            <br>Biaya Zona
+                        @endif
+                        @if(($rental->harga_akomodasi ?? 0) > 0)
+                            <br>Biaya Akomodasi
+                        @endif
+                        @if(($rental->uang_makan ?? 0) > 0)
+                            <br>Biaya Uang Makan
+                        @endif
+                        @if(($rental->biaya_bensin ?? 0) > 0)
+                            <br>Biaya Bensin
+                        @endif
+                        @if(($rental->biaya_toll ?? 0) > 0)
+                            <br>Biaya Tol
+                        @endif
+                        @if(($rental->biaya_parkir ?? 0) > 0)
+                            <br>Biaya Parkir
+                        @endif
+                    @endif
                 @endif
             </td>
 
@@ -152,6 +198,28 @@
                         {{ $item->qty ?? 1 }}
                         @if(!$loop->last)<br>@endif
                     @endforeach
+                    
+                    {{-- QTY untuk biaya sopir --}}
+                    @if(isset($rental) && $rental && ($rental->nama_driver || ($rental->biaya_driver ?? 0) > 0))
+                        @if(($rental->harga_zona ?? 0) > 0)
+                            <br>1
+                        @endif
+                        @if(($rental->harga_akomodasi ?? 0) > 0)
+                            <br>1
+                        @endif
+                        @if(($rental->uang_makan ?? 0) > 0)
+                            <br>1
+                        @endif
+                        @if(($rental->biaya_bensin ?? 0) > 0)
+                            <br>1
+                        @endif
+                        @if(($rental->biaya_toll ?? 0) > 0)
+                            <br>1
+                        @endif
+                        @if(($rental->biaya_parkir ?? 0) > 0)
+                            <br>1
+                        @endif
+                    @endif
                 @endif
             </td>
 
@@ -164,6 +232,28 @@
                         Rp&nbsp;{{ number_format($item->price ?? 0, 0, ',', '.') }}
                         @if(!$loop->last)<br>@endif
                     @endforeach
+                    
+                    {{-- Price untuk biaya sopir (tampilkan harga aktual) --}}
+                    @if(isset($rental) && $rental && ($rental->nama_driver || ($rental->biaya_driver ?? 0) > 0))
+                        @if(($rental->harga_zona ?? 0) > 0)
+                            <br>Rp&nbsp;{{ number_format($rental->harga_zona, 0, ',', '.') }}
+                        @endif
+                        @if(($rental->harga_akomodasi ?? 0) > 0)
+                            <br>Rp&nbsp;{{ number_format($rental->harga_akomodasi, 0, ',', '.') }}
+                        @endif
+                        @if(($rental->uang_makan ?? 0) > 0)
+                            <br>Rp&nbsp;{{ number_format($rental->uang_makan, 0, ',', '.') }}
+                        @endif
+                        @if(($rental->biaya_bensin ?? 0) > 0)
+                            <br>Rp&nbsp;{{ number_format($rental->biaya_bensin, 0, ',', '.') }}
+                        @endif
+                        @if(($rental->biaya_toll ?? 0) > 0)
+                            <br>Rp&nbsp;{{ number_format($rental->biaya_toll, 0, ',', '.') }}
+                        @endif
+                        @if(($rental->biaya_parkir ?? 0) > 0)
+                            <br>Rp&nbsp;{{ number_format($rental->biaya_parkir, 0, ',', '.') }}
+                        @endif
+                    @endif
                 @endif
             </td>
 
@@ -180,6 +270,34 @@
                         Rp&nbsp;{{ number_format($itemTotal, 0, ',', '.') }}
                         @if(!$loop->last)<br>@endif
                     @endforeach
+                    
+                    {{-- Sub Total untuk biaya sopir --}}
+                    @if(isset($rental) && $rental && ($rental->nama_driver || ($rental->biaya_driver ?? 0) > 0))
+                        @if(($rental->harga_zona ?? 0) > 0)
+                            @php $subTotal += $rental->harga_zona; @endphp
+                            <br>Rp&nbsp;{{ number_format($rental->harga_zona, 0, ',', '.') }}
+                        @endif
+                        @if(($rental->harga_akomodasi ?? 0) > 0)
+                            @php $subTotal += $rental->harga_akomodasi; @endphp
+                            <br>Rp&nbsp;{{ number_format($rental->harga_akomodasi, 0, ',', '.') }}
+                        @endif
+                        @if(($rental->uang_makan ?? 0) > 0)
+                            @php $subTotal += $rental->uang_makan; @endphp
+                            <br>Rp&nbsp;{{ number_format($rental->uang_makan, 0, ',', '.') }}
+                        @endif
+                        @if(($rental->biaya_bensin ?? 0) > 0)
+                            @php $subTotal += $rental->biaya_bensin; @endphp
+                            <br>Rp&nbsp;{{ number_format($rental->biaya_bensin, 0, ',', '.') }}
+                        @endif
+                        @if(($rental->biaya_toll ?? 0) > 0)
+                            @php $subTotal += $rental->biaya_toll; @endphp
+                            <br>Rp&nbsp;{{ number_format($rental->biaya_toll, 0, ',', '.') }}
+                        @endif
+                        @if(($rental->biaya_parkir ?? 0) > 0)
+                            @php $subTotal += $rental->biaya_parkir; @endphp
+                            <br>Rp&nbsp;{{ number_format($rental->biaya_parkir, 0, ',', '.') }}
+                        @endif
+                    @endif
                 @endif
             </td>
         </tr>

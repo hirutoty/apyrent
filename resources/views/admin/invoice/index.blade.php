@@ -233,6 +233,7 @@
                                         data-kendaraan_id="{{ $inv->kendaraan_id }}" data-satuan="{{ $inv->satuan }}"
                                         data-pengirim="{{ $inv->pengirim }}" data-ppn="{{ $inv->ppn }}"
                                         data-pph="{{ $inv->pph }}" data-total="{{ $inv->total }}"
+                                        data-nama_bank_ppn="{{ $inv->nama_bank_ppn }}" data-no_rekening_ppn="{{ $inv->no_rekening_ppn }}" data-nama_pemilik_ppn="{{ $inv->nama_pemilik_ppn }}"
                                         data-status="{{ $inv->status }}" data-payment_status="{{ $inv->payment_status }}"
                                         data-staff="{{ $inv->staff }}" data-name_staff="{{ $inv->name_staff }}"
                                         data-direktur="{{ $inv->direktur }}" data-name_direktur="{{ $inv->name_direktur }}"
@@ -416,7 +417,7 @@
                                 <div class="relative">
                                     <input type="number" step="0.01" name="ppn" id="tambah_ppn" min="0"
                                         value="{{ old('ppn', $setting->ppn_default ?? 0) }}"
-                                        oninput="recalcTambahTotal()"
+                                        oninput="recalcTambahTotal(); togglePpnRekeningSection()"
                                         class="w-full border border-gray-200 rounded-lg px-3 py-2 pr-7 text-sm focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-400">
                                     <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-400">%</span>
                                 </div>
@@ -446,10 +447,45 @@
                                     readonly
                                     class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm bg-gray-50 text-gray-500 cursor-not-allowed focus:outline-none">
                                 <p id="tambah_periode_info" class="mt-1 text-xs text-indigo-500 font-medium hidden"></p>
-                                <p class="mt-1 text-xs text-blue-500 flex items-center gap-1">
+                                <!-- <p class="mt-1 text-xs text-blue-500 flex items-center gap-1">
                                     <i class="fa fa-info-circle"></i>
                                     Sudah termasuk PPN {{ $setting->ppn_default ?? 0 }}%
-                                </p>
+                                </p> -->
+                            </div>
+                        </div>
+
+                        {{-- SECTION REKENING PPN (Muncul jika PPN > 0) --}}
+                        <div id="ppn_rekening_section" class="mt-4 bg-green-50 border border-green-200 rounded-xl p-4 hidden">
+                            <div class="flex items-center gap-2 mb-3">
+                                <i class="fa fa-university text-green-600"></i>
+                                <h4 class="text-xs font-semibold text-green-700 uppercase tracking-wide">Rekening PPN</h4>
+                                <span class="text-xs text-gray-500 font-normal">(Data rekening untuk pembayaran PPN)</span>
+                            </div>
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                <div>
+                                    <label class="block text-xs font-semibold text-gray-600 mb-1.5">
+                                        Nama Bank <span class="text-gray-400 font-normal">(opsional)</span>
+                                    </label>
+                                    <input type="text" name="nama_bank_ppn" id="tambah_nama_bank_ppn" placeholder="Contoh: BCA, Mandiri, BNI"
+                                        class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-100 focus:border-green-400"
+                                        value="{{ old('nama_bank_ppn') }}">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-gray-600 mb-1.5">
+                                        No. Rekening <span class="text-gray-400 font-normal">(opsional)</span>
+                                    </label>
+                                    <input type="text" name="no_rekening_ppn" id="tambah_no_rekening_ppn" placeholder="Nomor rekening"
+                                        class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-100 focus:border-green-400"
+                                        value="{{ old('no_rekening_ppn') }}">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-gray-600 mb-1.5">
+                                        Nama Pemilik <span class="text-gray-400 font-normal">(opsional)</span>
+                                    </label>
+                                    <input type="text" name="nama_pemilik_ppn" id="tambah_nama_pemilik_ppn" placeholder="Nama pemilik rekening"
+                                        class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-100 focus:border-green-400"
+                                        value="{{ old('nama_pemilik_ppn') }}">
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -1020,13 +1056,14 @@
                             <div>
                                 <label class="block text-xs font-semibold text-gray-600 mb-1.5">PPN (%)</label>
                                 <input id="edit_ppn" type="number" step="0.01" name="ppn" min="0"
-                                    oninput="recalcEditTotal()"
+                                    oninput="recalcEditTotal(); toggleEditPpnRekeningSection()"
                                     class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-400" value="{{ old('ppn') }}">
                             </div>
                             <div>
                                 <label class="block text-xs font-semibold text-gray-600 mb-1.5">PPH (%) <span class="text-gray-400 font-normal">— opsional</span></label>
                                 <input id="edit_pph" type="number" step="0.01" name="pph" min="0"
                                     placeholder="0"
+                                    oninput="recalcEditTotal()"
                                     class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-400" value="{{ old('pph') }}">
                             </div>
                             <div>
@@ -1040,6 +1077,34 @@
                                     <i class="fa fa-info-circle"></i>
                                     Sudah termasuk PPN {{ $setting->ppn_default ?? 0 }}%
                                 </p>
+                            </div>
+                        </div>
+
+                        {{-- SECTION REKENING PPN (Muncul jika PPN > 0) --}}
+                        <div id="edit_ppn_rekening_section" class="mt-4 {{ old('ppn', 0) > 0 ? '' : 'hidden' }}">
+                            <div class="bg-blue-50 border border-blue-200 rounded-xl p-4">
+                                <div class="flex items-center gap-2 mb-3">
+                                    <i class="fa fa-university text-blue-600 text-sm"></i>
+                                    <h4 class="text-xs font-bold text-blue-700 uppercase">Rekening PPN</h4>
+                                    <span class="text-[10px] text-blue-500 italic">— opsional</span>
+                                </div>
+                                <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                                    <div>
+                                        <label class="block text-xs font-semibold text-gray-600 mb-1.5">Nama Bank</label>
+                                        <input type="text" name="nama_bank_ppn" id="edit_nama_bank_ppn" placeholder="Contoh: BCA, Mandiri, BNI"
+                                            class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-400" value="{{ old('nama_bank_ppn') }}">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-semibold text-gray-600 mb-1.5">No. Rekening</label>
+                                        <input type="text" name="no_rekening_ppn" id="edit_no_rekening_ppn" placeholder="Nomor rekening"
+                                            class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-400" value="{{ old('no_rekening_ppn') }}">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-semibold text-gray-600 mb-1.5">Nama Pemilik</label>
+                                        <input type="text" name="nama_pemilik_ppn" id="edit_nama_pemilik_ppn" placeholder="Nama pemilik rekening"
+                                            class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-400" value="{{ old('nama_pemilik_ppn') }}">
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -1288,6 +1353,23 @@
             return d.toLocaleDateString('id-ID', { day:'2-digit', month:'long', year:'numeric' });
         }
 
+        // Toggle PPN Rekening Section (muncul jika PPN > 0)
+        function togglePpnRekeningSection() {
+            const ppnValue = parseFloat(document.getElementById('tambah_ppn')?.value) || 0;
+            const section = document.getElementById('ppn_rekening_section');
+            if (!section) return;
+            
+            if (ppnValue > 0) {
+                section.classList.remove('hidden');
+            } else {
+                section.classList.add('hidden');
+                // Reset field values when hidden
+                document.getElementById('tambah_nama_bank_ppn').value = '';
+                document.getElementById('tambah_no_rekening_ppn').value = '';
+                document.getElementById('tambah_nama_pemilik_ppn').value = '';
+            }
+        }
+
         function recalcTambahTotal() {
             const ppnPct = parseFloat(document.getElementById('tambah_ppn')?.value) || 0;
 
@@ -1321,11 +1403,30 @@
             if (totalEl) totalEl.value = grand;
         }
 
+        function toggleEditPpnRekeningSection() {
+            const ppnValue = parseFloat(document.getElementById('edit_ppn')?.value) || 0;
+            const section = document.getElementById('edit_ppn_rekening_section');
+            if (!section) return;
+            
+            if (ppnValue > 0) {
+                section.classList.remove('hidden');
+            } else {
+                section.classList.add('hidden');
+            }
+        }
+
         function recalcEditTotal() {
             const ppnPct = parseFloat(document.getElementById('edit_ppn')?.value) || 0;
+            const pphPct = parseFloat(document.getElementById('edit_pph')?.value) || 0;
             const base   = parseFloat(window._editSubTotalBase || 0);
+            
+            // Hitung PPN
             const ppnNom = Math.round(base * ppnPct / 100);
-            const grand  = base + ppnNom;
+            const afterPpn = base + ppnNom;
+            
+            // Hitung PPH (dari subtotal + PPN)
+            const pphNom = Math.round(afterPpn * pphPct / 100);
+            const grand  = afterPpn - pphNom;
 
             const totalEl = document.getElementById('edit_total');
             if (totalEl) totalEl.value = grand;
@@ -1726,6 +1827,9 @@
             window.openModal = openModal;
             window.closeModal = closeModal;
 
+            // Init toggle PPN rekening section on page load
+            togglePpnRekeningSection();
+
             function setVal(id, value) {
                 const el = document.getElementById(id);
                 if (el) el.value = value ?? '';
@@ -1823,23 +1927,34 @@
                     sisaLbl.className   = 'font-semibold ' + (sisa > 0 ? 'text-red-600' : 'text-green-600');
                 }
 
+                // Update hidden fields (selalu ada)
+                if (statusHid && payHid) {
+                    if (total <= 0 || dibayar <= 0) {
+                        statusHid.value = 'draft';
+                        payHid.value    = 'unpaid';
+                    } else if (sisa <= 0) {
+                        statusHid.value = 'lunas';
+                        payHid.value    = 'paid';
+                    } else {
+                        statusHid.value = 'partial';
+                        payHid.value    = 'unpaid';
+                    }
+                }
+
+                // Update display elements (tidak selalu ada di UI)
+                if (!statusEl || !payEl) return;
+
                 if (total <= 0 || dibayar <= 0) {
-                    statusHid.value = 'draft';
-                    payHid.value    = 'unpaid';
                     statusEl.className   = 'inline-flex items-center px-3 py-2 rounded-lg text-xs font-semibold bg-gray-100 text-gray-500 w-full';
                     statusEl.textContent = 'Draft (belum ada pembayaran)';
                     payEl.className   = 'inline-flex items-center px-3 py-2 rounded-lg text-xs font-semibold bg-red-100 text-red-700 w-full';
                     payEl.textContent = 'Unpaid';
                 } else if (sisa <= 0) {
-                    statusHid.value = 'lunas';
-                    payHid.value    = 'paid';
                     statusEl.className   = 'inline-flex items-center px-3 py-2 rounded-lg text-xs font-semibold bg-green-100 text-green-700 w-full';
                     statusEl.textContent = 'Lunas';
                     payEl.className   = 'inline-flex items-center px-3 py-2 rounded-lg text-xs font-semibold bg-green-100 text-green-700 w-full';
                     payEl.textContent = 'Paid';
                 } else {
-                    statusHid.value = 'partial';
-                    payHid.value    = 'unpaid';
                     statusEl.className   = 'inline-flex items-center px-3 py-2 rounded-lg text-xs font-semibold bg-yellow-100 text-yellow-700 w-full';
                     statusEl.textContent = 'Partial (' + fmtRp(sisa) + ' belum terbayar)';
                     payEl.className   = 'inline-flex items-center px-3 py-2 rounded-lg text-xs font-semibold bg-yellow-100 text-yellow-700 w-full';
@@ -2105,6 +2220,12 @@
                     setVal('edit_ppn', d.ppn ?? 0);
                     setVal('edit_pph', d.pph ?? 0);
 
+                    // Rekening PPN
+                    setVal('edit_nama_bank_ppn', d.nama_bank_ppn ?? '');
+                    setVal('edit_no_rekening_ppn', d.no_rekening_ppn ?? '');
+                    setVal('edit_nama_pemilik_ppn', d.nama_pemilik_ppn ?? '');
+                    toggleEditPpnRekeningSection(); // Show/hide section based on PPN value
+
                     // Hitung kembali subtotal dari grand total tersimpan
                     // subtotal = total / (1 + ppn/100)
                     const editPpnPct = parseFloat(d.ppn) || 0;
@@ -2345,7 +2466,7 @@
             if (label) label.textContent = '(akan dibuat setelah simpan)';
 
             // Auto-populate _lokalPeriodes dari rental_details kontrak
-            // Setiap entry = 1 periode bulan, semua kendaraan jadi remaks per periode
+            // Backend sudah generate periode per bulan yang benar, langsung pakai saja
             const rentalDetails = window._tambahRentalDetails || [];
             if (rentalDetails.length > 0 && window._lokalPeriodes.length === 0) {
                 window._lokalPeriodes = rentalDetails
@@ -2363,9 +2484,10 @@
                                 price: entry.biaya_driver,
                             });
                         }
+                        // Langsung pakai tanggal dari backend — sudah benar per bulan full
                         return {
-                            awal:   entry.tanggal_mulai,
-                            akhir:  entry.tanggal_selesai || entry.tanggal_mulai,
+                            awal:   entry.tanggal_mulai,    // 2026-11-24, 2026-12-24, ...
+                            akhir:  entry.tanggal_selesai,  // 2026-12-23, 2027-01-23, ... (full month)
                             remaks: remaks,
                         };
                     });

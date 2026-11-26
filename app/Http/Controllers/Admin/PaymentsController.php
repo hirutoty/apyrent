@@ -44,7 +44,7 @@ class PaymentsController extends Controller
                 'periodes',
                 'payments as verified_count' => fn($q) => $q->where('status', 'Verified'),
             ])
-            ->orderBy('invoice_no')
+            ->latest('id') // Data terbaru di atas
             ->get()
             ->map(function ($inv) {
                 $totalPeriode  = $inv->periodes_count ?? 0;
@@ -56,6 +56,12 @@ class PaymentsController extends Controller
                 $hargaPerPeriode = ($totalPeriode > 0)
                     ? round((float) $inv->total / $totalPeriode)
                     : (float) $inv->total;
+
+                // Hitung sisa yang belum dibayar (total - sudah dibayar verified)
+                $totalPaid = $inv->payments()
+                    ->where('status', 'Verified')
+                    ->sum('amount');
+                $sisaAmount = max(0, (float) $inv->total - (float) $totalPaid);
 
                 // periode berikutnya (index = jumlah yang sudah dibayar)
                 $nextPeriode = $inv->periodes
@@ -69,6 +75,7 @@ class PaymentsController extends Controller
                     'sisa'           => $sisa,
                     'next_no'        => $nextNo,
                     'harga'          => $hargaPerPeriode,
+                    'sisa_amount'    => $sisaAmount,  // Tambah field sisa amount (Rp)
                     'awal'           => $nextPeriode?->periode_awal?->format('Y-m-d'),
                     'akhir'          => $nextPeriode?->periode_akhir?->format('Y-m-d'),
                     'awal_fmt'       => $nextPeriode?->periode_awal?->translatedFormat('d M Y')
@@ -77,7 +84,12 @@ class PaymentsController extends Controller
                                         ?? $nextPeriode?->periode_akhir?->format('d M Y'),
                 ];
                 return $inv;
-            });
+            })
+            ->filter(function ($inv) {
+                // Filter: hanya tampilkan invoice yang belum lunas (sisa > 0)
+                return $inv->_pi['sisa'] > 0;
+            })
+            ->values(); // Reset keys setelah filter
 
         // Stats dari seluruh database (tidak terpengaruh pagination)
         $stats = [
@@ -539,11 +551,7 @@ class PaymentsController extends Controller
 
             $remaining = $invoiceTotal - (float) $alreadyPaid;
 
-            if ((float) $request->amount > $remaining + 0.01) {
-                return back()
-                    ->withInput()
-                    ->with('error', 'Jumlah pembayaran melebihi sisa tagihan. Sisa tagihan: ' . number_format(max(0, $remaining), 0, ',', '.'));
-            }
+            // Validasi sisa tagihan dihapus - allow overpayment
         }
 
         DB::beginTransaction();
@@ -628,7 +636,12 @@ class PaymentsController extends Controller
         $payment = InvoicePayment::findOrFail($id);
 
         if ($request->ajax() || $request->wantsJson()) {
-            return response()->json($payment);
+            // Format payment_date ke Y-m-d untuk input type="date"
+            $data = $payment->toArray();
+            if (isset($data['payment_date'])) {
+                $data['payment_date'] = \Carbon\Carbon::parse($data['payment_date'])->format('Y-m-d');
+            }
+            return response()->json($data);
         }
 
         $invoices = Invoice::orderBy('invoice_no')->get();
@@ -673,11 +686,7 @@ class PaymentsController extends Controller
 
             $remaining = $invoiceTotal - (float) $alreadyPaid;
 
-            if ((float) $request->amount > $remaining + 0.01) {
-                return back()
-                    ->withInput()
-                    ->with('error', 'Jumlah pembayaran melebihi sisa tagihan. Sisa tagihan: ' . number_format(max(0, $remaining), 0, ',', '.'));
-            }
+            // Validasi sisa tagihan dihapus - allow overpayment
         }
 
         DB::beginTransaction();

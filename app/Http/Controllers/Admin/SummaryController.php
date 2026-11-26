@@ -81,10 +81,14 @@ class SummaryController extends Controller
                 $totalPeriode = $items->count();
             }
 
-            // Hitung total kontrak sesungguhnya dari penawaran items × durasi per item
-            // Setiap item punya durasi sendiri (Mobil A 12 bulan, Mobil B 1 bulan)
-            $grandTotalKontrak = 0.0;
-            if ($kontrak) {
+            // ─────────────────────────────────────────────────────────────────
+            // HITUNG GRAND TOTAL KONTRAK
+            // ─────────────────────────────────────────────────────────────────
+            // PRIORITASKAN sum dari invoice yang sudah ada (lebih akurat)
+            $grandTotalKontrak = $items->sum('total_amount');
+            
+            // Jika summary kosong (belum ada invoice), baru hitung dari penawaran sebagai fallback
+            if ($grandTotalKontrak <= 0 && $kontrak) {
                 $penawaran = $kontrak->penawaran;
                 if ($penawaran) {
                     if (! $penawaran->relationLoaded('items')) {
@@ -115,11 +119,6 @@ class SummaryController extends Controller
                     $ppnNom = round($subtotal * $ppnPct / 100);
                     $grandTotalKontrak = $subtotal + $ppnNom;
                 }
-            }
-
-            // Fallback: sum dari invoice yang sudah ada
-            if ($grandTotalKontrak <= 0) {
-                $grandTotalKontrak = $items->sum('total_amount');
             }
             $invoiceIds = $items->pluck('invoice_id')->filter()->values()->toArray();
             $paidInvoiceCount = \App\Models\InvoicePayment::whereIn('invoice_id', $invoiceIds)

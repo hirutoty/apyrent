@@ -37,6 +37,7 @@ class DatabaseSeeder extends Seeder
             // StnkHistorySeeder::class,        // Tambah: butuh Stnk & Kendaraan
             // DataKontrakSeeder::class,
             // DataLeasingSeeder::class,
+            TestRentalSeeder::class,          // Test: 3 kendaraan + 3 member + 3 jenis (harga 20000)
             // AnggaranProyekSeeder::class,
             // JenisAsuransiSeeder::class,
             // AsuransiSeeder::class,
@@ -53,6 +54,7 @@ class DatabaseSeeder extends Seeder
             // MemberSeeder::class,             // Tambah: standalone, tidak ada dependency
             // PelangganSeeder::class,
             // RentalSeeder::class,
+            SopirSeeder::class,              // Tambah: Data Sopir
             // // KeuanganSeeder::class,
             // HutangVendorSeeder::class,
             // BupotSeeder::class,

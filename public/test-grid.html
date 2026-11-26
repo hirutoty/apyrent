@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Grid Layout</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="p-8 bg-gray-50">
+    <h1 class="text-2xl font-bold mb-4">Test Grid Layout - Resize browser to 1024px+ width</h1>
+    
+    <div class="bg-white p-4 mb-4 rounded">
+        <p class="text-sm">Current screen width: <span id="width" class="font-bold"></span>px</p>
+        <p class="text-sm mt-1">Grid should be 3 columns when width ≥ 1024px</p>
+    </div>
+    
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 border-4 border-blue-500 p-4">
+        <div class="lg:col-span-2 bg-green-100 border-2 border-green-500 p-4 rounded">
+            <h2 class="font-bold">LEFT COLUMN (lg:col-span-2)</h2>
+            <p>This should take 2/3 width on large screens</p>
+            <p class="text-xs mt-2 text-gray-600">Content here...</p>
+        </div>
+        
+        <div class="bg-red-100 border-2 border-red-500 p-4 rounded space-y-4">
+            <h2 class="font-bold">RIGHT COLUMN</h2>
+            <p>This should take 1/3 width on large screens</p>
+            <div class="bg-white p-3 rounded">Box 1</div>
+            <div class="bg-white p-3 rounded">Box 2</div>
+            <div class="bg-white p-3 rounded">Box 3</div>
+        </div>
+    </div>
+    
+    <script>
+        function updateWidth() {
+            document.getElementById('width').textContent = window.innerWidth;
+        }
+        updateWidth();
+        window.addEventListener('resize', updateWidth);
+    </script>
+</body>
+</html>

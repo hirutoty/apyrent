@@ -1,4 +1,8 @@
 <!doctype html>
+<!-- ============================================ -->
+<!-- UPDATED v3.0 - INVOICE RENTAL WITH DRIVER COSTS -->
+<!-- Last Modified: 2026-11-16 -->
+<!-- ============================================ -->
 <html lang="id">
 <head>
   <meta charset="utf-8">
@@ -90,21 +94,15 @@
 <div class="paper">
 
   {{-- ============ HEADER ============ --}}
-  <div style="position:relative; margin-bottom:8px; min-height:90px;">
-    @if(!empty($logoSrc))
-      <img src="{{ $logoSrc }}" style="position:absolute; top:0; left:0; height:110px; max-width:260px; z-index:0; opacity:1;" alt="Logo">
-    @endif
-    <div style="position:relative; z-index:1; text-align:center; padding-top:4px;">
-      <div style="font-size:18pt; font-weight:bold; letter-spacing:3px; border-bottom:2.5px solid #000; display:inline-block; padding-bottom:3px;">INVOICE</div>
-      <div style="font-size:11pt; margin-top:5px;">No. INV-RENTAL-{{ str_pad($rental->id, 4, '0', STR_PAD_LEFT) }}</div>
-    </div>
+  <div style="text-align:center; margin-bottom:20px;">
+    <div style="font-size:18pt; font-weight:bold; letter-spacing:3px; border-bottom:2.5px solid #000; display:inline-block; padding-bottom:3px;">INVOICE</div>
+    <div style="font-size:11pt; margin-top:5px;">No. INV-RENTAL-{{ str_pad($rental->id, 4, '0', STR_PAD_LEFT) }}</div>
   </div>
 
   {{-- ============ CUSTOMER INFO ============ --}}
   @php
-    $kendaraanList = $rental->kendaraan
-        ? ($rental->kendaraan->merk . ' ' . $rental->kendaraan->nopol)
-        : '-';
+    $kendaraanMerk = $rental->kendaraan ? $rental->kendaraan->merk : '-';
+    $kendaraanNopol = $rental->kendaraan ? $rental->kendaraan->nopol : '';
   @endphp
 
   <table class="info-table">
@@ -113,7 +111,7 @@
     <tr><td class="lbl">Alamat</td><td class="sep">:</td><td>{{ $rental->member->alamat ?? '-' }}</td></tr>
     <tr><td class="lbl">Contact Person</td><td class="sep">:</td><td>{{ $rental->member->kontak_pelanggan ?? '-' }}</td></tr>
     <tr><td class="lbl">Telephone</td><td class="sep">:</td><td>{{ $rental->member->kontak_pelanggan ?? '-' }}</td></tr>
-    <tr><td class="lbl">Kendaraan</td><td class="sep">:</td><td>{{ $kendaraanList }}</td></tr>
+    <tr><td class="lbl">Kendaraan</td><td class="sep">:</td><td>{{ $kendaraanMerk }} {{ $kendaraanNopol }}</td></tr>
   </table>
 
   {{-- ============ INVOICE TABLE ============ --}}
@@ -122,9 +120,22 @@
 
     $durasi = null;
     $satuanLabel = '';
-    if ($rental->durasi_tahun)       { $durasi = $rental->durasi_tahun;  $satuanLabel = 'Tahun'; }
-    elseif ($rental->durasi_bulan)   { $durasi = $rental->durasi_bulan;  $satuanLabel = 'Bulan'; }
-    elseif ($rental->durasi_hari)    { $durasi = $rental->durasi_hari;   $satuanLabel = 'Hari'; }
+    $satuanSingkat = ''; // Untuk QTY column
+    if ($rental->durasi_tahun)       { 
+        $durasi = $rental->durasi_tahun;  
+        $satuanLabel = 'Tahun'; 
+        $satuanSingkat = 'Thn';
+    }
+    elseif ($rental->durasi_bulan)   { 
+        $durasi = $rental->durasi_bulan;  
+        $satuanLabel = 'Bulan'; 
+        $satuanSingkat = 'Bln';
+    }
+    elseif ($rental->durasi_hari)    { 
+        $durasi = $rental->durasi_hari;   
+        $satuanLabel = 'Hari'; 
+        $satuanSingkat = 'Hr';
+    }
 
     $periodeMulai = $rental->tanggal_mulai
         ? \Carbon\Carbon::parse($rental->tanggal_mulai)->translatedFormat('d F Y')
@@ -140,36 +151,92 @@
 
     // 1. Sewa kendaraan
     // Ambil harga sesuai satuan durasi
-    $hargaSatuan = 0;
+    $hargaPerSatuan = 0; // Harga PER satuan (hari/bulan/tahun)
     if ($rental->durasi_bulan) {
-        $hargaSatuan = (float) ($rental->kendaraan->harga_sewa_per_jam ?? 0); // Jam = Bulan (per kesepakatan)
+        $hargaPerSatuan = (float) ($rental->kendaraan->harga_sewa_per_jam ?? 0); // Jam = Bulan (per kesepakatan)
     } elseif ($rental->durasi_hari) {
-        $hargaSatuan = (float) ($rental->kendaraan->harga_sewa_per_hari ?? 0);
+        $hargaPerSatuan = (float) ($rental->kendaraan->harga_sewa_per_hari ?? 0);
     } elseif ($rental->durasi_tahun) {
         $hargaBulan = (float) ($rental->kendaraan->harga_sewa_per_jam ?? 0);
-        $hargaSatuan = $hargaBulan * 12; // Tahun = Bulan × 12
+        $hargaPerSatuan = $hargaBulan * 12; // Tahun = Bulan × 12
     }
     
     $biayaDasar   = (float) ($rental->biaya_dasar ?? 0);
     $subTotal    += $biayaDasar;
     $items[] = [
-        'remaks'   => 'Sewa Kendaraan: ' . $kendaraanList
-                      . ($durasi ? "\nDurasi: {$durasi} {$satuanLabel}" : ''),
-        'qty'      => 1,
-        'price'    => $hargaSatuan,
+        'remaks'   => "Sewa Mobil {$kendaraanMerk}\nNopol {$kendaraanNopol}",
+        'qty'      => $durasi . ' ' . $satuanSingkat, // Format: "4 Hr", "2 Bln", "1 Thn"
+        'price'    => $hargaPerSatuan,
         'subtotal' => $biayaDasar,
     ];
 
-    // 2. Driver (jika ada)
+    // 2. Driver (jika ada) - Setiap biaya jadi baris tersendiri, Car Rent kosong
     if ($rental->nama_driver || ($rental->biaya_driver ?? 0) > 0) {
-        $biayaDriver = (float) ($rental->biaya_driver ?? 0); // Sudah total dari database
-        $subTotal   += $biayaDriver;
-        $items[] = [
-            'remaks'   => 'Biaya Driver' . ($rental->nama_driver ? ': ' . $rental->nama_driver : ''),
-            'qty'      => 1, // QTY driver selalu 1
-            'price'    => $biayaDriver, // Total biaya driver
-            'subtotal' => $biayaDriver,
-        ];
+        // Zona
+        if (($rental->harga_zona ?? 0) > 0) {
+            $subTotal += $rental->harga_zona;
+            $items[] = [
+                'remaks'   => 'Zona',
+                'qty'      => 1,
+                'price'    => null, // Kosongkan Car Rent untuk biaya sopir
+                'subtotal' => $rental->harga_zona,
+            ];
+        }
+        
+        // Akomodasi
+        if (($rental->harga_akomodasi ?? 0) > 0) {
+            $subTotal += $rental->harga_akomodasi;
+            $items[] = [
+                'remaks'   => 'Akomodasi',
+                'qty'      => 1,
+                'price'    => null, // Kosongkan Car Rent
+                'subtotal' => $rental->harga_akomodasi,
+            ];
+        }
+        
+        // Uang Makan
+        if (($rental->uang_makan ?? 0) > 0) {
+            $subTotal += $rental->uang_makan;
+            $items[] = [
+                'remaks'   => 'Uang Makan',
+                'qty'      => 1,
+                'price'    => null, // Kosongkan Car Rent
+                'subtotal' => $rental->uang_makan,
+            ];
+        }
+        
+        // Bensin
+        if (($rental->biaya_bensin ?? 0) > 0) {
+            $subTotal += $rental->biaya_bensin;
+            $items[] = [
+                'remaks'   => 'Bensin',
+                'qty'      => 1,
+                'price'    => null, // Kosongkan Car Rent
+                'subtotal' => $rental->biaya_bensin,
+            ];
+        }
+        
+        // Tol
+        if (($rental->biaya_toll ?? 0) > 0) {
+            $subTotal += $rental->biaya_toll;
+            $items[] = [
+                'remaks'   => 'Tol',
+                'qty'      => 1,
+                'price'    => null, // Kosongkan Car Rent
+                'subtotal' => $rental->biaya_toll,
+            ];
+        }
+        
+        // Parkir
+        if (($rental->biaya_parkir ?? 0) > 0) {
+            $subTotal += $rental->biaya_parkir;
+            $items[] = [
+                'remaks'   => 'Parkir',
+                'qty'      => 1,
+                'price'    => null, // Kosongkan Car Rent
+                'subtotal' => $rental->biaya_parkir,
+            ];
+        }
     }
 
     // 3. Biaya tambahan (jika ada)
@@ -211,16 +278,22 @@
       @foreach($items as $i => $item)
         <tr>
           @if($i === 0)
-            <td class="c" rowspan="{{ count($items) }}" style="font-size:9.5pt; border:1px solid #000;">
-              {{ $periodeMulai }}
+            <td class="c" rowspan="{{ count($items) }}" style="font-size:9.5pt; border:1px solid #000; line-height:1.6;">
+              {{ $periodeMulai }}<br>
               @if($periodeAkhir !== $periodeMulai)
-                –<br>{{ $periodeAkhir }}
+                s/d<br>{{ $periodeAkhir }}
               @endif
             </td>
           @endif
           <td class="l" style="border:1px solid #000;">{!! nl2br(e($item['remaks'])) !!}</td>
           <td class="c" style="border:1px solid #000;">{{ $item['qty'] }}</td>
-          <td class="r" style="border:1px solid #000;">Rp &nbsp;{{ number_format($item['price'], 0, ',', '.') }}</td>
+          <td class="r" style="border:1px solid #000;">
+            @if($item['price'] !== null)
+              Rp &nbsp;{{ number_format($item['price'], 0, ',', '.') }}
+            @else
+              -
+            @endif
+          </td>
           <td class="r" style="border:1px solid #000;">Rp &nbsp;{{ number_format($item['subtotal'], 0, ',', '.') }}</td>
         </tr>
       @endforeach
@@ -298,9 +371,7 @@
           <div style="font-size:11pt;">Jakarta, {{ \Carbon\Carbon::now()->translatedFormat('d F Y') }}</div>
           <div style="font-size:11pt; margin-bottom:6px;">{{ $setting?->nama_perusahaan ?? '' }}</div>
           <div style="font-style:italic; font-size:11pt;">Prepared By,</div>
-          <div class="sign-spacer left">
-            <img style="position: absolute; opacity: 40%;" src="{{ $logoSrc }}" alt="Logo">
-          </div>
+          <div class="sign-spacer left"></div>
           <div class="" style="text-align:left;">Administrasi</div>
           <div class="sign-pos" style="text-align:left;">{{ $setting?->nama_perusahaan ?? '' }}</div>
         </td>
@@ -316,15 +387,7 @@
     </table>
   </div>
 
-  {{-- ============ FOOTER ============ --}}
-  <div class="footer-wrapper">
-    <div class="footer-co">{{ $setting?->nama_perusahaan ?? 'PT. ANUGERAH PANCA YOGA' }}</div>
-    <div class="footnote">
-      <div>Head Office : Kompl. Transkop No.16, Jl. Prof. Supomo SH. Pancoran, Jakarta 12870 Ph. (+62-21) 835 4565</div>
-      <div>Branch : Jl. Dr. Saharjo No.131, Jakarta 12860 Ph (+62-21) 8379 2927, 8378 17151 Fax (+62-21) 8379 2927</div>
-      <div>{{ $setting?->website ?? 'www.apy-rentacar.com' }}</div>
-    </div>
-  </div>
+  {{-- Footer removed as per request --}}
 
 </div>
 </body>

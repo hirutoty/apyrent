@@ -241,18 +241,15 @@
                                     }
                                 @endphp
                                 @if(!empty($attsNorm))
-                                    <button type="button"
-                                        onclick="openPaymentAttachment({{ $pay->id }})"
-                                        data-pay-id="{{ $pay->id }}"
-                                        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-blue-50 text-blue-600 hover:bg-blue-100 transition-colors">
-                                        <i class="bi bi-images text-sm"></i>
-                                        Lihat ({{ count($attsNorm) }})
-                                    </button>
-                                    {{-- Store attachment data safely in script tag --}}
-                                    <script>
-                                    window.__payAtts = window.__payAtts || {};
-                                    window.__payAtts[{{ $pay->id }}] = @json($attsNorm);
-                                    </script>
+                                    <div class="flex flex-col gap-1">
+                                        @foreach($attsNorm as $att)
+                                            <a href="{{ $att['path'] }}" target="_blank"
+                                                class="inline-flex items-center gap-1.5 text-xs text-blue-700 hover:underline max-w-[160px]">
+                                                <i class="fa fa-file text-xs flex-shrink-0"></i>
+                                                <span class="truncate">{{ $att['name'] }}</span>
+                                            </a>
+                                        @endforeach
+                                    </div>
                                 @else
                                     <span class="text-xs text-gray-400">—</span>
                                 @endif
@@ -341,7 +338,7 @@
                                     @php $pi = $inv->_pi; @endphp
                                     <option value="{{ $inv->id }}"
                                         data-total="{{ (int) $inv->total }}"
-                                        data-harga="{{ $pi['harga'] }}"
+                                        data-sisa-amount="{{ (int) $pi['sisa_amount'] }}"
                                         data-total-periode="{{ $pi['total_periode'] }}"
                                         data-verified="{{ $pi['verified'] }}"
                                         data-sisa="{{ $pi['sisa'] }}"
@@ -409,7 +406,7 @@
                                     placeholder="Pilih invoice terlebih dahulu"
                                     class="w-full border border-gray-200 rounded-lg pl-9 pr-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-400">
                             </div>
-                            <p class="mt-1 text-xs text-gray-400">Otomatis dari harga per periode. Bisa diedit.</p>
+                            <p class="mt-1 text-xs text-gray-400">Otomatis dari sisa yang belum dibayar. Bisa diedit.</p>
                         </div>
                         <div>
                             <label class="block text-xs font-semibold text-gray-600 mb-1.5">Status <span class="text-red-500">*</span></label>
@@ -730,12 +727,25 @@
         const verified     = parseInt(opt.dataset.verified     || 0);
         const sisa         = parseInt(opt.dataset.sisa         || 0);
         const nextNo       = parseInt(opt.dataset.nextNo       || 1);
-        const harga        = parseFloat(opt.dataset.harga      || opt.dataset.total || 0);
+        const totalInvoice = parseFloat(opt.dataset.total      || 0);
+        const sisaAmount   = parseFloat(opt.dataset.sisaAmount || 0); // Sisa Rp yang belum dibayar
         const awalFmt      = opt.dataset.awalFmt  || '';
         const akhirFmt     = opt.dataset.akhirFmt || '';
 
-        // Isi amount otomatis
-        document.getElementById('tambah_amount').value = harga > 0 ? Math.round(harga) : '';
+        // DEBUG: Tampilkan nilai di console
+        console.log('=== DEBUG PAYMENT AUTO-FILL ===');
+        console.log('Total Invoice:', totalInvoice);
+        console.log('Sisa Amount (belum dibayar):', sisaAmount);
+        console.log('data-sisa-amount dari HTML:', opt.dataset.sisaAmount);
+        
+        // Isi amount otomatis dengan SISA YANG BELUM DIBAYAR
+        // Fallback ke totalInvoice jika sisaAmount = 0
+        const amountToFill = sisaAmount > 0 ? sisaAmount : totalInvoice;
+        console.log('Amount yang akan diisi:', amountToFill);
+        
+        document.getElementById('tambah_amount').value = amountToFill > 0 ? Math.round(amountToFill) : '';
+        console.log('Field amount setelah diisi:', document.getElementById('tambah_amount').value);
+        console.log('===============================');
 
         if (totalPeriode > 0) {
             // Ke-N dari M
