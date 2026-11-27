@@ -153,12 +153,46 @@ class Booking extends Model
         }
 
         // Hitung sisa tagihan per rental dan total sisa
+        // ✅ PENTING: Gunakan PPN/PPH dari BOOKING (bukan dari rental) untuk konsistensi
+        $ppnPct = floatval($this->ppn_persen ?? 0);
+        $pphPct = floatval($this->pph_persen ?? 0);
+        
+        // ✅ FALLBACK: Jika booking.ppn_persen kosong, ambil dari rental pertama
+        if ($ppnPct == 0 && $pphPct == 0 && $rentals->isNotEmpty()) {
+            $firstRental = $rentals->first();
+            $ppnPct = floatval($firstRental->ppn ?? 0);
+            $pphPct = floatval($firstRental->pph ?? 0);
+            
+            \Log::info('PPN/PPH diambil dari rental (booking kosong)', [
+                'ppn' => $ppnPct,
+                'pph' => $pphPct,
+            ]);
+        }
+        
         $rentalSisaTagihan = [];
         $totalSisaTagihan = 0;
         
         foreach ($rentals as $rental) {
-            // ✅ Langsung pakai total_biaya dari DB (sudah include PPN/PPH)
-            $totalBiayaFinal = $rental->total_biaya ?? 0;
+            // Hitung biaya sopir untuk rental ini
+            $biayaSopir = 0;
+            if ($rental->status_kunci === 'dengan_sopir') {
+                if ($rental->status_pembookingan === 'include') {
+                    $biayaSopir = $rental->total_biaya_sopir ?? 0;
+                } elseif ($rental->status_pembookingan === 'exclude') {
+                    $biayaSopir = $rental->zona_harga ?? 0;
+                }
+            }
+            
+            // Hitung subtotal rental (biaya_dasar + sopir)
+            $subtotalRental = ($rental->biaya_dasar ?? 0) + $biayaSopir;
+            
+            // Hitung PPN & PPH dengan nilai dari BOOKING
+            $ppnNominal = round($subtotalRental * $ppnPct / 100);
+            $afterPpn = $subtotalRental + $ppnNominal;
+            $pphNominal = round($afterPpn * $pphPct / 100);
+            
+            // Total biaya final rental (dengan PPN/PPH dari booking)
+            $totalBiayaFinal = $subtotalRental + $ppnNominal - $pphNominal;
             
             // Hitung sisa tagihan
             $sisaRental = max(0, $totalBiayaFinal - ($rental->nominal_dp ?? 0) - ($rental->nominal_pelunasan ?? 0));
@@ -166,7 +200,12 @@ class Booking extends Model
             $totalSisaTagihan += $sisaRental;
             
             \Log::info("Rental #{$rental->id} detail", [
-                'total_biaya' => $totalBiayaFinal,
+                'biaya_dasar' => $rental->biaya_dasar,
+                'biaya_sopir' => $biayaSopir,
+                'subtotal' => $subtotalRental,
+                'ppn' => $ppnNominal,
+                'pph' => $pphNominal,
+                'total_biaya_final' => $totalBiayaFinal,
                 'dp' => $rental->nominal_dp ?? 0,
                 'pelunasan_existing' => $rental->nominal_pelunasan ?? 0,
                 'sisa' => $sisaRental,

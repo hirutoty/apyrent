@@ -580,6 +580,8 @@ Route::middleware(['auth', 'check.status'])->prefix('admin')->group(function () 
     ->name('rental.updatePelunasan');
   Route::post('/rental/{id}/update-biaya-sopir', [RentalController::class, 'updateBiayaSopir'])
     ->name('rental.updateBiayaSopir');
+  Route::put('/rental/{id}/update-status-sopir', [RentalController::class, 'updateStatusSopir'])
+    ->name('rental.updateStatusSopir');
   Route::post('/rental/{id}/update-total-biaya', [RentalController::class, 'updateTotalBiaya'])
     ->name('rental.updateTotalBiaya');
   Route::patch('/rental/{id}/rekening-ppn', [RentalController::class, 'updateRekeningPpn'])
@@ -674,6 +676,8 @@ Route::middleware(['auth', 'check.status'])->prefix('admin')->group(function () 
       ->name('sopir.get');
   Route::post('/sopir/{id}/delete-attachment', [App\Http\Controllers\Admin\SopirController::class, 'deleteAttachment'])
       ->name('sopir.delete-attachment');
+  Route::put('/sopir/{id}/update-status-bayar', [App\Http\Controllers\Admin\SopirController::class, 'updateStatusBayar'])
+      ->name('sopir.updateStatusBayar');
   Route::resource('sopir', App\Http\Controllers\Admin\SopirController::class);
 
   Route::get('/members/search', [MemberController::class, 'search'])->name('members.search');
@@ -2270,3 +2274,106 @@ Route::get('/admin/recalculate-summaries', function() {
         'count' => $count
     ]);
 })->middleware('auth')->name('recalculate.summaries');
+
+
+// 🔍 DEBUG: Cek data rental untuk booking
+Route::get('/admin/check-rental-booking-data/{no_rental}', function($no_rental) {
+    $rentals = \App\Models\Rental::where('no_rental', $no_rental)
+        ->get(['id', 'no_rental', 'biaya_dasar', 'total_biaya_sopir', 'harga_zona', 'status_kunci', 'status_pembookingan', 'ppn', 'pph', 'total_biaya', 'nominal_dp', 'nominal_pelunasan']);
+    
+    $booking = \App\Models\Booking::where('no_rental', $no_rental)->first();
+    
+    $html = "<style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        table { border-collapse: collapse; width: 100%; margin: 20px 0; }
+        th, td { border: 1px solid #ddd; padding: 12px; text-align: left; }
+        th { background-color: #4CAF50; color: white; }
+        tr:nth-child(even) { background-color: #f2f2f2; }
+        .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 20px; border-radius: 10px; margin-bottom: 20px; }
+        .summary { background: #e8f5e9; padding: 15px; border-radius: 8px; margin: 20px 0; }
+        .error { background: #ffebee; padding: 15px; border-radius: 8px; margin: 20px 0; color: #c62828; }
+        .success { background: #e8f5e9; padding: 15px; border-radius: 8px; margin: 20px 0; color: #2e7d32; }
+    </style>";
+    
+    $html .= "<div class='header'><h1>🔍 Data Rental untuk Booking</h1><h2>$no_rental</h2></div>";
+    
+    if ($rentals->isEmpty()) {
+        $html .= "<div class='error'><strong>❌ Tidak ada rental dengan no_rental: $no_rental</strong></div>";
+        return $html;
+    }
+    
+    $html .= "<h2>📋 Data Rentals (Database)</h2>";
+    $html .= "<table>";
+    $html .= "<tr><th>ID</th><th>Biaya Dasar</th><th>Total Biaya Sopir</th><th>Harga Zona</th><th>Status Kunci</th><th>Pembookingan</th><th>PPN</th><th>PPH</th><th>Total Biaya</th><th>DP</th><th>Pelunasan</th><th>Total Benar</th><th>Selisih</th></tr>";
+    
+    $totalBiayaSeharusnya = 0;
+    $totalDp = 0;
+    $totalPelunasan = 0;
+    
+    foreach ($rentals as $r) {
+        $sopir = 0;
+        if ($r->status_kunci === 'dengan_sopir') {
+            $sopir = ($r->status_pembookingan === 'include') 
+                ? ($r->total_biaya_sopir ?? 0) 
+                : ($r->harga_zona ?? 0);
+        }
+        
+        $subtotal = $r->biaya_dasar + $sopir;
+        $ppnNominal = round($subtotal * $r->ppn / 100);
+        $afterPpn = $subtotal + $ppnNominal;
+        $pphNominal = round($afterPpn * $r->pph / 100);
+        $totalBenar = $subtotal + $ppnNominal - $pphNominal;
+        
+        $selisih = $totalBenar - $r->total_biaya;
+        $selisihClass = $selisih != 0 ? "style='background: #ffcdd2; color: #c62828; font-weight: bold;'" : "";
+        
+        $html .= "<tr>";
+        $html .= "<td>#{$r->id}</td>";
+        $html .= "<td>Rp " . number_format($r->biaya_dasar, 0, ',', '.') . "</td>";
+        $html .= "<td>Rp " . number_format($r->total_biaya_sopir ?? 0, 0, ',', '.') . "</td>";
+        $html .= "<td>Rp " . number_format($r->harga_zona ?? 0, 0, ',', '.') . "</td>";
+        $html .= "<td>{$r->status_kunci}</td>";
+        $html .= "<td>{$r->status_pembookingan}</td>";
+        $html .= "<td>{$r->ppn}%</td>";
+        $html .= "<td>{$r->pph}%</td>";
+        $html .= "<td>Rp " . number_format($r->total_biaya, 0, ',', '.') . "</td>";
+        $html .= "<td>Rp " . number_format($r->nominal_dp ?? 0, 0, ',', '.') . "</td>";
+        $html .= "<td>Rp " . number_format($r->nominal_pelunasan ?? 0, 0, ',', '.') . "</td>";
+        $html .= "<td style='background: #c8e6c9;'>Rp " . number_format($totalBenar, 0, ',', '.') . "</td>";
+        $html .= "<td $selisihClass>Rp " . number_format($selisih, 0, ',', '.') . "</td>";
+        $html .= "</tr>";
+        
+        $totalBiayaSeharusnya += $totalBenar;
+        $totalDp += ($r->nominal_dp ?? 0);
+        $totalPelunasan += ($r->nominal_pelunasan ?? 0);
+    }
+    
+    $html .= "</table>";
+    
+    $html .= "<div class='summary'>";
+    $html .= "<h2>📊 RINGKASAN</h2>";
+    $html .= "<p><strong>Total Biaya Seharusnya (dengan PPN/PPH benar):</strong> Rp " . number_format($totalBiayaSeharusnya, 0, ',', '.') . "</p>";
+    $html .= "<p><strong>Total DP:</strong> Rp " . number_format($totalDp, 0, ',', '.') . "</p>";
+    $html .= "<p><strong>Total Pelunasan:</strong> Rp " . number_format($totalPelunasan, 0, ',', '.') . "</p>";
+    $html .= "<p><strong>Sisa Tagihan Seharusnya:</strong> Rp " . number_format($totalBiayaSeharusnya - $totalDp - $totalPelunasan, 0, ',', '.') . "</p>";
+    $html .= "</div>";
+    
+    if ($booking) {
+        $html .= "<h2>📦 Data Booking</h2>";
+        $html .= "<table>";
+        $html .= "<tr><th>Field</th><th>Value</th></tr>";
+        $html .= "<tr><td>Total Biaya (Booking)</td><td>Rp " . number_format($booking->total_biaya ?? 0, 0, ',', '.') . "</td></tr>";
+        $html .= "<tr><td>Nominal DP (Booking)</td><td>Rp " . number_format($booking->nominal_dp ?? 0, 0, ',', '.') . "</td></tr>";
+        $html .= "<tr><td>Nominal Pelunasan (Booking)</td><td>Rp " . number_format($booking->nominal_pelunasan ?? 0, 0, ',', '.') . "</td></tr>";
+        $html .= "<tr><td>Status Pembayaran</td><td>{$booking->status_pembayaran}</td></tr>";
+        $html .= "<tr><td>PPN Persen</td><td>" . ($booking->ppn_persen ?? 'NULL') . "%</td></tr>";
+        $html .= "<tr><td>PPH Persen</td><td>" . ($booking->pph_persen ?? 'NULL') . "%</td></tr>";
+        $html .= "</table>";
+    } else {
+        $html .= "<div class='error'><strong>❌ Tidak ada booking dengan no_rental: $no_rental</strong></div>";
+    }
+    
+    $html .= "<hr><p><a href='/admin/booking/$no_rental' target='_blank' style='background: #2196F3; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; display: inline-block;'>Lihat Detail Booking</a></p>";
+    
+    return $html;
+})->middleware('auth');

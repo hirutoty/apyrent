@@ -193,10 +193,10 @@ class RecalculateRentalTotalBiaya extends Command
         $statusPembookingan = $rental->status_pembookingan ?? 'include';
         
         if ($statusPembookingan === 'include') {
-            // INCLUDE: Semua biaya masuk (7 komponen)
+            // INCLUDE: Semua 7 komponen masuk
             return ($rental->tarif_sopir ?? 0) + 
                    ($rental->harga_zona ?? 0) + 
-                   ($rental->akomodasi ?? 0) + 
+                   ($rental->harga_akomodasi ?? 0) + 
                    ($rental->biaya_bensin ?? 0) + 
                    ($rental->biaya_toll ?? 0) + 
                    ($rental->biaya_parkir ?? 0) + 
