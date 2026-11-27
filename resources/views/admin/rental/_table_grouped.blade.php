@@ -212,7 +212,7 @@
                                                         </span>
                                                     @else
                                                         {{-- Clickable button untuk status yang bisa diubah --}}
-                                                        <button type="button" 
+                                                        <button disabled type="button" 
                                                                 onclick="openStatusModal({{ $rental->id }}, '{{ strtolower($rental->status) }}')"
                                                                 class="px-2 py-0.5 rounded-full text-white text-xs font-semibold whitespace-nowrap transition-all hover:shadow-md hover:scale-105 cursor-pointer
                                                                 @if ($rental->status == 'Pending') bg-gray-500 hover:bg-gray-600
