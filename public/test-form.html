@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test Form Akomodasi</title>
+</head>
+<body>
+    <h1>Test Form - Harga Akomodasi</h1>
+    
+    <form action="http://localhost/apyrent2/public/admin/rental/9/update-biaya-sopir" method="POST">
+        <input type="hidden" name="_token" value="{{ csrf_token() }}">
+        
+        <label>Tarif Sopir:</label>
+        <input type="number" name="tarif_sopir" value="100000"><br><br>
+        
+        <label>Harga Zona:</label>
+        <input type="number" name="harga_zona" value="100000"><br><br>
+        
+        <label>Harga Akomodasi:</label>
+        <input type="number" name="harga_akomodasi" id="input_harga_akomodasi" value="100000" class="akomodasi-input"><br><br>
+        
+        <label>Biaya Bensin:</label>
+        <input type="number" name="biaya_bensin" value="100000"><br><br>
+        
+        <label>Biaya Toll:</label>
+        <input type="number" name="biaya_toll" value="100000"><br><br>
+        
+        <label>Biaya Parkir:</label>
+        <input type="number" name="biaya_parkir" value="100000"><br><br>
+        
+        <label>Uang Makan:</label>
+        <input type="number" name="uang_makan" value="100000"><br><br>
+        
+        <button type="submit">Submit Test</button>
+    </form>
+    
+    <script>
+        document.querySelector('form').addEventListener('submit', function(e) {
+            console.log('=== FORM SUBMIT ===');
+            const formData = new FormData(this);
+            for (let [key, value] of formData.entries()) {
+                console.log(key + ': ' + value);
+            }
+        });
+    </script>
+</body>
+</html>

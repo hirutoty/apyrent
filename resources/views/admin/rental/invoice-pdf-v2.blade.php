@@ -327,7 +327,7 @@
     <tfoot>
       {{-- Baris Total --}}
       <tr>
-        <td rowspan="6" style="border-top:1px solid #000; border-left:1px solid #000; border-bottom:1px solid #000; border-right:none;"></td>
+        <td rowspan="7" style="border-top:1px solid #000; border-left:1px solid #000; border-bottom:1px solid #000; border-right:none;"></td>
         <td colspan="2" class="l" style="border:1px solid #000;">Total</td>
         <td class="r" style="border-top:1px solid #000; border-bottom:1px solid #000; border-left:none; border-right:none;"></td>
         <td class="r" style="border:1px solid #000;">{{ number_format($subTotal, 0, ',', '.') }}</td>
@@ -355,12 +355,12 @@
       </tr>
       {{-- Baris Total Invoice --}}
       <tr>
-        <td colspan="4" class="c" style="border-top:1px solid #000; border-bottom:1px solid #000; border-left:none; border-right:1px solid #000; font-weight:bold;">Total Invoice</td>
+        <td colspan="3" class="c" style="border:1px solid #000; font-weight:bold;">Total Invoice</td>
         <td class="r" style="border:1px solid #000; font-weight:bold;">{{ number_format($grand, 0, ',', '.') }}</td>
       </tr>
-      {{-- Baris Terbilang --}}
+      {{-- Baris Terbilang (masih dalam rowspan) --}}
       <tr>
-        <td colspan="5" class="c" style="font-style:italic; border:1px solid #000; font-weight:bold;">
+        <td colspan="4" class="c" style="font-style:italic; border:1px solid #000; font-weight:bold;">
           # {{ terbilang($grand) }} Rupiah #
         </td>
       </tr>

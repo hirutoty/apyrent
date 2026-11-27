@@ -1,6 +1,7 @@
 
 
 
+
 <style>
 @keyframes slide-left {
     from {
@@ -394,9 +395,12 @@
                         Status Pembookingan Sopir <span class="text-red-500">*</span>
                     </label>
                     
+                    
+                    <input type="hidden" name="status_pembookingan[]" class="status-pembookingan-value" value="">
+                    
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                         <label class="flex items-start gap-3 cursor-pointer bg-green-50 hover:bg-green-100 border-2 border-green-200 rounded-xl px-4 py-3 transition-all group">
-                            <input type="radio" name="status_pembookingan[]" value="include" class="status-pembookingan-radio w-4 h-4 text-green-600 mt-0.5" required disabled>
+                            <input type="radio" name="status_pembookingan_display[]" value="include" class="status-pembookingan-radio w-4 h-4 text-green-600 mt-0.5" disabled>
                             <div class="flex-1">
                                 <p class="font-bold text-sm text-green-700 mb-1">Include</p>
                                 <p class="text-xs text-gray-600 leading-relaxed">Semua biaya sopir (zona + bensin + tol + parkir + makan) <strong>masuk</strong> ke total biaya rental</p>
@@ -404,7 +408,7 @@
                         </label>
                         
                         <label class="flex items-start gap-3 cursor-pointer bg-amber-50 hover:bg-amber-100 border-2 border-amber-200 rounded-xl px-4 py-3 transition-all group">
-                            <input type="radio" name="status_pembookingan[]" value="exclude" class="status-pembookingan-radio w-4 h-4 text-amber-600 mt-0.5" required disabled>
+                            <input type="radio" name="status_pembookingan_display[]" value="exclude" class="status-pembookingan-radio w-4 h-4 text-amber-600 mt-0.5" disabled>
                             <div class="flex-1">
                                 <p class="font-bold text-sm text-amber-700 mb-1">Exclude</p>
                                 <p class="text-xs text-gray-600 leading-relaxed">Hanya <strong>zona</strong> yang masuk ke total, sisanya untuk laporan saja</p>
@@ -542,6 +546,13 @@ function tambahKendaraan() {
         radio.name = uniqueName;
     });
     
+    // Update radio button name untuk status_pembookingan display
+    const pembookinganRadios = item.querySelectorAll('.status-pembookingan-radio');
+    const uniquePembookinganName = 'status_pembookingan_display_' + kendaraanCounter;
+    pembookinganRadios.forEach(radio => {
+        radio.name = uniquePembookinganName;
+    });
+    
     document.getElementById('kendaraan-list').appendChild(clone);
     
     // ✅ NEW: Jika bukan kendaraan pertama, set tipe rental sesuai global dan show badge
@@ -567,6 +578,9 @@ function tambahKendaraan() {
     
     // Update dropdown: hide kendaraan yang sudah dipilih
     updateKendaraanDropdowns();
+    
+    // ✅ Update sopir availability (disable yang sudah dipilih)
+    updateSopirAvailability();
     
     kendaraanCounter++;
     
@@ -608,6 +622,9 @@ function hapusKendaraan(btn) {
     updateKendaraanDropdowns();
     updateTotalKendaraan();
     updateGrandTotal();
+    
+    // ✅ Update sopir availability setelah hapus item
+    updateSopirAvailability();
     
     // ✅ NEW: Check visibility Ringkasan Total Booking
     toggleRingkasanTotalBooking();
@@ -681,12 +698,17 @@ function toggleSopirSection(radio) {
         // Hide status pembookingan
         if (statusPembookinganWrapper) {
             statusPembookinganWrapper.classList.add('hidden');
-            // Disable radio buttons status_pembookingan agar tidak di-validate
+            // Disable radio buttons status_pembookingan dan clear value
             const pembookinganRadios = item.querySelectorAll('.status-pembookingan-radio');
             pembookinganRadios.forEach(radio => {
                 radio.disabled = true;
                 radio.checked = false;
             });
+            // Clear hidden input value
+            const hiddenInput = item.querySelector('.status-pembookingan-value');
+            if (hiddenInput) {
+                hiddenInput.value = '';
+            }
         }
         // Reset sopir fields - PENTING: Set empty string bukan hapus
         const sopirIdInput = item.querySelector('.sopir-id');
@@ -699,6 +721,9 @@ function toggleSopirSection(radio) {
         item.querySelector('.sopir-address').value = '';
         item.querySelector('.sopir-bank').value = '';
         item.querySelector('.sopir-rekening').value = '';
+        
+        // ✅ Update sopir availability setelah reset sopir
+        updateSopirAvailability();
     }
     
     hitungTotalItem(radio);
@@ -1029,17 +1054,60 @@ function updateTotalKendaraan() {
 
 // Init: tambah 1 kendaraan default
 document.addEventListener('DOMContentLoaded', function() {
+    console.log('🚀 DOMContentLoaded fired!');
+    
     tambahKendaraan();
     
     // Update nama radio button untuk item pertama juga
     const firstItem = document.querySelector('.kendaraan-item');
     if (firstItem) {
+        console.log('✅ First item found:', firstItem);
+        
         const radioButtons = firstItem.querySelectorAll('.status-kunci');
         const uniqueName = 'status_kunci_temp_0';
         radioButtons.forEach(radio => {
             radio.name = uniqueName;
         });
+        
+        // Update nama radio button status_pembookingan untuk item pertama
+        const pembookinganRadios = firstItem.querySelectorAll('.status-pembookingan-radio');
+        console.log('📻 Found pembookingan radios:', pembookinganRadios.length);
+        
+        const uniquePembookinganName = 'status_pembookingan_display_0';
+        pembookinganRadios.forEach(radio => {
+            radio.name = uniquePembookinganName;
+            console.log('  → Set radio name to:', uniquePembookinganName, 'value:', radio.value);
+        });
     }
+    
+    // ✅ Event delegation untuk status_pembookingan radio buttons
+    const kendaraanList = document.getElementById('kendaraan-list');
+    console.log('📋 Kendaraan list:', kendaraanList);
+    
+    kendaraanList.addEventListener('change', function(e) {
+        console.log('🔄 Change event fired on:', e.target);
+        
+        if (e.target.classList.contains('status-pembookingan-radio')) {
+            console.log('✅ Status pembookingan radio detected!');
+            
+            const item = e.target.closest('.kendaraan-item');
+            const hiddenInput = item.querySelector('.status-pembookingan-value');
+            
+            console.log('  → Hidden input:', hiddenInput);
+            console.log('  → Radio value:', e.target.value);
+            
+            // Update hidden input dengan nilai radio button yang dipilih
+            if (hiddenInput) {
+                hiddenInput.value = e.target.value;
+                console.log('✅ Status pembookingan updated:', e.target.value);
+                console.log('  → Hidden input value now:', hiddenInput.value);
+            } else {
+                console.error('❌ Hidden input NOT found!');
+            }
+        }
+    });
+    
+    console.log('✅ Event listener attached to kendaraan-list');
 });
 
 // Fill sopir data when selected from dropdown
@@ -1054,15 +1122,52 @@ function fillSopirData(select) {
         item.querySelector('.sopir-address').value = '';
         item.querySelector('.sopir-bank').value = '';
         item.querySelector('.sopir-rekening').value = '';
-        return;
+    } else {
+        // Fill data from selected option
+        item.querySelector('.sopir-id').value = select.value;
+        item.querySelector('.sopir-phone').value = option.getAttribute('data-phone') || '-';
+        item.querySelector('.sopir-address').value = option.getAttribute('data-address') || '-';
+        item.querySelector('.sopir-bank').value = option.getAttribute('data-bank') || '-';
+        item.querySelector('.sopir-rekening').value = option.getAttribute('data-rekening') || '-';
     }
     
-    // Fill data from selected option
-    item.querySelector('.sopir-id').value = select.value;
-    item.querySelector('.sopir-phone').value = option.getAttribute('data-phone') || '-';
-    item.querySelector('.sopir-address').value = option.getAttribute('data-address') || '-';
-    item.querySelector('.sopir-bank').value = option.getAttribute('data-bank') || '-';
-    item.querySelector('.sopir-rekening').value = option.getAttribute('data-rekening') || '-';
+    // Update availability sopir di dropdown lain
+    updateSopirAvailability();
+}
+
+// Update sopir availability - disable sopir yang sudah dipilih di kendaraan lain
+function updateSopirAvailability() {
+    // Ambil semua sopir yang sudah dipilih
+    const selectedSopirIds = [];
+    document.querySelectorAll('.sopir-select').forEach(select => {
+        if (select.value) {
+            selectedSopirIds.push(select.value);
+        }
+    });
+    
+    // Loop semua dropdown sopir
+    document.querySelectorAll('.sopir-select').forEach(select => {
+        const currentValue = select.value;
+        
+        // Loop semua option di dropdown ini
+        Array.from(select.options).forEach(option => {
+            if (option.value === '') return; // Skip empty option
+            
+            const sopirId = option.value;
+            const isCurrentSelection = sopirId === currentValue;
+            const isSelectedElsewhere = selectedSopirIds.includes(sopirId) && !isCurrentSelection;
+            
+            if (isSelectedElsewhere) {
+                // Sopir sudah dipilih di kendaraan lain → disable
+                option.disabled = true;
+                option.textContent = option.textContent.replace(' (Sudah dipilih)', '') + ' (Sudah dipilih)';
+            } else {
+                // Sopir available → enable
+                option.disabled = false;
+                option.textContent = option.textContent.replace(' (Sudah dipilih)', '');
+            }
+        });
+    });
 }
 
 // Select sopir dari autosuggest (deprecated - not used anymore)

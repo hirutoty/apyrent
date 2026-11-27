@@ -204,7 +204,7 @@ class RentalController extends Controller
             'members'          => Pelanggan::all(),
             'pelangganJson'    => Pelanggan::select('id', 'nama_pelanggan', 'kontak_pelanggan', 'email_pelanggan', 'jenis_pelanggan', 'alamat')->get(),
             'kendaraans'       => Kendaraan::all(),
-            'sopirs'           => \App\Models\Sopir::where('status_aktif', 'aktif')->select('id', 'nama', 'no_telepon', 'alamat', 'nama_bank', 'no_rekening')->get(),
+            'sopirs'           => \App\Models\Sopir::where('status_aktif', 'free')->select('id', 'nama', 'no_telepon', 'alamat', 'nama_bank', 'no_rekening')->get(),
             'bookedDates'      => $bookedDates,
             'setting'          => $setting,
             // Data chart pembayaran
@@ -450,6 +450,7 @@ class RentalController extends Controller
                 $statusPembookingan = null;
                 if ($statusKunci === 'dengan_sopir') {
                     $statusPembookingan = $request->status_pembookingan[$index] ?? null;
+                    \Log::info("🔵 RentalController store - Kendaraan #{$index}: status_pembookingan = " . ($statusPembookingan ?? 'NULL'));
                 }
                 
                 if ($statusKunci === 'dengan_sopir') {
@@ -564,6 +565,8 @@ class RentalController extends Controller
                 $totalBiayaFinal = $data['total_biaya_item'] + $ppnNominalItem - $pphNominalItem;
 
                 // Simpan rental
+                \Log::info("🟢 RentalController store - About to create rental for kendaraan_id: {$data['kendaraan_id']}");
+                
                 $rental = Rental::create([
                     'no_rental'            => $noRental,
                     'user_id'              => auth()->id() ?? 1,
@@ -627,9 +630,22 @@ class RentalController extends Controller
                     'kelayakan'            => null,
                 ]);
 
+                \Log::info("✅ RentalController store - Rental created successfully: ID = {$rental->id}");
+                
+                // ✅ UPDATE: Set status_bayar sopir menjadi 'belum' jika rental dengan sopir
+                if ($data['status_kunci'] === 'dengan_sopir' && $data['sopir_id']) {
+                    $sopir = \App\Models\Sopir::find($data['sopir_id']);
+                    if ($sopir) {
+                        $sopir->update(['status_bayar' => 'belum']);
+                        \Log::info("✅ RentalController store - Sopir #{$sopir->id} status_bayar updated to 'belum'");
+                    }
+                }
+                
                 $insertedCount++;
                 
                 // ✅ Buat record Booking untuk rental ini
+                \Log::info("🟢 RentalController store - About to create Booking for rental_id: {$rental->id}");
+                
                 Booking::create([
                     'rental_id' => $rental->id,
                     'no_rental' => $noRental,
@@ -647,6 +663,8 @@ class RentalController extends Controller
                     'status_dokumen' => 'belum_lengkap',
                     'user_id' => auth()->id() ?? 1,
                 ]);
+                
+                \Log::info("✅ RentalController store - Booking created successfully for rental_id: {$rental->id}");
                 
                 // Update status_aktif sopir jika dengan sopir
                 if ($data['sopir_id'] && $data['status_kunci'] === 'dengan_sopir') {
@@ -682,6 +700,8 @@ class RentalController extends Controller
 
         } catch (\Exception $e) {
             DB::rollback();
+            \Log::error("❌ RentalController store EXCEPTION: " . $e->getMessage());
+            \Log::error("❌ Stack trace: " . $e->getTraceAsString());
             return back()
                 ->withInput()
                 ->with('error', 'Gagal membuat booking: ' . $e->getMessage());
@@ -1231,18 +1251,43 @@ class RentalController extends Controller
                 $rental->biaya_sopir_aktif = $request->biaya_sopir_aktif == '1';
             }
             
+            // 🔵 DEBUG: Log semua nilai yang diterima dari form
+            \Log::info('🔵 updateBiayaSopir - Form Values Received', [
+                'rental_id' => $rental->id,
+                'tarif_sopir' => $request->tarif_sopir,
+                'harga_zona' => $request->harga_zona,
+                'harga_akomodasi' => $request->harga_akomodasi,
+                'biaya_bensin' => $request->biaya_bensin,
+                'biaya_toll' => $request->biaya_toll,
+                'biaya_parkir' => $request->biaya_parkir,
+                'uang_makan' => $request->uang_makan,
+                'status_pembookingan' => $rental->status_pembookingan,
+            ]);
+            
             // Hitung total biaya sopir untuk LAPORAN (SEMUA 7 KOMPONEN)
-            $totalBiayaSopirLaporan = ($request->tarif_sopir ?? 0) + ($request->harga_zona ?? 0) + ($request->akomodasi ?? 0) + ($request->biaya_bensin ?? 0) + ($request->biaya_toll ?? 0) + ($request->biaya_parkir ?? 0) + ($request->uang_makan ?? 0);
+            $totalBiayaSopirLaporan = ($request->tarif_sopir ?? 0) + ($request->harga_zona ?? 0) + ($request->harga_akomodasi ?? 0) + ($request->biaya_bensin ?? 0) + ($request->biaya_toll ?? 0) + ($request->biaya_parkir ?? 0) + ($request->uang_makan ?? 0);
+            
+            \Log::info('🔵 updateBiayaSopir - Calculation Result', [
+                'totalBiayaSopirLaporan' => $totalBiayaSopirLaporan,
+                'breakdown' => [
+                    'tarif_sopir' => ($request->tarif_sopir ?? 0),
+                    'harga_zona' => ($request->harga_zona ?? 0),
+                    'harga_akomodasi' => ($request->harga_akomodasi ?? 0),
+                    'biaya_bensin' => ($request->biaya_bensin ?? 0),
+                    'biaya_toll' => ($request->biaya_toll ?? 0),
+                    'biaya_parkir' => ($request->biaya_parkir ?? 0),
+                    'uang_makan' => ($request->uang_makan ?? 0),
+                ],
+            ]);
             
             // Hitung yang MASUK ke total biaya rental
             if ($rental->status_pembookingan === 'include') {
-                // INCLUDE: Semua biaya sopir masuk ke total
+                // INCLUDE: Semua 7 komponen masuk ke total rental
                 $biayaSopirMasukTotal = $totalBiayaSopirLaporan;
             } else {
                 // EXCLUDE (atau null/default)
-                // Jika biaya_sopir_aktif = false (nonaktif), hanya zona dan akomodasi yang masuk
-                // Jika biaya_sopir_aktif = true (aktif), hanya zona dan akomodasi yang masuk
-                $biayaSopirMasukTotal = ($request->harga_zona ?? 0) + ($request->akomodasi ?? 0); // Zona + Akomodasi
+                // Hanya ZONA saja yang masuk ke total biaya rental
+                $biayaSopirMasukTotal = ($request->harga_zona ?? 0); // HANYA ZONA
             }
             
             // Update field-field biaya sopir
@@ -1282,7 +1327,7 @@ class RentalController extends Controller
             $rental->total_biaya = $subtotal + $ppnNominal - $pphNominal;
             
             $rental->lampiran_sopir     = !empty($existingLampiran) ? $existingLampiran : null;
-            $rental->status_sopir       = 'lunas'; // Update status sopir jadi lunas
+            // ❌ REMOVED: Jangan auto-set status_sopir jadi lunas, harus edit manual
 
             $rental->save();
 
@@ -1291,10 +1336,10 @@ class RentalController extends Controller
             // Success message dengan breakdown
             $message = 'Data biaya sopir berhasil disimpan. ';
             if ($rental->status_pembookingan === 'exclude') {
-                $message .= 'Total Laporan: Rp ' . number_format($totalBiayaSopirLaporan, 0, ',', '.') . ' | ';
-                $message .= 'Yang Masuk Total: Rp ' . number_format($biayaSopirMasukTotal, 0, ',', '.') . ' (Zona saja)';
+                $message .= 'Total Biaya Sopir: Rp ' . number_format($totalBiayaSopirLaporan, 0, ',', '.') . ' | ';
+                $message .= 'Yang Masuk ke Total Rental: Rp ' . number_format($biayaSopirMasukTotal, 0, ',', '.') . ' (HANYA Zona)';
             } else {
-                $message .= 'Total biaya sopir: Rp ' . number_format($totalBiayaSopirLaporan, 0, ',', '.');
+                $message .= 'Total biaya sopir: Rp ' . number_format($totalBiayaSopirLaporan, 0, ',', '.') . ' (Semua 7 komponen masuk)';
             }
             
             return back()->with('success', $message);
@@ -1469,6 +1514,36 @@ class RentalController extends Controller
 
     /*
     |--------------------------------------------------------------------------
+    | UPDATE STATUS SOPIR (MANUAL MARK AS LUNAS)
+    |--------------------------------------------------------------------------
+    */
+    public function updateStatusSopir(Request $request, $id)
+    {
+        try {
+            $rental = Rental::findOrFail($id);
+            
+            // Validasi: hanya bisa update jika dengan sopir dan status masih 'belum'
+            if ($rental->status_kunci !== 'dengan_sopir') {
+                return back()->with('error', 'Rental ini tidak menggunakan sopir.');
+            }
+            
+            if ($rental->status_sopir === 'lunas') {
+                return back()->with('error', 'Status sopir sudah lunas, tidak bisa diubah lagi.');
+            }
+            
+            // Update status sopir jadi lunas
+            $rental->status_sopir = 'lunas';
+            $rental->save();
+            
+            return back()->with('success', '✅ Status pembayaran sopir berhasil ditandai LUNAS!');
+            
+        } catch (\Exception $e) {
+            return back()->with('error', 'Gagal update status sopir: ' . $e->getMessage());
+        }
+    }
+
+    /*
+    |--------------------------------------------------------------------------
     | DETAIL
     |--------------------------------------------------------------------------
     */
@@ -1491,13 +1566,19 @@ class RentalController extends Controller
         $penawaran = $rental->getPenawaran();
         $hasPenawaran = !is_null($penawaran);
 
+        // Hitung sisa tagihan rental (untuk hide tombol saat lunas)
+        $totalDp = $rental->nominal_dp ?? 0;
+        $totalPelunasan = $rental->nominal_pelunasan ?? 0;
+        $sisaTagihan = max(0, $rental->total_biaya - $totalDp - $totalPelunasan - $totalInvoicePayments);
+
         return view('admin.rental.show', compact(
             'rental', 
             'booking', 
             'penawaran', 
             'hasPenawaran',
             'totalInvoicePayments',
-            'invoicePaymentBreakdown'
+            'invoicePaymentBreakdown',
+            'sisaTagihan'
         ));
     }
 
@@ -1782,11 +1863,11 @@ class RentalController extends Controller
                 $rental->status = $request->status;
                 $rental->save();
 
-                // ✅ LOGIC: Jika rental selesai/batal dan pakai sopir, set sopir jadi FREE (tidak aktif)
+                // ✅ LOGIC: Jika rental selesai/batal dan pakai sopir, set sopir jadi FREE
                 if (in_array($request->status, ['selesai', 'batal']) && $rental->sopir_id && $rental->status_kunci === 'dengan_sopir') {
                     $sopir = \App\Models\Sopir::find($rental->sopir_id);
                     if ($sopir) {
-                        $sopir->status_aktif = 'tidak aktif'; // Sopir jadi available lagi
+                        $sopir->status_aktif = 'free'; // Sopir jadi available lagi
                         $sopir->save();
                     }
                 }
@@ -1906,7 +1987,7 @@ class RentalController extends Controller
             if ($rental->status_pembookingan === 'include') {
                 $biayaSopir = $rental->total_biaya_sopir ?? 0;
             } elseif ($rental->status_pembookingan === 'exclude') {
-                $biayaSopir = $rental->zona_harga ?? 0;
+                $biayaSopir = $rental->harga_zona ?? 0; // HANYA ZONA
             }
         }
         

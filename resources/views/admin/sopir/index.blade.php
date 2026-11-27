@@ -246,9 +246,14 @@
                                             -
                                         </span>
                                     @else
-                                        <span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-semibold bg-red-100 text-red-600">
-                                            <i class="bi bi-exclamation-circle-fill text-xs"></i> Belum dibayar
-                                        </span>
+                                        <form action="{{ route('sopir.updateStatusBayar', $sopir->id) }}" method="POST" style="display: inline;" 
+                                              onsubmit="return confirm('Yakin tandai pembayaran sopir {{ $sopir->nama }} sudah lunas?')">
+                                            @csrf
+                                            @method('PUT')
+                                            <button type="submit" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-semibold bg-red-100 text-red-600 hover:bg-red-200 cursor-pointer transition-colors">
+                                                <i class="bi bi-exclamation-circle-fill text-xs"></i> Belum dibayar
+                                            </button>
+                                        </form>
                                     @endif
                                 </td>
 

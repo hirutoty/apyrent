@@ -111,6 +111,21 @@
 
 <?php $__env->startSection('content'); ?>
     
+    <?php
+        // Hitung total terbayar dari semua sumber
+        $totalTerbayar = ($totalDp ?? 0) + ($totalPelunasan ?? 0) + ($totalInvoicePayments ?? 0);
+        
+        // Determine payment status GLOBAL untuk SEMUA rental
+        if ($totalTerbayar >= ($totalBiaya ?? 0)) {
+            $globalPaymentStatus = 'paid'; // LUNAS
+        } elseif ($totalTerbayar > 0) {
+            $globalPaymentStatus = 'partial'; // PARTIAL
+        } else {
+            $globalPaymentStatus = 'unpaid'; // BELUM BAYAR
+        }
+    ?>
+
+    
     <?php if(session('success')): ?>
         <div class="mb-4 bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded-lg relative" role="alert">
             <div class="flex items-center gap-2">
@@ -169,11 +184,19 @@
             
             
             <div class="flex items-center gap-2">
-                <a href="<?php echo e(route('booking.invoicePdf', $no_rental)); ?>" target="_blank"
-                   class="inline-flex items-center gap-2 px-5 py-3 bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-white font-bold rounded-xl transition-all shadow-lg hover:shadow-xl">
-                    <i class="fa fa-file-invoice text-lg"></i>
-                    Cetak Invoice Booking
-                </a>
+                <?php
+                    // Deteksi tipe rental dari rental pertama
+                    $firstRental = $rentals->first();
+                    $isHarian = $firstRental && $firstRental->durasi_hari > 0 && !$firstRental->durasi_bulan && !$firstRental->durasi_tahun;
+                ?>
+                
+                <?php if($isHarian): ?>
+                    <a href="<?php echo e(route('booking.invoicePdf', $no_rental)); ?>?v=<?php echo e(time()); ?>" target="_blank"
+                       class="inline-flex items-center gap-2 px-5 py-3 bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-white font-bold rounded-xl transition-all shadow-lg hover:shadow-xl">
+                        <i class="fa fa-file-invoice text-lg"></i>
+                        Cetak Invoice Booking
+                    </a>
+                <?php endif; ?>
                 <a href="<?php echo e(route('rental.index')); ?>" 
                    class="inline-flex items-center gap-2 px-5 py-3 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold rounded-xl transition-all">
                     <i class="fa fa-arrow-left"></i>
@@ -470,7 +493,7 @@
 
                     
                     <?php if($rental->status_kunci === 'dengan_sopir'): ?>
-                        <div class="section-card">
+                        <div class="section-card" style="margin-top: -50px;">
                             <div class="section-header">
                                 <div class="flex items-center gap-3">
                                     <div class="section-icon bg-teal-100 text-teal-600">
@@ -593,10 +616,10 @@
                                                     <p class="text-sm font-bold text-gray-800">Rp <?php echo e(number_format($rental->harga_zona, 0, ',', '.')); ?></p>
                                                 </div>
                                             <?php endif; ?>
-                                            <?php if($rental->akomodasi): ?>
+                                            <?php if($rental->harga_akomodasi): ?>
                                                 <div class="bg-gray-50 rounded-lg px-4 py-3">
                                                     <p class="text-xs text-gray-500 mb-1">Akomodasi</p>
-                                                    <p class="text-sm font-bold text-gray-800">Rp <?php echo e(number_format($rental->akomodasi, 0, ',', '.')); ?></p>
+                                                    <p class="text-sm font-bold text-gray-800">Rp <?php echo e(number_format($rental->harga_akomodasi, 0, ',', '.')); ?></p>
                                                 </div>
                                             <?php endif; ?>
                                             <?php if($rental->biaya_bensin): ?>
@@ -637,7 +660,7 @@
                                         <?php endif; ?>
                                         
                                         
-                                        <?php if($sisaTagihan > 0): ?>
+                                        <?php if($rental->tipe_rental === 'harian' && !in_array($rental->status_pembayaran, ['selesai', 'completed', 'lunas'])): ?>
                                             <div class="mt-4 pt-2">
                                                 <button type="button" onclick="toggleEditBiayaSopir_<?php echo e($rental->id); ?>()" class="w-full inline-flex items-center justify-center gap-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-sm font-bold py-3 rounded-xl shadow-lg hover:shadow-xl transition-all">
                                                     <i class="fa fa-edit text-lg"></i>
@@ -733,7 +756,7 @@
                                                 </label>
                                                 <div class="relative">
                                                     <span class="absolute left-4 top-1/2 -translate-y-1/2 text-sm text-gray-500 font-semibold">Rp</span>
-                                                    <input type="number" name="akomodasi" value="<?php echo e(old('akomodasi', $rental->akomodasi ?? 0)); ?>" 
+                                                    <input type="number" name="harga_akomodasi" value="<?php echo e(old('harga_akomodasi', $rental->harga_akomodasi ?? 0)); ?>" 
                                                         placeholder="0"
                                                         class="w-full border-2 border-gray-200 focus:border-teal-400 focus:ring-2 focus:ring-teal-100 rounded-xl pl-12 pr-4 py-2.5 text-sm bg-white transition-all">
                                                 </div>
@@ -864,8 +887,6 @@
                                             <div class="flex items-center gap-4">
                                                 <div class="flex items-center">
                                                     <input type="checkbox" id="biaya_sopir_aktif_<?php echo e($rental->id); ?>" name="biaya_sopir_aktif" value="1"
-                                                           <?php echo e(old('biaya_sopir_aktif', $rental->biaya_sopir_aktif ?? true) ? 'checked' : ''); ?>
-
                                                            class="w-5 h-5 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500 focus:ring-2">
                                                 </div>
                                                 <div class="flex-1">
@@ -873,7 +894,7 @@
                                                         Aktifkan Input Biaya Sopir Tambahan
                                                     </label>
                                                     <p class="text-xs text-gray-600 mt-1">
-                                                        Centang untuk mengisi Bensin, Tol, Parkir, dan Uang Makan.
+                                                        Centang untuk mengisi Akomodasi, Bensin, Tol, Parkir, dan Uang Makan.
                                                     </p>
                                                 </div>
                                             </div>
@@ -920,15 +941,19 @@
                                         </div>
                                         
                                         
-                                        <div>
+                                        <div class="biaya-tambahan-field-<?php echo e($rental->id); ?>">
                                             <label class="block text-xs font-bold text-gray-700 mb-2">
                                                 <i class="fa fa-bed text-purple-500"></i> Akomodasi
+                                                <?php if($rental->status_pembookingan === 'include'): ?>
+                                                    <span class="text-red-500">*</span>
+                                                <?php endif; ?>
                                             </label>
                                             <div class="relative">
                                                 <span class="absolute left-4 top-1/2 -translate-y-1/2 text-sm text-gray-500 font-semibold">Rp</span>
-                                                <input type="number" name="akomodasi" value="<?php echo e(old('akomodasi', $rental->akomodasi ?? 0)); ?>" 
+                                                <input type="number" name="harga_akomodasi" value="<?php echo e(old('harga_akomodasi', $rental->harga_akomodasi ?? 0)); ?>" 
                                                     placeholder="0"
-                                                    class="w-full border-2 border-gray-200 focus:border-teal-400 focus:ring-2 focus:ring-teal-100 rounded-xl pl-12 pr-4 py-2.5 text-sm bg-white transition-all">
+                                                    class="w-full border-2 border-gray-200 focus:border-teal-400 focus:ring-2 focus:ring-teal-100 rounded-xl pl-12 pr-4 py-2.5 text-sm bg-white transition-all"
+                                                    <?php echo e($rental->status_pembookingan === 'include' ? 'required' : ''); ?>>
                                             </div>
                                         </div>
                                         
@@ -1002,11 +1027,13 @@
                                     </div>
 
                                     
-                                    <div class="pt-2">
-                                        <button type="submit" class="w-full inline-flex items-center justify-center gap-2 bg-gradient-to-r from-teal-600 to-cyan-600 hover:from-teal-700 hover:to-cyan-700 text-white text-sm font-bold py-3 rounded-xl shadow-lg hover:shadow-xl transition-all">
-                                            <i class="fa fa-save"></i> Simpan Data Biaya Sopir
-                                        </button>
-                                    </div>
+                                    <?php if($sisaTagihan > 0): ?>
+                                        <div class="pt-2">
+                                            <button type="submit" class="w-full inline-flex items-center justify-center gap-2 bg-gradient-to-r from-teal-600 to-cyan-600 hover:from-teal-700 hover:to-cyan-700 text-white text-sm font-bold py-3 rounded-xl shadow-lg hover:shadow-xl transition-all">
+                                                <i class="fa fa-save"></i> Simpan Data Biaya Sopir
+                                            </button>
+                                        </div>
+                                    <?php endif; ?>
                                 </form>
 
                                 
@@ -1026,12 +1053,13 @@
                                                     } else {
                                                         field.style.opacity = '0.5';
                                                         input.setAttribute('disabled', 'disabled');
+                                                        input.value = 0; // Reset to 0 when disabled
                                                     }
                                                 });
                                             }
                                             
                                             checkbox.addEventListener('change', toggleFields);
-                                            toggleFields(); // Initial state
+                                            toggleFields(); // Initial state (unchecked = disabled)
                                         });
                                     </script>
                                 <?php endif; ?>
@@ -1056,23 +1084,80 @@
                             <?php
                                 $currentStatus = $rental->status;
                                 
-                                // Check kelengkapan dokumen untuk validasi
-                                $isMetodeLengkap = !empty($rental->metode_pembayaran);
-                                $isJenisLengkap = !empty($rental->jenis_pembayaran);
+                                // Check kelengkapan dokumen untuk RENTAL INI (bukan dari booking atau rental lain)
+                                $isMetodeLengkap = false;
+                                $isJenisLengkap = false;
                                 $isBuktiLengkap = false;
+                                $isInvoiceLengkap = false;
+                                $isKelayakanLengkap = false;
                                 
-                                if ($rental->jenis_pembayaran === 'lunas') {
-                                    $isBuktiLengkap = !empty($rental->bukti_lunas);
-                                } elseif ($rental->jenis_pembayaran === 'dp') {
-                                    $isBuktiLengkap = !empty($rental->bukti_dp) && !empty($rental->bukti_pelunasan);
+                                // Prioritas 1: Cek dari BOOKING
+                                if ($booking) {
+                                    $isMetodeLengkap = !empty($booking->metode_pembayaran);
+                                    $isJenisLengkap = !empty($booking->jenis_pembayaran);
+                                    
+                                    if ($booking->jenis_pembayaran === 'lunas') {
+                                        $isBuktiLengkap = !empty($booking->bukti_lunas);
+                                    } elseif ($booking->jenis_pembayaran === 'dp') {
+                                        $isBuktiLengkap = !empty($booking->bukti_dp) && !empty($booking->bukti_pelunasan);
+                                    }
+                                    
+                                    $isInvoiceLengkap = !empty($booking->invoice);
+                                    $isKelayakanLengkap = !empty($booking->kelayakan);
                                 }
                                 
-                                $isInvoiceLengkap = !empty($rental->invoice);
-                                $isKelayakanLengkap = !empty($rental->kelayakan);
+                                // Prioritas 2: Jika booking kosong/tidak lengkap, cek dari RENTAL INI SENDIRI
+                                if (!$isMetodeLengkap || !$isJenisLengkap || !$isBuktiLengkap || !$isInvoiceLengkap || !$isKelayakanLengkap) {
+                                    $isMetodeLengkap = !empty($rental->metode_pembayaran) || $isMetodeLengkap;
+                                    $isJenisLengkap = !empty($rental->jenis_pembayaran) || $isJenisLengkap;
+                                    
+                                    if ($rental->jenis_pembayaran === 'lunas') {
+                                        $isBuktiLengkap = !empty($rental->bukti_lunas) || $isBuktiLengkap;
+                                    } elseif ($rental->jenis_pembayaran === 'dp') {
+                                        $isBuktiLengkap = (!empty($rental->bukti_dp) && !empty($rental->bukti_pelunasan)) || $isBuktiLengkap;
+                                    }
+                                    
+                                    $isInvoiceLengkap = !empty($rental->invoice) || $isInvoiceLengkap;
+                                    $isKelayakanLengkap = !empty($rental->kelayakan) || $isKelayakanLengkap;
+                                }
+                                
                                 $isDokumenLengkap = $isMetodeLengkap && $isJenisLengkap && $isBuktiLengkap && $isInvoiceLengkap && $isKelayakanLengkap;
                                 
                                 // Jika rental dari penawaran, bypass syarat dokumen lengkap
                                 $bypassDokumen = $hasPenawaran && $penawaran;
+                                
+                                // ══════════════════════════════════════════════════════════
+                                // HITUNG PAYMENT STATUS PER RENTAL (bukan global booking)
+                                // ══════════════════════════════════════════════════════════
+                                $rentalTotalBiaya = $rental->total_biaya ?? 0;
+                                
+                                // Hitung total terbayar untuk rental INI secara spesifik
+                                $rentalTotalTerbayar = 0;
+                                
+                                // 1. DP dari booking (jika ada) - distribusi proporsional per rental
+                                if ($booking && $totalDp > 0 && $totalBiaya > 0) {
+                                    $rentalTotalTerbayar += ($rentalTotalBiaya / $totalBiaya) * $totalDp;
+                                }
+                                
+                                // 2. Pelunasan dari booking (jika ada) - distribusi proporsional per rental
+                                if ($booking && $totalPelunasan > 0 && $totalBiaya > 0) {
+                                    $rentalTotalTerbayar += ($rentalTotalBiaya / $totalBiaya) * $totalPelunasan;
+                                }
+                                
+                                // 3. Pembayaran invoice - distribusi proporsional per rental
+                                // (karena invoice payment breakdown sudah dihitung di controller)
+                                if ($totalInvoicePayments > 0 && $totalBiaya > 0) {
+                                    $rentalTotalTerbayar += ($rentalTotalBiaya / $totalBiaya) * $totalInvoicePayments;
+                                }
+                                
+                                // Tentukan payment status untuk RENTAL INI
+                                if ($rentalTotalTerbayar >= $rentalTotalBiaya) {
+                                    $rentalPaymentStatus = 'paid'; // LUNAS
+                                } elseif ($rentalTotalTerbayar > 0) {
+                                    $rentalPaymentStatus = 'partial'; // PARTIAL
+                                } else {
+                                    $rentalPaymentStatus = 'unpaid'; // BELUM BAYAR
+                                }
                             ?>
 
                             
@@ -1098,7 +1183,7 @@
                             </div>
 
                             
-                            <?php if(!$bypassDokumen && !$isDokumenLengkap && in_array($currentStatus, ['Pending', 'booking', 'aktif'])): ?>
+                            <?php if(!$bypassDokumen && !$isDokumenLengkap && isset($rentalPaymentStatus) && $rentalPaymentStatus !== 'paid' && in_array($currentStatus, ['Pending', 'booking', 'aktif'])): ?>
                                 <div class="flex items-start gap-3 bg-yellow-50 border border-yellow-200 text-yellow-700 px-4 py-3 rounded-xl">
                                     <i class="fa fa-exclamation-triangle mt-0.5 flex-shrink-0"></i>
                                     <div class="flex-1">
@@ -1127,42 +1212,59 @@
                                     </form>
                                 <?php endif; ?>
 
-                                <form action="<?php echo e(route('rental.updateStatus', $rental->id)); ?>" method="POST" onsubmit="return confirm('Yakin ingin membatalkan rental ini?')">
-                                    <?php echo csrf_field(); ?>
-                                    <input type="hidden" name="status" value="batal">
-                                    <button type="submit" class="btn-modern w-full inline-flex items-center justify-center gap-2 bg-red-50 hover:bg-red-100 text-red-600 text-sm py-2.5 border border-red-200 rounded-lg font-semibold transition-colors">
-                                        <i class="fa fa-times-circle"></i> Batalkan Rental
-                                    </button>
-                                </form>
-
-                            <?php elseif($currentStatus === 'booking'): ?>
                                 
-                                <?php if($isDokumenLengkap || $bypassDokumen): ?>
-                                    <form action="<?php echo e(route('rental.updateStatus', $rental->id)); ?>" method="POST" onsubmit="return confirm('Aktifkan rental ini? Kendaraan akan berstatus DISEWA.')">
+                                <?php if(isset($rentalPaymentStatus) && $rentalPaymentStatus !== 'paid'): ?>
+                                    <form action="<?php echo e(route('rental.updateStatus', $rental->id)); ?>" method="POST" onsubmit="return confirm('Yakin ingin membatalkan rental ini?')">
                                         <?php echo csrf_field(); ?>
-                                        <input type="hidden" name="status" value="aktif">
-                                        <button type="submit" class="btn-modern w-full inline-flex items-center justify-center gap-2 bg-green-50 hover:bg-green-100 text-green-600 text-sm py-2.5 border border-green-200 rounded-lg font-semibold transition-colors">
-                                            <i class="fa fa-car"></i> Aktifkan Rental
+                                        <input type="hidden" name="status" value="batal">
+                                        <button type="submit" class="btn-modern w-full inline-flex items-center justify-center gap-2 bg-red-50 hover:bg-red-100 text-red-600 text-sm py-2.5 border border-red-200 rounded-lg font-semibold transition-colors">
+                                            <i class="fa fa-times-circle"></i> Batalkan Rental
                                         </button>
                                     </form>
                                 <?php endif; ?>
 
-                                <form action="<?php echo e(route('rental.updateStatus', $rental->id)); ?>" method="POST" onsubmit="return confirm('Yakin ingin membatalkan rental ini?')">
-                                    <?php echo csrf_field(); ?>
-                                    <input type="hidden" name="status" value="batal">
-                                    <button type="submit" class="btn-modern w-full inline-flex items-center justify-center gap-2 bg-red-50 hover:bg-red-100 text-red-600 text-sm py-2.5 border border-red-200 rounded-lg font-semibold transition-colors">
-                                        <i class="fa fa-times-circle"></i> Batalkan Rental
-                                    </button>
-                                </form>
+                            <?php elseif($currentStatus === 'booking'): ?>
+                                
+                                
+                                
+                                <?php if($isDokumenLengkap || $bypassDokumen || (isset($rentalPaymentStatus) && $rentalPaymentStatus === 'paid')): ?>
+                                    <form action="<?php echo e(route('rental.updateStatus', $rental->id)); ?>" method="POST" onsubmit="return confirm('Aktifkan rental ini? Kendaraan akan berstatus DISEWA.')">
+                                        <?php echo csrf_field(); ?>
+                                        <input type="hidden" name="status" value="aktif">
+                                        <?php if(isset($rentalPaymentStatus) && $rentalPaymentStatus === 'paid'): ?>
+                                            
+                                            <button type="submit" class="btn-modern w-full inline-flex items-center justify-center gap-2 bg-green-100 hover:bg-green-200 text-green-700 text-sm py-2.5 border-2 border-green-400 rounded-lg font-bold transition-colors">
+                                                <i class="fa fa-car"></i> Aktifkan Rental
+                                            </button>
+                                        <?php else: ?>
+                                            
+                                            <button type="submit" class="btn-modern w-full inline-flex items-center justify-center gap-2 bg-green-50 hover:bg-green-100 text-green-600 text-sm py-2.5 border border-green-200 rounded-lg font-semibold transition-colors">
+                                                <i class="fa fa-car"></i> Aktifkan Rental
+                                            </button>
+                                        <?php endif; ?>
+                                    </form>
+                                <?php endif; ?>
+
+                                
+                                <?php if(isset($rentalPaymentStatus) && $rentalPaymentStatus !== 'paid'): ?>
+                                    <form action="<?php echo e(route('rental.updateStatus', $rental->id)); ?>" method="POST" onsubmit="return confirm('Yakin ingin membatalkan rental ini?')">
+                                        <?php echo csrf_field(); ?>
+                                        <input type="hidden" name="status" value="batal">
+                                        <button type="submit" class="btn-modern w-full inline-flex items-center justify-center gap-2 bg-red-50 hover:bg-red-100 text-red-600 text-sm py-2.5 border border-red-200 rounded-lg font-semibold transition-colors">
+                                            <i class="fa fa-times-circle"></i> Batalkan Rental
+                                        </button>
+                                    </form>
+                                <?php endif; ?>
 
                             <?php elseif($currentStatus === 'aktif'): ?>
                                 
-                                <?php if($isDokumenLengkap || $bypassDokumen): ?>
+                                
+                                <?php if($isDokumenLengkap || $bypassDokumen || (isset($rentalPaymentStatus) && $rentalPaymentStatus === 'paid')): ?>
                                     <form action="<?php echo e(route('rental.updateStatus', $rental->id)); ?>" method="POST" onsubmit="return confirm('Selesaikan rental ini? Kendaraan akan kembali TERSEDIA.')">
                                         <?php echo csrf_field(); ?>
                                         <input type="hidden" name="status" value="selesai">
-                                        <button type="submit" class="btn-modern w-full inline-flex items-center justify-center gap-2 bg-purple-50 hover:bg-purple-100 text-purple-600 text-sm py-2.5 border border-purple-200 rounded-lg font-semibold transition-colors">
-                                            <i class="fa fa-flag-checkered"></i> Selesaikan Rental
+                                        <button type="submit" class="btn-modern w-full inline-flex items-center justify-center gap-2 bg-green-100 hover:bg-green-200 text-green-700 text-sm py-2.5 border-2 border-green-400 rounded-lg font-bold transition-colors">
+                                            <i class="fa fa-check-circle"></i> Selesaikan Rental
                                         </button>
                                     </form>
                                 <?php else: ?>
@@ -1171,7 +1273,7 @@
                                             <i class="fa fa-lock text-orange-600"></i>
                                             <p class="text-xs text-orange-700">
                                                 <strong>Rental tidak bisa diselesaikan.</strong><br>
-                                                Lengkapi semua dokumen pembayaran terlebih dahulu.
+                                                Lengkapi semua dokumen pembayaran atau lunasi pembayaran terlebih dahulu.
                                             </p>
                                         </div>
                                     </div>
@@ -1372,7 +1474,8 @@
                                     ?>
                                 </div>
                                 
-                                <?php if(!$isBulananTahunan && $sisaTagihan > 0): ?>
+                                
+                                <?php if(!$isBulananTahunan && isset($globalPaymentStatus) && $globalPaymentStatus !== 'paid'): ?>
                                     <button type="button" 
                                         onclick="toggleEditRingkasanBooking()" 
                                         id="btnEditRingkasanBooking"
@@ -1511,7 +1614,7 @@
                                                             <h4 class="text-xs font-bold text-blue-700 uppercase">Rekening Pembayaran</h4>
                                                         </div>
                                                         
-                                                        <?php if($sisaTagihan > 0): ?>
+                                                        <?php if(isset($globalPaymentStatus) && $globalPaymentStatus !== 'paid'): ?>
                                                             <button type="button" onclick="toggleEditRekeningPpnBooking()" 
                                                                 class="inline-flex items-center gap-1 px-2 py-1 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded transition-all">
                                                                 <i class="fa fa-edit"></i>
@@ -1677,9 +1780,7 @@
                                                 <span class="text-xs text-gray-500 flex items-center gap-1">
                                                     <i class="fa fa-arrow-turn-down-right"></i>
                                                     Pelunasan dari <?php echo e($rentals->where('nominal_pelunasan', '>', 0)->count()); ?> Rental
-                                                    <?php if($rentals->where('nominal_pelunasan', '>', 0)->count() > 1): ?>
-                                                        (@ Rp <?php echo e(number_format($rentals->where('nominal_pelunasan', '>', 0)->first()->nominal_pelunasan ?? 0, 0, ',', '.')); ?>/unit)
-                                                    <?php endif; ?>
+                                                  
                                                 </span>
                                                 <span class="text-xs font-medium text-gray-600">
                                                     Rp <?php echo e(number_format($totalPelunasanRentals, 0, ',', '.')); ?>
@@ -1697,31 +1798,24 @@
                                                 <span class="text-2xl font-black text-green-600">Rp <?php echo e(number_format($totalBiaya, 0, ',', '.')); ?></span>
                                                 
                                                 
-                                                <?php
-                                                    // Hitung total terbayar dari semua sumber
-                                                    $totalTerbayar = $totalDp + $totalPelunasan + $totalInvoicePayments;
-                                                    
-                                                    // Determine payment status
-                                                    if ($totalTerbayar >= $totalBiaya) {
-                                                        $paymentStatus = 'paid'; // LUNAS
-                                                    } elseif ($totalTerbayar > 0) {
-                                                        $paymentStatus = 'partial'; // PARTIAL
-                                                    } else {
-                                                        $paymentStatus = 'unpaid'; // BELUM BAYAR
-                                                    }
-                                                ?>
-                                                <?php if($paymentStatus === 'paid'): ?>
+                                                <?php if($globalPaymentStatus === 'paid'): ?>
                                                     <span class="inline-flex items-center gap-2 px-3 py-1.5 bg-green-100 border-2 border-green-400 rounded-lg text-xs font-bold text-green-700">
                                                         <i class="fa fa-check-circle"></i>
                                                         LUNAS
                                                     </span>
-                                                <?php elseif($paymentStatus === 'partial'): ?>
+                                                <?php elseif($globalPaymentStatus === 'partial'): ?>
                                                     <span class="inline-flex items-center gap-2 px-3 py-1.5 bg-orange-100 border-2 border-orange-400 rounded-lg text-xs font-bold text-orange-700">
                                                         <i class="fa fa-clock"></i>
                                                         PARTIAL
                                                     </span>
+                                                <?php else: ?>
+                                                    <span class="inline-flex items-center gap-2 px-3 py-1.5 bg-gray-100 border-2 border-gray-400 rounded-lg text-xs font-bold text-gray-700">
+                                                        <i class="fa fa-times-circle"></i>
+                                                        BELUM BAYAR
+                                                    </span>
                                                 <?php endif; ?>
                                             </div>
+                                            
                                         </div>
                                     </div>
 
@@ -1826,7 +1920,7 @@
                                         </div>
 
                                         
-                                        <?php if(!$isBulananTahunan): ?>
+                                        <?php if(false && !$isBulananTahunan): ?>
                                             <div>
                                                 <label class="block text-sm font-bold text-gray-700 mb-2">
                                                     <i class="fa fa-money-bill text-blue-600"></i> DP Booking (Rp)
@@ -1845,21 +1939,23 @@
                                         <?php endif; ?>
 
                                         
-                                        <div>
-                                            <label class="block text-sm font-bold text-gray-700 mb-2">
-                                                <i class="fa fa-check-circle text-blue-600"></i> Pelunasan Booking (Rp)
-                                            </label>
-                                            <input type="number" 
-                                                   name="nominal_pelunasan" 
-                                                   id="inputPelunasanBooking" 
-                                                   step="1000" 
-                                                   min="0"
-                                                   value="<?php echo e(old('nominal_pelunasan', $totalPelunasanBooking)); ?>"
-                                                   placeholder="0"
-                                                   oninput="calculateBookingTotals()"
-                                                   class="w-full border-2 border-gray-200 focus:border-blue-400 focus:ring-2 focus:ring-blue-100 rounded-xl px-4 py-3 text-sm bg-white transition-all">
-                                            <p class="text-xs text-gray-500 mt-1">Pelunasan khusus untuk booking (terpisah dari pelunasan rentals)</p>
-                                        </div>
+                                        <?php if(false): ?>
+                                            <div>
+                                                <label class="block text-sm font-bold text-gray-700 mb-2">
+                                                    <i class="fa fa-check-circle text-blue-600"></i> Pelunasan Booking (Rp)
+                                                </label>
+                                                <input type="number" 
+                                                       name="nominal_pelunasan" 
+                                                       id="inputPelunasanBooking" 
+                                                       step="1000" 
+                                                       min="0"
+                                                       value="<?php echo e(old('nominal_pelunasan', $totalPelunasanBooking)); ?>"
+                                                       placeholder="0"
+                                                       oninput="calculateBookingTotals()"
+                                                       class="w-full border-2 border-gray-200 focus:border-blue-400 focus:ring-2 focus:ring-blue-100 rounded-xl px-4 py-3 text-sm bg-white transition-all">
+                                                <p class="text-xs text-gray-500 mt-1">Pelunasan khusus untuk booking (terpisah dari pelunasan rentals)</p>
+                                            </div>
+                                        <?php endif; ?>
 
                                         
                                         <div class="bg-gray-100 border-2 border-gray-200 rounded-xl px-4 py-4 space-y-3">
@@ -1941,7 +2037,7 @@
                         </div>
 
                         
-                        <?php if(!$hasPenawaran && !in_array($booking->tipe, ['bulanan', 'tahunan']) && !$hasMixedTypes): ?>
+                        <?php if(!$hasPenawaran && !in_array($booking->tipe, ['bulanan', 'tahunan']) && !$hasMixedTypes && isset($globalPaymentStatus) && $globalPaymentStatus !== 'paid'): ?>
                         <div class="section-card">
                             <div class="section-header">
                                 <div class="flex items-center gap-3">
@@ -2338,32 +2434,6 @@
                                         $sisaPelunasanBooking = $totalBiaya - ($booking->nominal_dp ?? 0) - $totalDpRentals;
                                     ?>
                                     
-                                    <div class="bg-gradient-to-r from-red-50 to-orange-50 border border-red-200 rounded-xl p-4 mb-4">
-                                        <div class="flex items-center gap-3 mb-3">
-                                            <div class="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center">
-                                                <i class="fa fa-money-bill-wave text-red-600 text-xl"></i>
-                                            </div>
-                                            <div class="flex-1">
-                                                <p class="text-xs text-red-600 font-semibold mb-1">Sisa Tagihan</p>
-                                                <p class="text-2xl font-black text-red-700">Rp <?php echo e(number_format($sisaPelunasanBooking, 0, ',', '.')); ?></p>
-                                            </div>
-                                        </div>
-                                        <div class="grid grid-cols-3 gap-2 text-xs">
-                                            <div class="bg-white bg-opacity-50 rounded-lg px-3 py-2">
-                                                <p class="text-gray-600 mb-0.5">Total Biaya</p>
-                                                <p class="font-bold text-gray-800">Rp <?php echo e(number_format($totalBiaya, 0, ',', '.')); ?></p>
-                                            </div>
-                                            <div class="bg-white bg-opacity-50 rounded-lg px-3 py-2">
-                                                <p class="text-gray-600 mb-0.5">DP Booking</p>
-                                                <p class="font-bold text-green-600">Rp <?php echo e(number_format($booking->nominal_dp ?? 0, 0, ',', '.')); ?></p>
-                                            </div>
-                                            <div class="bg-white bg-opacity-50 rounded-lg px-3 py-2">
-                                                <p class="text-gray-600 mb-0.5">DP Rentals</p>
-                                                <p class="font-bold text-blue-600">Rp <?php echo e(number_format($totalDpRentals, 0, ',', '.')); ?></p>
-                                            </div>
-                                        </div>
-                                    </div>
-
                                     <form action="<?php echo e(route('booking.updatePelunasan', $no_rental)); ?>" method="POST" enctype="multipart/form-data" class="space-y-4">
                                         <?php echo csrf_field(); ?>
                                         <input type="hidden" name="nominal_pelunasan" value="<?php echo e($sisaPelunasanBooking); ?>">
@@ -2479,20 +2549,51 @@
                                     $isBulkDokumenLengkap = true; // Default TRUE untuk bulanan/tahunan/penawaran
                                     
                                     if ($isTipeHarian && !$isFromPenawaran && $booking) {
-                                        // Hanya validasi dokumen jika tipe HARIAN DAN BUKAN dari penawaran
-                                        $isMetodeLengkap = !empty($booking->metode_pembayaran);
-                                        $isJenisLengkap = !empty($booking->jenis_pembayaran);
-                                        $isBuktiLengkap = false;
-                                        
-                                        if ($booking->jenis_pembayaran === 'lunas') {
-                                            $isBuktiLengkap = !empty($booking->bukti_lunas);
-                                        } elseif ($booking->jenis_pembayaran === 'dp') {
-                                            $isBuktiLengkap = !empty($booking->bukti_dp) && !empty($booking->bukti_pelunasan);
+                                        // PERTAMA: Cek apakah sudah LUNAS - jika LUNAS, langsung TRUE
+                                        if (isset($globalPaymentStatus) && $globalPaymentStatus === 'paid') {
+                                            $isBulkDokumenLengkap = true;
+                                        } else {
+                                            // Cek dokumen di BOOKING level
+                                            $isMetodeLengkap = !empty($booking->metode_pembayaran);
+                                            $isJenisLengkap = !empty($booking->jenis_pembayaran);
+                                            $isBuktiLengkap = false;
+                                            
+                                            if ($booking->jenis_pembayaran === 'lunas') {
+                                                $isBuktiLengkap = !empty($booking->bukti_lunas);
+                                            } elseif ($booking->jenis_pembayaran === 'dp') {
+                                                $isBuktiLengkap = !empty($booking->bukti_dp) && !empty($booking->bukti_pelunasan);
+                                            }
+                                            
+                                            $isInvoiceLengkap = !empty($booking->invoice);
+                                            $isKelayakanLengkap = !empty($booking->kelayakan);
+                                            $isBookingDokumenLengkap = $isMetodeLengkap && $isJenisLengkap && $isBuktiLengkap && $isInvoiceLengkap && $isKelayakanLengkap;
+                                            
+                                            // Cek juga dokumen di RENTAL level (per kendaraan)
+                                            $allRentalsDokumenLengkap = true;
+                                            foreach ($rentals as $r) {
+                                                $rentalMetode = !empty($r->metode_pembayaran);
+                                                $rentalJenis = !empty($r->jenis_pembayaran);
+                                                $rentalBukti = false;
+                                                
+                                                if ($r->jenis_pembayaran === 'lunas') {
+                                                    $rentalBukti = !empty($r->bukti_lunas);
+                                                } elseif ($r->jenis_pembayaran === 'dp') {
+                                                    $rentalBukti = !empty($r->bukti_dp) && !empty($r->bukti_pelunasan);
+                                                }
+                                                
+                                                $rentalInvoice = !empty($r->invoice);
+                                                $rentalKelayakan = !empty($r->kelayakan);
+                                                $isRentalDokumenLengkap = $rentalMetode && $rentalJenis && $rentalBukti && $rentalInvoice && $rentalKelayakan;
+                                                
+                                                if (!$isRentalDokumenLengkap) {
+                                                    $allRentalsDokumenLengkap = false;
+                                                    break;
+                                                }
+                                            }
+                                            
+                                            // Bulk dianggap lengkap jika BOOKING lengkap ATAU SEMUA RENTAL lengkap
+                                            $isBulkDokumenLengkap = $isBookingDokumenLengkap || $allRentalsDokumenLengkap;
                                         }
-                                        
-                                        $isInvoiceLengkap = !empty($booking->invoice);
-                                        $isKelayakanLengkap = !empty($booking->kelayakan);
-                                        $isBulkDokumenLengkap = $isMetodeLengkap && $isJenisLengkap && $isBuktiLengkap && $isInvoiceLengkap && $isKelayakanLengkap;
                                     }
                                 ?>
 
@@ -2519,7 +2620,9 @@
                                 </div>
 
                                 
-                                <?php if($isTipeHarian && !$isFromPenawaran && !$isBulkDokumenLengkap && in_array($currentBulkStatus, ['Pending', 'booking', 'aktif'])): ?>
+                                
+                                
+                                <?php if($isTipeHarian && !$isFromPenawaran && !$isBulkDokumenLengkap && isset($globalPaymentStatus) && $globalPaymentStatus !== 'paid' && in_array($currentBulkStatus, ['Pending', 'booking', 'aktif'])): ?>
                                     <div class="flex items-start gap-3 bg-yellow-50 border border-yellow-200 text-yellow-700 px-4 py-3 rounded-xl">
                                         <i class="fa fa-exclamation-triangle mt-0.5 flex-shrink-0"></i>
                                         <p class="text-xs">Lengkapi data pembayaran terlebih dahulu sebelum mengubah status rental.</p>
@@ -2547,7 +2650,8 @@
                                         </form>
                                     <?php endif; ?>
 
-                                    <?php if(!$isFromPenawaran): ?>
+                                    
+                                    <?php if(!$isFromPenawaran && isset($globalPaymentStatus) && $globalPaymentStatus !== 'paid'): ?>
                                         <form action="<?php echo e(route('booking.updateStatusBulk', $no_rental)); ?>" method="POST" onsubmit="return confirm('Yakin ingin membatalkan SEMUA <?php echo e($rentals->count()); ?> kendaraan?')">
                                             <?php echo csrf_field(); ?>
                                             <input type="hidden" name="status" value="batal">
@@ -2559,17 +2663,26 @@
 
                                 <?php elseif($currentBulkStatus === 'booking'): ?>
                                     
-                                    <?php if($isBulkDokumenLengkap): ?>
+                                    <?php if($isBulkDokumenLengkap || (isset($globalPaymentStatus) && $globalPaymentStatus === 'paid')): ?>
                                         <form action="<?php echo e(route('booking.updateStatusBulk', $no_rental)); ?>" method="POST" onsubmit="return confirm('Aktifkan SEMUA <?php echo e($rentals->count()); ?> rental? Kendaraan akan berstatus DISEWA.')">
                                             <?php echo csrf_field(); ?>
                                             <input type="hidden" name="status" value="aktif">
-                                            <button type="submit" class="btn-modern w-full inline-flex items-center justify-center gap-2 bg-green-50 hover:bg-green-100 text-green-600 text-sm py-2.5 border border-green-200 rounded-lg font-semibold transition-colors">
-                                                <i class="fa fa-car"></i> Aktifkan Semua Rental
-                                            </button>
+                                            <?php if(isset($globalPaymentStatus) && $globalPaymentStatus === 'paid'): ?>
+                                                
+                                                <button type="submit" class="btn-modern w-full inline-flex items-center justify-center gap-2 bg-green-100 hover:bg-green-200 text-green-700 text-sm py-2.5 border-2 border-green-400 rounded-lg font-bold transition-colors">
+                                                    <i class="fa fa-car"></i> Aktifkan Semua Rental
+                                                </button>
+                                            <?php else: ?>
+                                                
+                                                <button type="submit" class="btn-modern w-full inline-flex items-center justify-center gap-2 bg-green-50 hover:bg-green-100 text-green-600 text-sm py-2.5 border border-green-200 rounded-lg font-semibold transition-colors">
+                                                    <i class="fa fa-car"></i> Aktifkan Semua Rental
+                                                </button>
+                                            <?php endif; ?>
                                         </form>
                                     <?php endif; ?>
 
-                                    <?php if(!$isFromPenawaran): ?>
+                                    
+                                    <?php if(!$isFromPenawaran && isset($globalPaymentStatus) && $globalPaymentStatus !== 'paid'): ?>
                                         <form action="<?php echo e(route('booking.updateStatusBulk', $no_rental)); ?>" method="POST" onsubmit="return confirm('Yakin ingin membatalkan SEMUA <?php echo e($rentals->count()); ?> kendaraan?')">
                                             <?php echo csrf_field(); ?>
                                             <input type="hidden" name="status" value="batal">

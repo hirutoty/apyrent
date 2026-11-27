@@ -274,9 +274,9 @@ class InvPenawaranController
                         $biayaSopir = ($rental->biaya_bensin ?? 0) + ($rental->biaya_toll ?? 0) 
                                     + ($rental->biaya_parkir ?? 0) + ($rental->uang_makan ?? 0);
                         
-                        // Jika status_pembookingan = exclude, biaya sopir tidak masuk subtotal
+                        // Jika status_pembookingan = exclude, hanya zona yang masuk subtotal
                         if ($rental->status_pembookingan === 'exclude') {
-                            $biayaSopir = 0;
+                            $biayaSopir = $rental->harga_zona ?? 0; // HANYA ZONA
                         }
                         
                         $newSubtotal = $newBiayaDasar + $biayaDriver + $biayaSopir;
@@ -487,9 +487,9 @@ class InvPenawaranController
                         $biayaSopir = ($rental->biaya_bensin ?? 0) + ($rental->biaya_toll ?? 0) 
                                     + ($rental->biaya_parkir ?? 0) + ($rental->uang_makan ?? 0);
                         
-                        // Jika status_pembookingan = exclude, biaya sopir tidak masuk subtotal
+                        // Jika status_pembookingan = exclude, hanya zona yang masuk subtotal
                         if ($rental->status_pembookingan === 'exclude') {
-                            $biayaSopir = 0;
+                            $biayaSopir = $rental->harga_zona ?? 0; // HANYA ZONA
                         }
                         
                         $newSubtotal = $newBiayaDasar + $biayaDriver + $biayaSopir;

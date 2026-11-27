@@ -247,10 +247,15 @@
                     <i class="fa fa-arrow-left"></i> Kembali
                 </a>
                 
-                <a href="<?php echo e(route('rental.invoice-pdf', $rental->id)); ?>" target="_blank"
-                    class="btn-modern inline-flex items-center gap-2 text-sm text-white bg-red-600 hover:bg-red-700 px-4 py-2 shadow-sm">
-                    <i class="fa fa-file-pdf"></i> Cetak Invoice PDF
-                </a>
+                <?php
+                    $isHarian = $rental->durasi_hari > 0 && !$rental->durasi_bulan && !$rental->durasi_tahun;
+                ?>
+                <?php if($isHarian): ?>
+                    <a href="<?php echo e(route('rental.invoice-pdf', $rental->id)); ?>?v=<?php echo e(time()); ?>" target="_blank"
+                        class="btn-modern inline-flex items-center gap-2 text-sm text-white bg-red-600 hover:bg-red-700 px-4 py-2 shadow-sm">
+                        <i class="fa fa-file-pdf"></i> Cetak Invoice PDF
+                    </a>
+                <?php endif; ?>
             </div>
         </div>
 
@@ -787,7 +792,7 @@
                                                 <p class="text-xs text-green-600 font-semibold mb-0.5 flex items-center gap-2">
                                                     <i class="fa fa-check-circle"></i> Total Biaya Sopir (Tersimpan)
                                                 </p>
-                                                <p class="text-xs text-gray-500">Harga Zona + Akomodasi + Bensin + Tol + Parkir + Uang Makan</p>
+                                                <p class="text-xs text-gray-500">Tarif Sopir + Zona + Akomodasi + Bensin + Tol + Parkir + Uang Makan</p>
                                             </div>
                                         </div>
                                         <p class="text-3xl font-black text-green-700">Rp <?php echo e(number_format($rental->total_biaya_sopir ?? 0, 0, ',', '.')); ?></p>
@@ -795,7 +800,7 @@
                                 </div>
                                 
                                 
-                                <?php if($sisaTagihan > 0): ?>
+                                <?php if($rental->tipe_rental === 'harian' && !in_array($rental->status_pembayaran, ['selesai', 'completed'])): ?>
                                     <div class="pt-2">
                                         <button type="button" onclick="toggleEditBiayaSopir()" class="w-full inline-flex items-center justify-center gap-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-sm font-bold py-3 rounded-xl shadow-lg hover:shadow-xl transition-all">
                                             <i class="fa fa-edit text-lg"></i>
@@ -910,9 +915,12 @@
                                             </label>
                                             <div class="relative">
                                                 <span class="absolute left-4 top-1/2 -translate-y-1/2 text-sm text-gray-500 font-semibold">Rp</span>
-                                                <input type="number" name="akomodasi" value="<?php echo e(old('akomodasi', $rental->akomodasi ?? 0)); ?>" 
+                                                <input type="number" name="harga_akomodasi" id="input_harga_akomodasi" 
+                                                    value="<?php echo e(old('harga_akomodasi', $rental->harga_akomodasi ?? 0)); ?>" 
                                                     placeholder="0"
-                                                    class="w-full border-2 border-gray-200 focus:border-teal-400 focus:ring-2 focus:ring-teal-100 rounded-xl pl-12 pr-4 py-2.5 text-sm bg-white transition-all">
+                                                    class="akomodasi-input w-full border-2 border-gray-200 focus:border-teal-400 focus:ring-2 focus:ring-teal-100 rounded-xl pl-12 pr-4 py-2.5 text-sm bg-white transition-all"
+                                                    min="0"
+                                                    step="1">
                                             </div>
                                         </div>
                                         
@@ -1024,25 +1032,80 @@
                             <?php if($rental->durasi_bulan || $rental->durasi_tahun): ?>
                                 
                                 <?php if($rental->tarif_sopir || $rental->akomodasi): ?>
-                                    <div class="px-6 py-4 bg-blue-50 border-b border-blue-100">
-                                        <p class="text-xs font-bold text-blue-700 mb-3 flex items-center gap-2">
-                                            <i class="fa fa-info-circle text-blue-500"></i> 
-                                            Data Tarif (Tersimpan)
-                                        </p>
-                                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <div class="bg-white border-2 border-green-200 rounded-xl p-5 m-6 mb-4">
+                                        <div class="flex items-center justify-between mb-4">
+                                            <div class="flex items-center gap-3">
+                                                <div class="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center">
+                                                    <i class="fa fa-check-circle text-green-600 text-xl"></i>
+                                                </div>
+                                                <div>
+                                                    <p class="text-sm font-bold text-green-800">Data Biaya Sopir Tersimpan</p>
+                                                    <p class="text-xs text-gray-600">Biaya sopir sudah tercatat dan tidak dapat diubah</p>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                             <?php if($rental->tarif_sopir): ?>
-                                                <div class="bg-white rounded-lg px-3 py-2 border border-blue-100">
-                                                    <p class="text-xs text-gray-500 mb-0.5">Tarif Sopir (Rp/hari)</p>
+                                                <div class="bg-gray-50 rounded-lg px-4 py-3">
+                                                    <p class="text-xs text-gray-500 mb-1">Tarif Sopir</p>
                                                     <p class="text-sm font-bold text-gray-800">Rp <?php echo e(number_format($rental->tarif_sopir, 0, ',', '.')); ?></p>
                                                 </div>
                                             <?php endif; ?>
-                                            <?php if($rental->akomodasi): ?>
-                                                <div class="bg-white rounded-lg px-3 py-2 border border-blue-100">
-                                                    <p class="text-xs text-gray-500 mb-0.5">Akomodasi</p>
-                                                    <p class="text-sm font-bold text-gray-800">Rp <?php echo e(number_format($rental->akomodasi, 0, ',', '.')); ?></p>
+                                            <?php if($rental->zona): ?>
+                                                <div class="bg-gray-50 rounded-lg px-4 py-3">
+                                                    <p class="text-xs text-gray-500 mb-1">Zona</p>
+                                                    <p class="text-sm font-bold text-gray-800"><?php echo e($rental->zona); ?></p>
+                                                </div>
+                                            <?php endif; ?>
+                                            <?php if($rental->harga_zona): ?>
+                                                <div class="bg-gray-50 rounded-lg px-4 py-3">
+                                                    <p class="text-xs text-gray-500 mb-1">Harga Zona</p>
+                                                    <p class="text-sm font-bold text-gray-800">Rp <?php echo e(number_format($rental->harga_zona, 0, ',', '.')); ?></p>
+                                                </div>
+                                            <?php endif; ?>
+                                            <?php if($rental->harga_akomodasi): ?>
+                                                <div class="bg-gray-50 rounded-lg px-4 py-3">
+                                                    <p class="text-xs text-gray-500 mb-1">Akomodasi</p>
+                                                    <p class="text-sm font-bold text-gray-800">Rp <?php echo e(number_format($rental->harga_akomodasi, 0, ',', '.')); ?></p>
+                                                </div>
+                                            <?php endif; ?>
+                                            <?php if($rental->biaya_bensin): ?>
+                                                <div class="bg-gray-50 rounded-lg px-4 py-3">
+                                                    <p class="text-xs text-gray-500 mb-1">Bensin</p>
+                                                    <p class="text-sm font-bold text-gray-800">Rp <?php echo e(number_format($rental->biaya_bensin, 0, ',', '.')); ?></p>
+                                                </div>
+                                            <?php endif; ?>
+                                            <?php if($rental->biaya_toll): ?>
+                                                <div class="bg-gray-50 rounded-lg px-4 py-3">
+                                                    <p class="text-xs text-gray-500 mb-1">Tol</p>
+                                                    <p class="text-sm font-bold text-gray-800">Rp <?php echo e(number_format($rental->biaya_toll, 0, ',', '.')); ?></p>
+                                                </div>
+                                            <?php endif; ?>
+                                            <?php if($rental->biaya_parkir): ?>
+                                                <div class="bg-gray-50 rounded-lg px-4 py-3">
+                                                    <p class="text-xs text-gray-500 mb-1">Parkir</p>
+                                                    <p class="text-sm font-bold text-gray-800">Rp <?php echo e(number_format($rental->biaya_parkir, 0, ',', '.')); ?></p>
+                                                </div>
+                                            <?php endif; ?>
+                                            <?php if($rental->uang_makan): ?>
+                                                <div class="bg-gray-50 rounded-lg px-4 py-3">
+                                                    <p class="text-xs text-gray-500 mb-1">Uang Makan</p>
+                                                    <p class="text-sm font-bold text-gray-800">Rp <?php echo e(number_format($rental->uang_makan, 0, ',', '.')); ?></p>
                                                 </div>
                                             <?php endif; ?>
                                         </div>
+
+                                        <?php if($rental->total_biaya_sopir): ?>
+                                            <div class="mt-4 pt-4 border-t-2 border-dashed border-green-200">
+                                                <div class="bg-gradient-to-r from-green-100 to-emerald-100 rounded-xl px-5 py-4">
+                                                    <div class="flex items-center justify-between">
+                                                        <p class="text-sm font-bold text-green-800">Total Biaya Sopir</p>
+                                                        <p class="text-2xl font-black text-green-700">Rp <?php echo e(number_format($rental->total_biaya_sopir, 0, ',', '.')); ?></p>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        <?php endif; ?>
                                     </div>
                                 <?php endif; ?>
                                 <div class="p-8 text-center">
@@ -1067,272 +1130,86 @@
                             
                             
                             
-                            <?php if($rental->tarif_sopir || $rental->akomodasi): ?>
-                                <div class="px-6 py-4 bg-gradient-to-r from-blue-50 to-indigo-50 border-b border-blue-100">
-                                    <p class="text-xs font-bold text-blue-700 mb-3 flex items-center gap-2">
-                                        <i class="fa fa-info-circle text-blue-500"></i> 
-                                        Data Tarif (Tersimpan)
-                                    </p>
-                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                        <?php if($rental->tarif_sopir): ?>
-                                            <div class="bg-white rounded-lg px-4 py-3 border border-blue-200">
-                                                <p class="text-xs text-gray-500 mb-0.5 flex items-center gap-1.5">
-                                                    <i class="fa fa-user-tie text-teal-500"></i> Tarif Sopir (Rp/hari)
-                                                </p>
-                                                <p class="text-base font-bold text-gray-800">Rp <?php echo e(number_format($rental->tarif_sopir, 0, ',', '.')); ?></p>
+                            <?php if($rental->tarif_sopir || $rental->harga_akomodasi || $rental->total_biaya_sopir): ?>
+                                <div class="p-6 bg-gradient-to-br from-green-50 to-emerald-50">
+                                    <div class="bg-white border-2 border-green-200 rounded-xl p-5 mb-4">
+                                        <div class="flex items-center justify-between mb-4">
+                                            <div class="flex items-center gap-3">
+                                                <div class="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center">
+                                                    <i class="fa fa-check-circle text-green-600 text-xl"></i>
+                                                </div>
+                                                <div>
+                                                    <p class="text-sm font-bold text-green-800">Data Biaya Sopir Tersimpan</p>
+                                                    <p class="text-xs text-gray-600">Biaya sopir sudah tercatat dan tidak dapat diubah</p>
+                                                </div>
                                             </div>
-                                        <?php endif; ?>
-                                        <?php if($rental->akomodasi): ?>
-                                            <div class="bg-white rounded-lg px-4 py-3 border border-blue-200">
-                                                <p class="text-xs text-gray-500 mb-0.5 flex items-center gap-1.5">
-                                                    <i class="fa fa-bed text-purple-500"></i> Akomodasi
-                                                </p>
-                                                <p class="text-base font-bold text-gray-800">Rp <?php echo e(number_format($rental->akomodasi, 0, ',', '.')); ?></p>
+                                        </div>
+
+                                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                            <?php if($rental->tarif_sopir): ?>
+                                                <div class="bg-gray-50 rounded-lg px-4 py-3">
+                                                    <p class="text-xs text-gray-500 mb-1">Tarif Sopir</p>
+                                                    <p class="text-sm font-bold text-gray-800">Rp <?php echo e(number_format($rental->tarif_sopir, 0, ',', '.')); ?></p>
+                                                </div>
+                                            <?php endif; ?>
+                                            <?php if($rental->zona): ?>
+                                                <div class="bg-gray-50 rounded-lg px-4 py-3">
+                                                    <p class="text-xs text-gray-500 mb-1">Zona</p>
+                                                    <p class="text-sm font-bold text-gray-800"><?php echo e($rental->zona); ?></p>
+                                                </div>
+                                            <?php endif; ?>
+                                            <?php if($rental->harga_zona): ?>
+                                                <div class="bg-gray-50 rounded-lg px-4 py-3">
+                                                    <p class="text-xs text-gray-500 mb-1">Harga Zona</p>
+                                                    <p class="text-sm font-bold text-gray-800">Rp <?php echo e(number_format($rental->harga_zona, 0, ',', '.')); ?></p>
+                                                </div>
+                                            <?php endif; ?>
+                                            <?php if($rental->harga_akomodasi): ?>
+                                                <div class="bg-gray-50 rounded-lg px-4 py-3">
+                                                    <p class="text-xs text-gray-500 mb-1">Akomodasi</p>
+                                                    <p class="text-sm font-bold text-gray-800">Rp <?php echo e(number_format($rental->harga_akomodasi, 0, ',', '.')); ?></p>
+                                                </div>
+                                            <?php endif; ?>
+                                            <?php if($rental->biaya_bensin): ?>
+                                                <div class="bg-gray-50 rounded-lg px-4 py-3">
+                                                    <p class="text-xs text-gray-500 mb-1">Bensin</p>
+                                                    <p class="text-sm font-bold text-gray-800">Rp <?php echo e(number_format($rental->biaya_bensin, 0, ',', '.')); ?></p>
+                                                </div>
+                                            <?php endif; ?>
+                                            <?php if($rental->biaya_toll): ?>
+                                                <div class="bg-gray-50 rounded-lg px-4 py-3">
+                                                    <p class="text-xs text-gray-500 mb-1">Tol</p>
+                                                    <p class="text-sm font-bold text-gray-800">Rp <?php echo e(number_format($rental->biaya_toll, 0, ',', '.')); ?></p>
+                                                </div>
+                                            <?php endif; ?>
+                                            <?php if($rental->biaya_parkir): ?>
+                                                <div class="bg-gray-50 rounded-lg px-4 py-3">
+                                                    <p class="text-xs text-gray-500 mb-1">Parkir</p>
+                                                    <p class="text-sm font-bold text-gray-800">Rp <?php echo e(number_format($rental->biaya_parkir, 0, ',', '.')); ?></p>
+                                                </div>
+                                            <?php endif; ?>
+                                            <?php if($rental->uang_makan): ?>
+                                                <div class="bg-gray-50 rounded-lg px-4 py-3">
+                                                    <p class="text-xs text-gray-500 mb-1">Uang Makan</p>
+                                                    <p class="text-sm font-bold text-gray-800">Rp <?php echo e(number_format($rental->uang_makan, 0, ',', '.')); ?></p>
+                                                </div>
+                                            <?php endif; ?>
+                                        </div>
+
+                                        <?php if($rental->total_biaya_sopir): ?>
+                                            <div class="mt-4 pt-4 border-t-2 border-dashed border-green-200">
+                                                <div class="bg-gradient-to-r from-green-100 to-emerald-100 rounded-xl px-5 py-4">
+                                                    <div class="flex items-center justify-between">
+                                                        <p class="text-sm font-bold text-green-800">Total Biaya Sopir</p>
+                                                        <p class="text-2xl font-black text-green-700">Rp <?php echo e(number_format($rental->total_biaya_sopir, 0, ',', '.')); ?></p>
+                                                    </div>
+                                                </div>
                                             </div>
                                         <?php endif; ?>
                                     </div>
                                 </div>
                             <?php endif; ?>
                             
-                            <form action="<?php echo e(route('rental.updateBiayaSopir', $rental->id)); ?>" method="POST" enctype="multipart/form-data" class="p-6 space-y-4">
-                                <?php echo csrf_field(); ?>
-
-                                
-                                <?php if($rental->tujuan_perjalanan || $rental->alamat_pengantaran || $rental->alamat_penjemputan): ?>
-                                    <div class="bg-gradient-to-r from-amber-50 to-yellow-50 border border-amber-200 rounded-xl p-4 space-y-3">
-                                        <p class="text-xs font-bold text-amber-700 mb-2 flex items-center gap-2">
-                                            <i class="fa fa-map-marked-alt text-amber-600"></i> 
-                                            Informasi Perjalanan (Diisi saat buat rental)
-                                        </p>
-                                        
-                                        <?php if($rental->tujuan_perjalanan): ?>
-                                            <div class="bg-white rounded-lg px-3 py-2 border border-amber-100">
-                                                <p class="text-xs text-gray-500 mb-0.5">Tujuan Perjalanan</p>
-                                                <p class="text-sm font-bold text-gray-800">
-                                                    <?php echo e($rental->tujuan_perjalanan === 'dalam_kota' ? 'Dalam Kota' : 'Luar Kota'); ?>
-
-                                                </p>
-                                            </div>
-                                        <?php endif; ?>
-                                        
-                                        <?php if($rental->alamat_pengantaran): ?>
-                                            <div class="bg-white rounded-lg px-3 py-2 border border-amber-100">
-                                                <p class="text-xs text-gray-500 mb-0.5">Alamat Pengantaran</p>
-                                                <p class="text-sm font-bold text-gray-800"><?php echo e($rental->alamat_pengantaran); ?></p>
-                                            </div>
-                                        <?php endif; ?>
-                                        
-                                        <?php if($rental->alamat_penjemputan): ?>
-                                            <div class="bg-white rounded-lg px-3 py-2 border border-amber-100">
-                                                <p class="text-xs text-gray-500 mb-0.5">Alamat Penjemputan</p>
-                                                <p class="text-sm font-bold text-gray-800"><?php echo e($rental->alamat_penjemputan); ?></p>
-                                            </div>
-                                        <?php endif; ?>
-                                    </div>
-                                <?php endif; ?>
-
-                                
-                                <?php if($rental->status_pembookingan === 'exclude'): ?>
-                                <div class="bg-gradient-to-r from-blue-50 to-indigo-50 border-2 border-blue-200 rounded-xl px-5 py-4">
-                                    <div class="flex items-center gap-4">
-                                        <div class="flex items-center">
-                                            <input type="checkbox" 
-                                                   id="biaya_sopir_aktif" 
-                                                   name="biaya_sopir_aktif" 
-                                                   value="1"
-                                                   <?php echo e(old('biaya_sopir_aktif', $rental->biaya_sopir_aktif ?? true) ? 'checked' : ''); ?>
-
-                                                   class="w-5 h-5 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500 focus:ring-2">
-                                        </div>
-                                        <div class="flex-1">
-                                            <label for="biaya_sopir_aktif" class="text-sm font-bold text-blue-800 cursor-pointer flex items-center gap-2">
-                                                
-                                                Aktifkan Input Biaya Sopir Tambahan
-                                            </label>
-                                            <p class="text-xs text-gray-600 mt-1">
-                                                Centang untuk mengisi Bensin, Tol, Parkir, dan Uang Makan. 
-                                                Jika tidak dicentang, hanya Zona dan Harga Zona yang bisa diisi.
-                                            </p>
-                                        </div>
-                                    </div>
-                                </div>
-                                <?php endif; ?>
-
-                                
-                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                
-                                
-                                <div>
-                                    <label class="block text-xs font-bold text-gray-700 mb-2">
-                                        <i class="fa fa-user-tie text-teal-500"></i> Tarif Sopir (Rp/hari)
-                                    </label>
-                                    <div class="relative">
-                                        <span class="absolute left-4 top-1/2 -translate-y-1/2 text-sm text-gray-500 font-semibold">Rp</span>
-                                        <input type="number" name="tarif_sopir" 
-                                            value="<?php echo e(old('tarif_sopir', $rental->tarif_sopir ?? ($rental->sopir->tarif ?? 0))); ?>" 
-                                            placeholder="0"
-                                            class="w-full border-2 border-gray-200 focus:border-teal-400 focus:ring-2 focus:ring-teal-100 rounded-xl pl-12 pr-4 py-2.5 text-sm bg-white transition-all">
-                                    </div>
-                                    <p class="text-xs text-gray-400 mt-1.5">
-                                        <i class="fa fa-info-circle"></i> 
-                                        
-                                        
-                                    </p>
-                                </div>
-                                
-                                
-                                <div>
-                                    <label class="block text-xs font-bold text-gray-700 mb-2">
-                                        <i class="fa fa-map-marked-alt text-indigo-500"></i> Zona
-                                    </label>
-                                    <input type="text" name="zona" value="<?php echo e(old('zona', $rental->zona)); ?>" 
-                                        placeholder="Contoh: Jakarta Pusat"
-                                        class="w-full border-2 border-gray-200 focus:border-teal-400 focus:ring-2 focus:ring-teal-100 rounded-xl px-4 py-2.5 text-sm bg-white transition-all">
-                                </div>
-                                
-                                
-                                <div>
-                                    <label class="block text-xs font-bold text-gray-700 mb-2">
-                                        <i class="fa fa-tags text-pink-500"></i> Harga Zona
-                                    </label>
-                                    <div class="relative">
-                                        <span class="absolute left-4 top-1/2 -translate-y-1/2 text-sm text-gray-500 font-semibold">Rp</span>
-                                        <input type="number" name="harga_zona" value="<?php echo e(old('harga_zona', $rental->harga_zona ?? 0)); ?>" 
-                                            placeholder="0"
-                                            class="w-full border-2 border-gray-200 focus:border-teal-400 focus:ring-2 focus:ring-teal-100 rounded-xl pl-12 pr-4 py-2.5 text-sm bg-white transition-all">
-                                    </div>
-                                </div>
-                                
-                                
-                                <div>
-                                    <label class="block text-xs font-bold text-gray-700 mb-2">
-                                        <i class="fa fa-bed text-purple-500"></i> Akomodasi
-                                    </label>
-                                    <div class="relative">
-                                        <span class="absolute left-4 top-1/2 -translate-y-1/2 text-sm text-gray-500 font-semibold">Rp</span>
-                                        <input type="number" name="akomodasi" value="<?php echo e(old('akomodasi', $rental->akomodasi ?? 0)); ?>" 
-                                            placeholder="0"
-                                            class="w-full border-2 border-gray-200 focus:border-teal-400 focus:ring-2 focus:ring-teal-100 rounded-xl pl-12 pr-4 py-2.5 text-sm bg-white transition-all">
-                                    </div>
-                                </div>
-                                
-                                
-                                <div class="biaya-tambahan-field" data-field="bensin">
-                                    <label class="block text-xs font-bold text-gray-700 mb-2">
-                                        <i class="fa fa-gas-pump text-red-500"></i> Bensin
-                                        <?php if($rental->status_pembookingan === 'include'): ?>
-                                            <span class="text-red-500">*</span>
-                                        <?php else: ?>
-                                            <span class="required-if-aktif text-red-500" style="display: <?php echo e(old('biaya_sopir_aktif', $rental->biaya_sopir_aktif ?? true) ? 'inline' : 'none'); ?>">*</span>
-                                        <?php endif; ?>
-                                    </label>
-                                    <div class="relative">
-                                        <span class="absolute left-4 top-1/2 -translate-y-1/2 text-sm text-gray-500 font-semibold">Rp</span>
-                                        <input type="number" name="biaya_bensin" value="<?php echo e(old('biaya_bensin', $rental->biaya_bensin ?? 0)); ?>" 
-                                            placeholder="0"
-                                            class="biaya-bensin-input w-full border-2 border-gray-200 focus:border-teal-400 focus:ring-2 focus:ring-teal-100 rounded-xl pl-12 pr-4 py-2.5 text-sm bg-white transition-all"
-                                            <?php echo e($rental->status_pembookingan === 'include' ? 'required' : ''); ?>>
-                                    </div>
-                                </div>
-
-                                
-                                <div class="biaya-tambahan-field" data-field="tol">
-                                    <label class="block text-xs font-bold text-gray-700 mb-2">
-                                        <i class="fa fa-road text-blue-500"></i> Tol
-                                        <?php if($rental->status_pembookingan === 'include'): ?>
-                                            <span class="text-red-500">*</span>
-                                        <?php else: ?>
-                                            <span class="required-if-aktif text-red-500" style="display: <?php echo e(old('biaya_sopir_aktif', $rental->biaya_sopir_aktif ?? true) ? 'inline' : 'none'); ?>">*</span>
-                                        <?php endif; ?>
-                                    </label>
-                                    <div class="relative">
-                                        <span class="absolute left-4 top-1/2 -translate-y-1/2 text-sm text-gray-500 font-semibold">Rp</span>
-                                        <input type="number" name="biaya_toll" value="<?php echo e(old('biaya_toll', $rental->biaya_toll ?? 0)); ?>" 
-                                            placeholder="0"
-                                            class="biaya-toll-input w-full border-2 border-gray-200 focus:border-teal-400 focus:ring-2 focus:ring-teal-100 rounded-xl pl-12 pr-4 py-2.5 text-sm bg-white transition-all"
-                                            <?php echo e($rental->status_pembookingan === 'include' ? 'required' : ''); ?>>
-                                    </div>
-                                </div>
-
-                                
-                                <div class="biaya-tambahan-field" data-field="parkir">
-                                    <label class="block text-xs font-bold text-gray-700 mb-2">
-                                        <i class="fa fa-parking text-purple-500"></i> Parkir
-                                        <?php if($rental->status_pembookingan === 'include'): ?>
-                                            <span class="text-red-500">*</span>
-                                        <?php else: ?>
-                                            <span class="required-if-aktif text-red-500" style="display: <?php echo e(old('biaya_sopir_aktif', $rental->biaya_sopir_aktif ?? true) ? 'inline' : 'none'); ?>">*</span>
-                                        <?php endif; ?>
-                                    </label>
-                                    <div class="relative">
-                                        <span class="absolute left-4 top-1/2 -translate-y-1/2 text-sm text-gray-500 font-semibold">Rp</span>
-                                        <input type="number" name="biaya_parkir" value="<?php echo e(old('biaya_parkir', $rental->biaya_parkir ?? 0)); ?>" 
-                                            placeholder="0"
-                                            class="biaya-parkir-input w-full border-2 border-gray-200 focus:border-teal-400 focus:ring-2 focus:ring-teal-100 rounded-xl pl-12 pr-4 py-2.5 text-sm bg-white transition-all"
-                                            <?php echo e($rental->status_pembookingan === 'include' ? 'required' : ''); ?>>
-                                    </div>
-                                </div>
-
-                                
-                                <div class="biaya-tambahan-field" data-field="makan">
-                                    <label class="block text-xs font-bold text-gray-700 mb-2">
-                                        <i class="fa fa-utensils text-amber-500"></i> Uang Makan
-                                        <?php if($rental->status_pembookingan === 'include'): ?>
-                                            <span class="text-red-500">*</span>
-                                        <?php else: ?>
-                                            <span class="required-if-aktif text-red-500" style="display: <?php echo e(old('biaya_sopir_aktif', $rental->biaya_sopir_aktif ?? true) ? 'inline' : 'none'); ?>">*</span>
-                                        <?php endif; ?>
-                                    </label>
-                                    <div class="relative">
-                                        <span class="absolute left-4 top-1/2 -translate-y-1/2 text-sm text-gray-500 font-semibold">Rp</span>
-                                        <input type="number" name="uang_makan" value="<?php echo e(old('uang_makan', $rental->uang_makan ?? 0)); ?>" 
-                                            placeholder="0"
-                                            class="uang-makan-input w-full border-2 border-gray-200 focus:border-teal-400 focus:ring-2 focus:ring-teal-100 rounded-xl pl-12 pr-4 py-2.5 text-sm bg-white transition-all"
-                                            <?php echo e($rental->status_pembookingan === 'include' ? 'required' : ''); ?>>
-                                    </div>
-                                </div>
-
-                            </div>
-                            
-                            
-                            <div>
-                                <label class="block text-xs font-bold text-gray-700 mb-2">
-                                    <i class="fa fa-paperclip text-teal-500"></i> Lampiran Bukti Biaya Sopir <span class="text-gray-400 font-normal">(opsional, multiple files)</span>
-                                </label>
-                                <input type="file" name="lampiran_sopir[]" class="w-full border-2 border-gray-200 focus:border-teal-400 focus:ring-2 focus:ring-teal-100 rounded-xl px-4 py-2.5 text-sm bg-white transition-all" multiple accept=".jpg,.jpeg,.png,.pdf,.doc,.docx">
-                                <p class="text-xs text-gray-500 mt-1.5">Format: JPG, PNG, PDF, DOC, DOCX. Max: 5MB per file</p>
-                            </div>
-
-                            
-                            <?php
-                                $totalBiayaSopir = ($rental->harga_zona ?? 0) + ($rental->biaya_bensin ?? 0) + ($rental->biaya_toll ?? 0) + ($rental->biaya_parkir ?? 0) + ($rental->uang_makan ?? 0);
-                            ?>
-                            <div class="bg-gradient-to-r from-teal-50 to-cyan-50 border-2 border-teal-200 rounded-xl px-5 py-4">
-                                <div class="flex items-center justify-between">
-                                    <div class="flex items-center gap-3">
-                                        <div class="w-10 h-10 bg-teal-100 rounded-full flex items-center justify-center">
-                                            <i class="fa fa-calculator text-teal-600 text-lg"></i>
-                                        </div>
-                                        <div>
-                                            <p class="text-xs text-teal-600 font-semibold mb-0.5">Total Biaya Sopir Saat Ini</p>
-                                            <p class="text-xs text-gray-500">Harga Zona + Akomodasi + Bensin + Tol + Parkir + Uang Makan</p>
-                                        </div>
-                                    </div>
-                                    <p class="text-2xl font-black text-teal-700" id="totalBiayaSopirDisplay">Rp <?php echo e(number_format($totalBiayaSopir, 0, ',', '.')); ?></p>
-                                </div>
-                            </div>
-
-
-
-                            
-                            <div class="pt-2">
-                                <button type="submit" class="w-full inline-flex items-center justify-center gap-3 bg-gradient-to-r from-teal-600 to-teal-700 hover:from-teal-700 hover:to-teal-800 text-white text-sm font-bold py-3 rounded-xl shadow-lg hover:shadow-xl transition-all">
-                                    <i class="fa fa-save text-lg"></i>
-                                    <span>Simpan Data Biaya Sopir</span>
-                                </button>
-                            </div>
-
-                        </form>
                         <?php endif; ?> 
                         <?php endif; ?> 
                         <?php endif; ?> 
@@ -1579,10 +1456,10 @@
                         $biayaSopirDisplay = 0;
                         if ($rental->status_kunci === 'dengan_sopir') {
                             if ($rental->status_pembookingan === 'include') {
-                                // INCLUDE: Semua biaya masuk ke total (7 komponen)
+                                // INCLUDE: Semua 7 komponen masuk ke total
                                 $biayaSopirDisplay = ($rental->tarif_sopir ?? 0) + 
                                                     ($rental->harga_zona ?? 0) + 
-                                                    ($rental->akomodasi ?? 0) + 
+                                                    ($rental->harga_akomodasi ?? 0) + 
                                                     ($rental->biaya_bensin ?? 0) + 
                                                     ($rental->biaya_toll ?? 0) + 
                                                     ($rental->biaya_parkir ?? 0) + 
@@ -2683,28 +2560,6 @@
                         <div class="p-5">
                             <?php $sisaPelunasan = $rental->total_biaya - ($rental->nominal_dp ?? 0); ?>
                             
-                            <div class="bg-gradient-to-r from-red-50 to-orange-50 border border-red-200 rounded-xl p-4 mb-4">
-                                <div class="flex items-center gap-3 mb-3">
-                                    <div class="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center">
-                                        <i class="fa fa-money-bill-wave text-red-600 text-xl"></i>
-                                    </div>
-                                    <div class="flex-1">
-                                        <p class="text-xs text-red-600 font-semibold mb-1">Sisa Tagihan</p>
-                                        <p class="text-2xl font-black text-red-700">Rp <?php echo e(number_format($sisaPelunasan, 0, ',', '.')); ?></p>
-                                    </div>
-                                </div>
-                                <div class="grid grid-cols-2 gap-2 text-xs">
-                                    <div class="bg-white bg-opacity-50 rounded-lg px-3 py-2">
-                                        <p class="text-gray-600 mb-0.5">Total Biaya</p>
-                                        <p class="font-bold text-gray-800">Rp <?php echo e(number_format($rental->total_biaya, 0, ',', '.')); ?></p>
-                                    </div>
-                                    <div class="bg-white bg-opacity-50 rounded-lg px-3 py-2">
-                                        <p class="text-gray-600 mb-0.5">DP Dibayar</p>
-                                        <p class="font-bold text-green-600">Rp <?php echo e(number_format($rental->nominal_dp ?? 0, 0, ',', '.')); ?></p>
-                                    </div>
-                                </div>
-                            </div>
-
                             <form action="<?php echo e(route('rental.updatePelunasan', $rental->id)); ?>" method="POST" enctype="multipart/form-data" class="space-y-4">
                                 <?php echo csrf_field(); ?>
                                 <input type="hidden" name="nominal_pelunasan" value="<?php echo e($sisaPelunasan); ?>">
@@ -2963,17 +2818,19 @@
                 pelunasanInput.value = (sisa > 0 ? sisa : 0);
             }
 
-            // Auto-calculate Total Biaya Sopir (INCLUDING harga_zona + akomodasi)
+            // Auto-calculate Total Biaya Sopir (SEMUA 7 komponen)
+            const inputTarifSopir = document.querySelector('input[name="tarif_sopir"]');
             const inputHargaZona = document.querySelector('input[name="harga_zona"]');
-            const inputAkomodasi = document.querySelector('input[name="akomodasi"]');
+            const inputAkomodasi = document.querySelector('input[name="harga_akomodasi"]');
             const inputBensin = document.querySelector('input[name="biaya_bensin"]');
             const inputTol = document.querySelector('input[name="biaya_toll"]');
             const inputParkir = document.querySelector('input[name="biaya_parkir"]');
             const inputMakan = document.querySelector('input[name="uang_makan"]');
             const displayTotal = document.getElementById('totalBiayaSopirDisplay');
             
-            if (inputHargaZona && inputAkomodasi && inputBensin && inputTol && inputParkir && inputMakan && displayTotal) {
+            if (inputTarifSopir && inputHargaZona && inputAkomodasi && inputBensin && inputTol && inputParkir && inputMakan && displayTotal) {
                 function hitungTotalSopir() {
+                    const tarifSopir = parseInt(inputTarifSopir.value) || 0;
                     const hargaZona = parseInt(inputHargaZona.value) || 0;
                     const akomodasi = parseInt(inputAkomodasi.value) || 0;
                     const bensin = parseInt(inputBensin.value) || 0;
@@ -2981,10 +2838,12 @@
                     const parkir = parseInt(inputParkir.value) || 0;
                     const makan = parseInt(inputMakan.value) || 0;
                     
-                    const total = hargaZona + akomodasi + bensin + tol + parkir + makan;
+                    const total = tarifSopir + hargaZona + akomodasi + bensin + tol + parkir + makan;
                     displayTotal.textContent = 'Rp ' + total.toLocaleString('id-ID');
                 }
                 
+                // Add event listeners to all input fields
+                inputTarifSopir.addEventListener('input', hitungTotalSopir);
                 inputHargaZona.addEventListener('input', hitungTotalSopir);
                 inputAkomodasi.addEventListener('input', hitungTotalSopir);
                 inputBensin.addEventListener('input', hitungTotalSopir);
@@ -2994,6 +2853,21 @@
                 
                 // Trigger calculation saat halaman load (untuk memastikan nilai awal)
                 hitungTotalSopir();
+                
+                // Pastikan nilai 0 dikirim jika field kosong sebelum submit
+                const form = inputAkomodasi.closest('form');
+                if (form) {
+                    form.addEventListener('submit', function(e) {
+                        // Pastikan semua field number yang kosong diisi dengan 0
+                        const numberFields = [inputTarifSopir, inputHargaZona, inputAkomodasi, inputBensin, inputTol, inputParkir, inputMakan];
+                        numberFields.forEach(function(field) {
+                            if (!field.value || field.value === '' || field.value === null) {
+                                field.value = '0';
+                            }
+                        });
+                        console.log('Form submit - harga_akomodasi value:', inputAkomodasi.value);
+                    });
+                }
             }
         });
 
@@ -3017,6 +2891,7 @@
                 const biayaTambahanFields = document.querySelectorAll('.biaya-tambahan-field');
                 const requiredStars = document.querySelectorAll('.required-if-aktif');
                 const biayaInputs = [
+                    document.querySelector('.akomodasi-input'),
                     document.querySelector('.biaya-bensin-input'),
                     document.querySelector('.biaya-toll-input'),
                     document.querySelector('.biaya-parkir-input'),

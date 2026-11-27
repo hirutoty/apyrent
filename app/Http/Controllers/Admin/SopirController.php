@@ -511,4 +511,21 @@ class SopirController extends Controller
             'data' => $data
         ]);
     }
+
+    /**
+     * Update status bayar sopir menjadi lunas
+     */
+    public function updateStatusBayar($id)
+    {
+        try {
+            $sopir = Sopir::findOrFail($id);
+            
+            $sopir->status_bayar = 'lunas';
+            $sopir->save();
+
+            return redirect()->back()->with('success', 'Status pembayaran sopir ' . $sopir->nama . ' berhasil diubah menjadi lunas.');
+        } catch (\Exception $e) {
+            return redirect()->back()->with('error', 'Gagal mengubah status pembayaran: ' . $e->getMessage());
+        }
+    }
 }
