@@ -1436,7 +1436,7 @@
                                                                             <div class="flex flex-col gap-0.5">
                                                                             @foreach($partLampiran as $pf)
                                                                                 @php
-                                                                                    $pfUrl = isset($pf['path']) ? asset($pf['path']) : null;
+                                                                                    $pfUrl = isset($pf['path']) ? asset('storage/' . $pf['path']) : null;
                                                                                 @endphp
                                                                                 @if($pfUrl)
                                                                                     <a href="{{ $pfUrl }}" target="_blank"

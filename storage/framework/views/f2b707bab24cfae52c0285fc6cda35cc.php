@@ -71,4 +71,4 @@
     </p>
 </nav>
 <?php endif; ?>
-<?php /**PATH C:\xampp\htdocs\apyrent2\resources\views/vendor/pagination/custom-purple.blade.php ENDPATH**/ ?>
+<?php /**PATH C:\laragon\www\apyrent\resources\views/vendor/pagination/custom-purple.blade.php ENDPATH**/ ?>

@@ -79,4 +79,4 @@
         </div>
     </div>
 <?php endif; ?>
-<?php /**PATH C:\xampp\htdocs\apyrent2\resources\views/components/pagination.blade.php ENDPATH**/ ?>
+<?php /**PATH C:\laragon\www\apyrent\resources\views/components/pagination.blade.php ENDPATH**/ ?>

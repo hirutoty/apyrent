@@ -367,21 +367,10 @@
                                         @php
                                             $asAtts = $d->attachments->map(fn($a) => ['path' => asset($a->file_path), 'name' => $a->file_name])->values()->toArray();
                                         @endphp
+                                       <a href="{{ asset($d->attachments->first()->file_path) }}" target="_blank" class="text-blue-600 underline text-xs hover:text-blue-800 block truncate max-w-[140px]" >
+                                          {{ $d->attachments->first()->file_name }}
+                                      </a>
                                        
-                                        <div class="mt-1 flex flex-col gap-0.5">
-                                            @foreach ($d->attachments as $att)
-                                                <form action="{{ route('asuransi.attachment.destroy', $att->id) }}"
-                                                    method="POST" onsubmit="return confirm('Hapus lampiran ini?')"
-                                                    class="inline">
-                                                    @csrf
-                                                    @method('DELETE')
-                                                    <button type="submit"
-                                                        class="text-red-400 hover:text-red-600 text-[10px]">
-                                                        <i class="fa fa-times"></i> {{ $att->file_name }}
-                                                    </button>
-                                                </form>
-                                            @endforeach
-                                        </div>
                                     @else
                                         <span class="text-gray-400 text-xs">-</span>
                                     @endif

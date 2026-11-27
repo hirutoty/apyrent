@@ -224,7 +224,7 @@
                                         <div class="flex flex-col gap-1">
                                             @foreach($sopir->file_attachments as $index => $file)
                                                 @if($index < 3)
-                                                    <a href="{{ asset('storage/sopir_attachments/' . $file) }}" target="_blank"
+                                                    <a href="{{ asset('sopir/attachments/' . $file) }}" target="_blank"
                                                         class="text-xs text-blue-600 hover:text-blue-800 hover:underline truncate max-w-[120px]"
                                                         title="{{ $file }}">
                                                         <i class="fa fa-file-alt text-[10px] mr-1"></i>{{ Str::limit($file, 15) }}

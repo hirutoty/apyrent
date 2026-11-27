@@ -1672,4 +1672,4 @@
     </script>
 
 </html>
-<?php /**PATH C:\xampp\htdocs\apyrent2\resources\views/admin/layouts/app.blade.php ENDPATH**/ ?>
+<?php /**PATH C:\laragon\www\apyrent\resources\views/admin/layouts/app.blade.php ENDPATH**/ ?>

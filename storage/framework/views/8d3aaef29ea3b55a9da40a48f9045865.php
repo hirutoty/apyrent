@@ -306,4 +306,4 @@
 
 })();
 </script>
-<?php /**PATH C:\xampp\htdocs\apyrent2\resources\views/admin/partials/_image_slideshow_modal.blade.php ENDPATH**/ ?>
+<?php /**PATH C:\laragon\www\apyrent\resources\views/admin/partials/_image_slideshow_modal.blade.php ENDPATH**/ ?>
