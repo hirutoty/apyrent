@@ -1165,18 +1165,14 @@
                                 </div>
                             </div>
 
-                            {{-- Warning jika dokumen belum lengkap DAN BELUM LUNAS --}}
-                            @if(!$bypassDokumen && !$isDokumenLengkap && isset($rentalPaymentStatus) && $rentalPaymentStatus !== 'paid' && in_array($currentStatus, ['Pending', 'booking', 'aktif']))
+                            {{-- Warning jika dokumen belum lengkap DAN BELUM LUNAS - HANYA di status AKTIF --}}
+                            @if(!$bypassDokumen && !$isDokumenLengkap && isset($rentalPaymentStatus) && $rentalPaymentStatus !== 'paid' && $currentStatus === 'aktif')
                                 <div class="flex items-start gap-3 bg-yellow-50 border border-yellow-200 text-yellow-700 px-4 py-3 rounded-xl">
                                     <i class="fa fa-exclamation-triangle mt-0.5 flex-shrink-0"></i>
                                     <div class="flex-1">
                                         <p class="text-xs font-bold mb-1">Dokumen Belum Lengkap</p>
                                         <p class="text-xs">
-                                            @if($currentStatus === 'Pending')
-                                                Lengkapi data pembayaran terlebih dahulu sebelum mengubah status ke Booking atau Aktif.
-                                            @else
-                                                Lengkapi dokumen pembayaran di kolom kanan untuk menyelesaikan rental.
-                                            @endif
+                                            Lengkapi dokumen pembayaran terlebih dahulu sebelum menyelesaikan rental.
                                         </p>
                                     </div>
                                 </div>
@@ -1207,26 +1203,24 @@
                                 @endif
 
                             @elseif($currentStatus === 'booking')
-                                {{-- Dari Booking bisa ke: Aktif (jika dokumen lengkap ATAU dari penawaran ATAU sudah LUNAS) --}}
+                                {{-- Dari Booking bisa ke: Aktif (TANPA syarat) atau Batal --}}
                                 
-                                {{-- Tombol Aktifkan: muncul jika dokumen lengkap ATAU bypass ATAU LUNAS --}}
-                                @if($isDokumenLengkap || $bypassDokumen || (isset($rentalPaymentStatus) && $rentalPaymentStatus === 'paid'))
-                                    <form action="{{ route('rental.updateStatus', $rental->id) }}" method="POST" onsubmit="return confirm('Aktifkan rental ini? Kendaraan akan berstatus DISEWA.')">
-                                        @csrf
-                                        <input type="hidden" name="status" value="aktif">
-                                        @if(isset($rentalPaymentStatus) && $rentalPaymentStatus === 'paid')
-                                            {{-- Jika LUNAS, tombol hijau matching badge LUNAS --}}
-                                            <button type="submit" class="btn-modern w-full inline-flex items-center justify-center gap-2 bg-green-100 hover:bg-green-200 text-green-700 text-sm py-2.5 border-2 border-green-400 rounded-lg font-bold transition-colors">
-                                                <i class="fa fa-car"></i> Aktifkan Rental
-                                            </button>
-                                        @else
-                                            {{-- Jika belum LUNAS, tombol hijau biasa --}}
-                                            <button type="submit" class="btn-modern w-full inline-flex items-center justify-center gap-2 bg-green-50 hover:bg-green-100 text-green-600 text-sm py-2.5 border border-green-200 rounded-lg font-semibold transition-colors">
-                                                <i class="fa fa-car"></i> Aktifkan Rental
-                                            </button>
-                                        @endif
-                                    </form>
-                                @endif
+                                {{-- Tombol Aktifkan: SELALU muncul (tidak ada syarat dokumen) --}}
+                                <form action="{{ route('rental.updateStatus', $rental->id) }}" method="POST" onsubmit="return confirm('Aktifkan rental ini? Kendaraan akan berstatus DISEWA.')">
+                                    @csrf
+                                    <input type="hidden" name="status" value="aktif">
+                                    @if(isset($rentalPaymentStatus) && $rentalPaymentStatus === 'paid')
+                                        {{-- Jika LUNAS, tombol hijau matching badge LUNAS --}}
+                                        <button type="submit" class="btn-modern w-full inline-flex items-center justify-center gap-2 bg-green-100 hover:bg-green-200 text-green-700 text-sm py-2.5 border-2 border-green-400 rounded-lg font-bold transition-colors">
+                                            <i class="fa fa-car"></i> Aktifkan Rental
+                                        </button>
+                                    @else
+                                        {{-- Jika belum LUNAS, tombol hijau biasa --}}
+                                        <button type="submit" class="btn-modern w-full inline-flex items-center justify-center gap-2 bg-green-50 hover:bg-green-100 text-green-600 text-sm py-2.5 border border-green-200 rounded-lg font-semibold transition-colors">
+                                            <i class="fa fa-car"></i> Aktifkan Rental
+                                        </button>
+                                    @endif
+                                </form>
 
                                 {{-- Tombol Batalkan: hidden jika sudah LUNAS --}}
                                 @if(isset($rentalPaymentStatus) && $rentalPaymentStatus !== 'paid')
@@ -2015,8 +2009,26 @@
                             </div>
                         </div>
 
-                        {{-- FORM PEMBAYARAN & DOKUMEN (HIDDEN jika booking dari penawaran ATAU tipe bulanan/tahunan ATAU ada campuran tipe ATAU sudah LUNAS) --}}
-                        @if(!$hasPenawaran && !in_array($booking->tipe, ['bulanan', 'tahunan']) && !$hasMixedTypes && isset($globalPaymentStatus) && $globalPaymentStatus !== 'paid')
+                        {{-- FORM PEMBAYARAN & DOKUMEN (HIDDEN jika booking dari penawaran ATAU tipe bulanan/tahunan ATAU ada campuran tipe ATAU ada rental yang sudah diisi dari detail rental) --}}
+                        @php
+                            // Cek apakah ADA rental yang sudah diisi dari detail rental (bukan dari booking)
+                            $hasRentalFilledIndividually = false;
+                            foreach ($rentals as $r) {
+                                // Cek apakah rental ini diisi secara individual (punya data sendiri, bukan fallback dari booking)
+                                $hasOwnMetode = !empty($r->metode_pembayaran);
+                                $hasOwnJenis = !empty($r->jenis_pembayaran);
+                                $hasOwnInvoice = !empty($r->invoice);
+                                $hasOwnKelayakan = !empty($r->kelayakan);
+                                
+                                // Jika ada salah satu field yang diisi di rental, berarti user sudah mulai isi dari rental
+                                if ($hasOwnMetode || $hasOwnJenis || $hasOwnInvoice || $hasOwnKelayakan) {
+                                    $hasRentalFilledIndividually = true;
+                                    break;
+                                }
+                            }
+                        @endphp
+                        
+                        @if(!$hasPenawaran && !in_array($booking->tipe, ['bulanan', 'tahunan']) && !$hasMixedTypes && !$hasRentalFilledIndividually)
                         <div class="section-card">
                             <div class="section-header">
                                 <div class="flex items-center gap-3">
@@ -2593,11 +2605,11 @@
 
                                 {{-- ═══════════════════════════════════════════════════════════════ --}}
                                 {{-- DEBUG INFO: Kondisi Warning & Tombol Batalkan --}}
-                                {{-- Warning jika dokumen belum lengkap - HANYA untuk tipe HARIAN DAN BUKAN dari penawaran DAN BELUM LUNAS --}}
-                                @if($isTipeHarian && !$isFromPenawaran && !$isBulkDokumenLengkap && isset($globalPaymentStatus) && $globalPaymentStatus !== 'paid' && in_array($currentBulkStatus, ['Pending', 'booking', 'aktif']))
+                                {{-- Warning jika dokumen belum lengkap - HANYA untuk tipe HARIAN DAN BUKAN dari penawaran DAN BELUM LUNAS DAN status AKTIF --}}
+                                @if($isTipeHarian && !$isFromPenawaran && !$isBulkDokumenLengkap && isset($globalPaymentStatus) && $globalPaymentStatus !== 'paid' && $currentBulkStatus === 'aktif')
                                     <div class="flex items-start gap-3 bg-yellow-50 border border-yellow-200 text-yellow-700 px-4 py-3 rounded-xl">
                                         <i class="fa fa-exclamation-triangle mt-0.5 flex-shrink-0"></i>
-                                        <p class="text-xs">Lengkapi data pembayaran terlebih dahulu sebelum mengubah status rental.</p>
+                                        <p class="text-xs">Lengkapi data pembayaran terlebih dahulu sebelum menyelesaikan rental.</p>
                                     </div>
                                 @endif
 
@@ -2634,24 +2646,24 @@
                                     @endif
 
                                 @elseif($currentBulkStatus === 'booking')
-                                    {{-- Dari Booking bisa ke: Aktif (jika dokumen lengkap ATAU LUNAS), atau Batal (hanya jika BUKAN dari penawaran DAN BELUM LUNAS) --}}
-                                    @if($isBulkDokumenLengkap || (isset($globalPaymentStatus) && $globalPaymentStatus === 'paid'))
-                                        <form action="{{ route('booking.updateStatusBulk', $no_rental) }}" method="POST" onsubmit="return confirm('Aktifkan SEMUA {{ $rentals->count() }} rental? Kendaraan akan berstatus DISEWA.')">
-                                            @csrf
-                                            <input type="hidden" name="status" value="aktif">
-                                            @if(isset($globalPaymentStatus) && $globalPaymentStatus === 'paid')
-                                                {{-- Jika LUNAS, tombol hijau matching badge LUNAS --}}
-                                                <button type="submit" class="btn-modern w-full inline-flex items-center justify-center gap-2 bg-green-100 hover:bg-green-200 text-green-700 text-sm py-2.5 border-2 border-green-400 rounded-lg font-bold transition-colors">
-                                                    <i class="fa fa-car"></i> Aktifkan Semua Rental
-                                                </button>
-                                            @else
-                                                {{-- Jika belum LUNAS, tombol hijau biasa --}}
-                                                <button type="submit" class="btn-modern w-full inline-flex items-center justify-center gap-2 bg-green-50 hover:bg-green-100 text-green-600 text-sm py-2.5 border border-green-200 rounded-lg font-semibold transition-colors">
-                                                    <i class="fa fa-car"></i> Aktifkan Semua Rental
-                                                </button>
-                                            @endif
-                                        </form>
-                                    @endif
+                                    {{-- Dari Booking bisa ke: Aktif (TANPA syarat), atau Batal (hanya jika BUKAN dari penawaran DAN BELUM LUNAS) --}}
+                                    
+                                    {{-- Tombol Aktifkan: SELALU muncul (tidak ada syarat dokumen) --}}
+                                    <form action="{{ route('booking.updateStatusBulk', $no_rental) }}" method="POST" onsubmit="return confirm('Aktifkan SEMUA {{ $rentals->count() }} rental? Kendaraan akan berstatus DISEWA.')">
+                                        @csrf
+                                        <input type="hidden" name="status" value="aktif">
+                                        @if(isset($globalPaymentStatus) && $globalPaymentStatus === 'paid')
+                                            {{-- Jika LUNAS, tombol hijau matching badge LUNAS --}}
+                                            <button type="submit" class="btn-modern w-full inline-flex items-center justify-center gap-2 bg-green-100 hover:bg-green-200 text-green-700 text-sm py-2.5 border-2 border-green-400 rounded-lg font-bold transition-colors">
+                                                <i class="fa fa-car"></i> Aktifkan Semua Rental
+                                            </button>
+                                        @else
+                                            {{-- Jika belum LUNAS, tombol hijau biasa --}}
+                                            <button type="submit" class="btn-modern w-full inline-flex items-center justify-center gap-2 bg-green-50 hover:bg-green-100 text-green-600 text-sm py-2.5 border border-green-200 rounded-lg font-semibold transition-colors">
+                                                <i class="fa fa-car"></i> Aktifkan Semua Rental
+                                            </button>
+                                        @endif
+                                    </form>
 
                                     {{-- Tombol Batalkan: hidden jika sudah LUNAS --}}
                                     @if(!$isFromPenawaran && isset($globalPaymentStatus) && $globalPaymentStatus !== 'paid')
