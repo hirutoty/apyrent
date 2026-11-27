@@ -1797,7 +1797,7 @@ class RentalController extends Controller
                 $rental = Rental::with('penawaranItem.penawaran')->findOrFail($id);
                 
                 // ✅ VALIDASI KELENGKAPAN DOKUMEN SEBELUM SELESAI
-                // ⚠️ BYPASS validasi jika rental dari penawaran ATAU tipe bulanan/tahunan
+                // ⚠️ BYPASS validasi jika rental dari penawaran ATAU tipe bulanan/tahunan ATAU sudah LUNAS
                 if ($request->status === 'selesai') {
                     // Cek apakah rental dari penawaran
                     $penawaran = $rental->getPenawaran();
@@ -1806,8 +1806,20 @@ class RentalController extends Controller
                     // Cek tipe rental (bulanan/tahunan = bypass validasi)
                     $isBulananTahunan = ($rental->durasi_tahun > 0) || ($rental->durasi_bulan > 0);
                     
-                    // Bypass jika dari penawaran ATAU tipe bulanan/tahunan
-                    $bypassDokumen = $isFromPenawaran || $isBulananTahunan;
+                    // Cek apakah sudah LUNAS (payment status = paid)
+                    $booking = \App\Models\Booking::where('no_rental', $rental->no_rental)->first();
+                    $rentals = \App\Models\Rental::where('no_rental', $rental->no_rental)->get();
+                    
+                    // Hitung total biaya dan total terbayar (hanya DP + Pelunasan, tidak termasuk invoice)
+                    $totalBiaya = $rentals->sum('total_biaya') ?? 0;
+                    $totalDp = $booking ? ($booking->jumlah_dp ?? 0) : 0;
+                    $totalPelunasan = $booking ? ($booking->jumlah_pelunasan ?? 0) : 0;
+                    
+                    $totalTerbayar = $totalDp + $totalPelunasan;
+                    $isLunas = ($totalTerbayar >= $totalBiaya && $totalBiaya > 0);
+                    
+                    // Bypass jika dari penawaran ATAU tipe bulanan/tahunan ATAU sudah LUNAS
+                    $bypassDokumen = $isFromPenawaran || $isBulananTahunan || $isLunas;
                     
                     // Log untuk debugging
                     \Log::info('UPDATE STATUS VALIDATION', [
@@ -1815,12 +1827,15 @@ class RentalController extends Controller
                         'penawaran' => $penawaran ? $penawaran->id : null,
                         'isFromPenawaran' => $isFromPenawaran,
                         'isBulananTahunan' => $isBulananTahunan,
+                        'isLunas' => $isLunas,
+                        'totalBiaya' => $totalBiaya,
+                        'totalTerbayar' => $totalTerbayar,
                         'bypassDokumen' => $bypassDokumen,
                         'durasi_bulan' => $rental->durasi_bulan,
                         'durasi_tahun' => $rental->durasi_tahun,
                     ]);
                     
-                    // Hanya validasi jika BUKAN dari penawaran DAN BUKAN tipe bulanan/tahunan
+                    // Hanya validasi jika BUKAN bypass
                     if (!$bypassDokumen) {
                         $errors = [];
 
@@ -1845,11 +1860,14 @@ class RentalController extends Controller
                             }
                         }
 
-                        // Cek invoice & kelayakan
-                        if (!$rental->invoice) {
+                        // Cek invoice & kelayakan - FALLBACK ke BOOKING jika rental kosong
+                        $hasInvoice = !empty($rental->invoice) || (!empty($booking) && !empty($booking->invoice));
+                        $hasKelayakan = !empty($rental->kelayakan) || (!empty($booking) && !empty($booking->kelayakan));
+                        
+                        if (!$hasInvoice) {
                             $errors[] = 'Invoice belum diupload';
                         }
-                        if (!$rental->kelayakan) {
+                        if (!$hasKelayakan) {
                             $errors[] = 'Surat kelayakan belum diupload';
                         }
 

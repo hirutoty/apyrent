@@ -2410,7 +2410,7 @@
                                         <i class="fa fa-file-invoice text-indigo-500"></i>
                                         <span class="text-sm font-bold text-gray-700">3. Invoice</span>
                                     </div>
-                                    <?php if($rental->invoice): ?>
+                                    <?php if($rental->invoice || (!empty($booking) && $booking->invoice)): ?>
                                         <span class="text-xs px-2 py-1 rounded-full bg-green-100 text-green-600 font-semibold">
                                             <i class="fa fa-check-circle"></i> Tersimpan
                                         </span>
@@ -2423,11 +2423,20 @@
                                 <div class="p-4">
                                     <?php if($rental->invoice): ?>
                                         <div class="bg-white border border-gray-200 rounded-lg p-3">
-                                            <p class="text-xs font-bold text-indigo-600 mb-2">File Invoice:</p>
+                                            <p class="text-xs font-bold text-indigo-600 mb-2">File Invoice (dari rental):</p>
                                             <button type="button" onclick="openSlideshow([{path:'<?php echo e(asset($rental->invoice)); ?>', name:'<?php echo e(basename($rental->invoice)); ?>'}], 0)" class="proof-link">
                                                 <i class="bi bi-image"></i> <?php echo e(basename($rental->invoice)); ?>
 
                                             </button>
+                                        </div>
+                                    <?php elseif(!empty($booking) && $booking->invoice): ?>
+                                        <div class="bg-blue-50 border border-blue-200 rounded-lg p-3">
+                                            <p class="text-xs font-bold text-blue-600 mb-2">File Invoice (dari booking):</p>
+                                            <button type="button" onclick="openSlideshow([{path:'<?php echo e(asset($booking->invoice)); ?>', name:'<?php echo e(basename($booking->invoice)); ?>'}], 0)" class="proof-link">
+                                                <i class="bi bi-image"></i> <?php echo e(basename($booking->invoice)); ?>
+
+                                            </button>
+                                            <p class="text-xs text-blue-600 mt-2"><i class="fa fa-info-circle"></i> Menggunakan invoice dari detail booking</p>
                                         </div>
                                     <?php else: ?>
                                         <div>
@@ -2446,7 +2455,7 @@
                                         <i class="fa fa-file-shield text-teal-500"></i>
                                         <span class="text-sm font-bold text-gray-700">4. Surat Kelayakan</span>
                                     </div>
-                                    <?php if($rental->kelayakan): ?>
+                                    <?php if($rental->kelayakan || (!empty($booking) && $booking->kelayakan)): ?>
                                         <span class="text-xs px-2 py-1 rounded-full bg-green-100 text-green-600 font-semibold">
                                             <i class="fa fa-check-circle"></i> Tersimpan
                                         </span>
@@ -2459,11 +2468,20 @@
                                 <div class="p-4">
                                     <?php if($rental->kelayakan): ?>
                                         <div class="bg-white border border-gray-200 rounded-lg p-3">
-                                            <p class="text-xs font-bold text-teal-600 mb-2">File Kelayakan:</p>
+                                            <p class="text-xs font-bold text-teal-600 mb-2">File Kelayakan (dari rental):</p>
                                             <button type="button" onclick="openSlideshow([{path:'<?php echo e(asset($rental->kelayakan)); ?>', name:'<?php echo e(basename($rental->kelayakan)); ?>'}], 0)" class="proof-link">
                                                 <i class="bi bi-image"></i> <?php echo e(basename($rental->kelayakan)); ?>
 
                                             </button>
+                                        </div>
+                                    <?php elseif(!empty($booking) && $booking->kelayakan): ?>
+                                        <div class="bg-blue-50 border border-blue-200 rounded-lg p-3">
+                                            <p class="text-xs font-bold text-blue-600 mb-2">File Kelayakan (dari booking):</p>
+                                            <button type="button" onclick="openSlideshow([{path:'<?php echo e(asset($booking->kelayakan)); ?>', name:'<?php echo e(basename($booking->kelayakan)); ?>'}], 0)" class="proof-link">
+                                                <i class="bi bi-image"></i> <?php echo e(basename($booking->kelayakan)); ?>
+
+                                            </button>
+                                            <p class="text-xs text-blue-600 mt-2"><i class="fa fa-info-circle"></i> Menggunakan surat kelayakan dari detail booking</p>
                                         </div>
                                     <?php else: ?>
                                         <div>
@@ -2632,20 +2650,57 @@
                                 
                                 if ($isTipeHarian && !$bypassDokumen) {
                                     // Validasi hanya untuk tipe HARIAN yang BUKAN dari penawaran
-                                    if (!$rental->metode_pembayaran) { $missingDocs[] = 'Metode Pembayaran'; $readyToFinish = false; }
-                                    if (!$rental->jenis_pembayaran) { $missingDocs[] = 'Jenis Pembayaran'; $readyToFinish = false; }
                                     
-                                    if ($rental->jenis_pembayaran === 'lunas' && !$rental->bukti_lunas) {
-                                        $missingDocs[] = 'Bukti Lunas';
-                                        $readyToFinish = false;
-                                    }
-                                    if ($rental->jenis_pembayaran === 'dp') {
-                                        if (!$rental->bukti_dp) { $missingDocs[] = 'Bukti DP'; $readyToFinish = false; }
-                                        if (!$rental->bukti_pelunasan) { $missingDocs[] = 'Bukti Pelunasan'; $readyToFinish = false; }
+                                    // 1. Cek metode pembayaran (fallback ke booking)
+                                    $hasMetode = !empty($rental->metode_pembayaran) || (!empty($booking) && !empty($booking->metode_pembayaran));
+                                    if (!$hasMetode) { 
+                                        $missingDocs[] = 'Metode Pembayaran'; 
+                                        $readyToFinish = false; 
                                     }
                                     
-                                    if (!$rental->invoice) { $missingDocs[] = 'Invoice'; $readyToFinish = false; }
-                                    if (!$rental->kelayakan) { $missingDocs[] = 'Surat Kelayakan'; $readyToFinish = false; }
+                                    // 2. Cek jenis pembayaran (fallback ke booking)
+                                    $hasJenis = !empty($rental->jenis_pembayaran) || (!empty($booking) && !empty($booking->jenis_pembayaran));
+                                    if (!$hasJenis) { 
+                                        $missingDocs[] = 'Jenis Pembayaran'; 
+                                        $readyToFinish = false; 
+                                    }
+                                    
+                                    // 3. Cek bukti pembayaran (cek rental dulu, fallback ke booking)
+                                    $jenisPembayaran = $rental->jenis_pembayaran ?? $booking->jenis_pembayaran ?? null;
+                                    if ($jenisPembayaran === 'lunas') {
+                                        $hasBuktiLunas = !empty($rental->bukti_lunas) || (!empty($booking) && !empty($booking->bukti_lunas));
+                                        if (!$hasBuktiLunas) {
+                                            $missingDocs[] = 'Bukti Lunas';
+                                            $readyToFinish = false;
+                                        }
+                                    }
+                                    if ($jenisPembayaran === 'dp') {
+                                        $hasBuktiDp = !empty($rental->bukti_dp) || (!empty($booking) && !empty($booking->bukti_dp));
+                                        $hasBuktiPelunasan = !empty($rental->bukti_pelunasan) || (!empty($booking) && !empty($booking->bukti_pelunasan));
+                                        
+                                        if (!$hasBuktiDp) { 
+                                            $missingDocs[] = 'Bukti DP'; 
+                                            $readyToFinish = false; 
+                                        }
+                                        if (!$hasBuktiPelunasan) { 
+                                            $missingDocs[] = 'Bukti Pelunasan'; 
+                                            $readyToFinish = false; 
+                                        }
+                                    }
+                                    
+                                    // 4. Cek invoice (fallback ke booking)
+                                    $hasInvoice = !empty($rental->invoice) || (!empty($booking) && !empty($booking->invoice));
+                                    if (!$hasInvoice) { 
+                                        $missingDocs[] = 'Invoice'; 
+                                        $readyToFinish = false; 
+                                    }
+                                    
+                                    // 5. Cek kelayakan (fallback ke booking)
+                                    $hasKelayakan = !empty($rental->kelayakan) || (!empty($booking) && !empty($booking->kelayakan));
+                                    if (!$hasKelayakan) { 
+                                        $missingDocs[] = 'Surat Kelayakan'; 
+                                        $readyToFinish = false; 
+                                    }
                                 }
                                 // Untuk bulanan/tahunan ATAU dari penawaran, $readyToFinish = true (tidak perlu validasi)
                             ?>
