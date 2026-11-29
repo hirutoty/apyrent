@@ -502,12 +502,34 @@
                                         <p class="text-xs text-gray-400">Bensin, Tol, Parkir, Uang Makan & Alamat</p>
                                     </div>
                                 </div>
-                                <span class="text-xs font-medium px-2 py-1 rounded-full 
-                                    <?php echo e($rental->status_sopir === 'lunas' ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'); ?>">
-                                    <i class="fa <?php echo e($rental->status_sopir === 'lunas' ? 'fa-check-circle' : 'fa-clock'); ?>"></i> 
-                                    <?php echo e(ucfirst($rental->status_sopir ?? 'belum')); ?>
+                               
+                                
+                                <?php if($rental->status_sopir === 'lunas'): ?>
+                                    
+                                    <div class="flex items-center gap-2">
+                                        <span class="text-xs font-medium px-2 py-1 rounded-full bg-green-100 text-green-700">
+                                            <i class="fa fa-check-circle"></i> Lunas
+                                        </span>
+                                        
+                                        <?php if($rental->pembayaranSopir && $rental->pembayaranSopir->bukti_transfer): ?>
+                                            <a href="<?php echo e(asset($rental->pembayaranSopir->bukti_transfer)); ?>" 
+                                               target="_blank"
+                                               class="text-xs text-blue-600 hover:underline">
+                                                <i class="fa fa-paperclip"></i>
+                                                <?php echo e(basename($rental->pembayaranSopir->bukti_transfer)); ?>
 
-                                </span>
+                                            </a>
+                                        <?php endif; ?>
+                                    </div>
+                                <?php else: ?>
+                                    
+                                    <button type="button"
+                                        onclick="document.getElementById('modal-bayar-sopir-<?php echo e($rental->id); ?>').classList.remove('hidden')"
+                                        class="text-xs font-medium px-3 py-1.5 rounded-full bg-yellow-100 text-yellow-700 hover:bg-yellow-200 transition-colors cursor-pointer border border-yellow-300">
+                                        <i class="fa fa-clock"></i> Belum — Bayar
+                                    </button>
+                                <?php endif; ?>
+                              
                             </div>
 
                             
@@ -1063,6 +1085,81 @@
                                 <?php endif; ?>
                             <?php endif; ?>
                         </div>
+                        
+                        
+                        
+                        
+                        <?php if($rental->sopir && $rental->status_sopir === 'belum'): ?>
+                        <div id="modal-bayar-sopir-<?php echo e($rental->id); ?>"
+                             class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50"
+                             onclick="if(event.target === this) this.classList.add('hidden')">
+                            <div class="bg-white rounded-2xl shadow-xl w-full max-w-md mx-4 p-6" onclick="event.stopPropagation()">
+                                
+                                <div class="flex items-center justify-between mb-5">
+                                    <h3 class="text-lg font-bold text-gray-800">
+                                        <i class="fa fa-money-bill-wave text-teal-500"></i> Bayar Sopir
+                                    </h3>
+                                    <button type="button" 
+                                        onclick="document.getElementById('modal-bayar-sopir-<?php echo e($rental->id); ?>').classList.add('hidden')"
+                                        class="text-gray-400 hover:text-gray-600 text-xl">&times;</button>
+                                </div>
+
+                                
+                                <div class="bg-gray-50 rounded-xl p-4 mb-4 space-y-1 text-sm">
+                                    <p><span class="text-gray-500">Sopir:</span> <span class="font-semibold"><?php echo e($rental->sopir->nama); ?></span></p>
+                                    <p><span class="text-gray-500">Bank:</span> <span class="font-semibold"><?php echo e($rental->sopir->nama_bank ?? '-'); ?></span></p>
+                                    <p><span class="text-gray-500">No. Rekening:</span> <span class="font-semibold"><?php echo e($rental->sopir->no_rekening ?? '-'); ?></span></p>
+                                    <?php if($rental->total_biaya_sopir > 0): ?>
+                                    <p><span class="text-gray-500">Total Biaya Sopir:</span>
+                                        <span class="font-bold text-teal-600">Rp <?php echo e(number_format($rental->total_biaya_sopir, 0, ',', '.')); ?></span>
+                                    </p>
+                                    <?php endif; ?>
+                                </div>
+
+                                
+                                <form action="<?php echo e(route('pembayaran-sopir.store', $rental->id)); ?>" method="POST" enctype="multipart/form-data" class="space-y-4">
+                                    <?php echo csrf_field(); ?>
+                                    <input type="hidden" name="sopir_id" value="<?php echo e($rental->sopir_id); ?>">
+                                    <input type="hidden" name="tanggal_pembayaran" value="<?php echo e(date('Y-m-d')); ?>">
+
+                                    
+                                    <div>
+                                        <label class="block text-sm font-bold text-gray-700 mb-1">Nominal Pembayaran <span class="text-red-500">*</span></label>
+                                        <div class="relative">
+                                            <span class="absolute left-4 top-1/2 -translate-y-1/2 text-sm text-gray-500 font-semibold">Rp</span>
+                                            <input type="number" name="jumlah_bayar" required min="0"
+                                                value="<?php echo e($rental->total_biaya_sopir > 0 ? $rental->total_biaya_sopir : ''); ?>"
+                                                placeholder="0"
+                                                class="w-full border-2 border-gray-200 focus:border-teal-400 focus:ring-2 focus:ring-teal-100 rounded-xl pl-12 pr-4 py-2.5 text-sm bg-white transition-all">
+                                        </div>
+                                    </div>
+
+                                    
+                                    <div>
+                                        <label class="block text-sm font-bold text-gray-700 mb-1">Bukti Transfer <span class="text-red-500">*</span></label>
+                                        <input type="file" name="bukti_transfer" required accept="image/*,application/pdf"
+                                            class="w-full border-2 border-gray-200 rounded-xl px-3 py-2 text-sm bg-white">
+                                        <p class="text-xs text-gray-400 mt-1">Format: JPG, PNG, PDF (Max 5MB)</p>
+                                    </div>
+
+                                    
+                                    <div class="flex gap-3 pt-2">
+                                        <button type="submit"
+                                            class="flex-1 inline-flex items-center justify-center gap-2 bg-gradient-to-r from-teal-600 to-cyan-600 hover:from-teal-700 hover:to-cyan-700 text-white text-sm font-bold py-3 rounded-xl shadow-lg transition-all">
+                                            <i class="fa fa-save"></i> Simpan Pembayaran
+                                        </button>
+                                        <button type="button"
+                                            onclick="document.getElementById('modal-bayar-sopir-<?php echo e($rental->id); ?>').classList.add('hidden')"
+                                            class="flex-1 inline-flex items-center justify-center gap-2 bg-gray-500 hover:bg-gray-600 text-white text-sm font-bold py-3 rounded-xl shadow-lg transition-all">
+                                            <i class="fa fa-times"></i> Batal
+                                        </button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                        <?php endif; ?>
+                        
+                        
                     <?php endif; ?>
 
                     

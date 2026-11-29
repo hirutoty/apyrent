@@ -22,7 +22,7 @@ class BookingController extends Controller
     {
         // Get all rentals with same no_rental (load penawaranItem relationship)
         $rentals = Rental::where('no_rental', $no_rental)
-            ->with(['kendaraan', 'member', 'sopir', 'penawaranItem.penawaran'])
+            ->with(['kendaraan', 'member', 'sopir', 'penawaranItem.penawaran', 'pembayaranSopir'])
             ->orderBy('id', 'asc')
             ->get();
 
