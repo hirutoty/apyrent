@@ -410,29 +410,7 @@
                 </select>
             </div>
 
-            {{-- Preview Kendaraan & Durasi (hidden awalnya) --}}
-            <div id="preview_penawaran" class="hidden">
-                <div class="rounded-xl border border-blue-200 bg-blue-50/50 p-4 space-y-3">
-                    <p class="text-xs font-semibold text-blue-700 uppercase tracking-wide flex items-center gap-2">
-                        <i class="fa fa-car"></i> Data Kendaraan dari Penawaran
-                    </p>
-                    <div id="preview_kendaraan_list" class="space-y-2"></div>
-
-                    <div class="pt-2 border-t border-blue-200">
-                        <p class="text-xs font-semibold text-blue-700 uppercase tracking-wide mb-2">
-                            <i class="fa fa-clock"></i> Durasi Sewa per Kendaraan
-                        </p>
-                        <div id="preview_durasi_list" class="space-y-2"></div>
-                        <input type="hidden" name="durasi_value" id="hidden_durasi_value">
-                        <input type="hidden" name="durasi_satuan" id="hidden_durasi_satuan">
-                    </div>
-
-                    <div class="pt-2 border-t border-blue-200">
-                        <p class="text-xs font-semibold text-gray-500 mb-1">Total Nilai Penawaran</p>
-                        <p class="text-sm font-bold text-green-700" id="preview_total">-</p>
-                    </div>
-                </div>
-            </div>
+           
 
             {{-- Tanggal --}}
             <div class="grid grid-cols-2 gap-3">
@@ -700,7 +678,7 @@
      MODAL: EDIT KONTRAK (2 Tab)
 ═══════════════════════════════════════════════════ --}}
 <div id="modalEdit" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50 overflow-auto">
-    <div class="bg-white w-full max-w-2xl rounded-2xl shadow-xl max-h-[95vh] overflow-y-auto mx-4 my-6">
+    <div class="bg-white w-full max -w-2xl rounded-2xl shadow-xl max-h-[95vh] overflow-y-auto mx-4 my-6">
 
         {{-- Header --}}
         <div class="flex items-center justify-between px-6 py-4 border-b border-gray-100">

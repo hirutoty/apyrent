@@ -116,7 +116,8 @@
         $totalTerbayar = ($totalDp ?? 0) + ($totalPelunasan ?? 0) + ($totalInvoicePayments ?? 0);
         
         // Determine payment status GLOBAL untuk SEMUA rental
-        if ($totalTerbayar >= ($totalBiaya ?? 0)) {
+        // PATOKAN: Bulanan/Tahunan pakai baseAmount (subtotal), Harian pakai totalBiaya
+        if ($totalTerbayar >= ($baseAmount ?? 0)) {
             $globalPaymentStatus = 'paid'; // LUNAS
         } elseif ($totalTerbayar > 0) {
             $globalPaymentStatus = 'partial'; // PARTIAL
@@ -828,7 +829,29 @@
                                     }
                                 </script>
                             @else
-                                {{-- FORM INPUT: Belum terisi --}}
+                                {{-- CEK APAKAH BULANAN/TAHUNAN ATAU HARIAN --}}
+                                @if($rental->durasi_bulan || $rental->durasi_tahun)
+                                    {{-- RENTAL BULANAN/TAHUNAN: Tampilkan Tombol Laporan Booking --}}
+                                    <div class="p-8 text-center">
+                                        <div class="max-w-md mx-auto">
+                                            <div class="w-20 h-20 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                                                <i class="fa fa-clipboard-list text-blue-600 text-3xl"></i>
+                                            </div>
+                                            <h3 class="text-lg font-bold text-gray-800 mb-2">Laporan Booking</h3>
+                                            <p class="text-sm text-gray-600 mb-6">
+                                                Untuk rental bulanan/tahunan, kelola biaya sopir melalui sistem laporan booking.
+                                                Klik tombol di bawah untuk menambah dan melihat laporan.
+                                            </p>
+                                            <a href="{{ url('/admin/rental/' . $rental->id . '/laporan-booking') }}" 
+                                               class="inline-flex items-center gap-3 bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white px-8 py-4 rounded-xl text-base font-bold shadow-lg hover:shadow-xl transition-all">
+                                                <i class="fa fa-clipboard-list text-xl"></i>
+                                                <span>Kelola Laporan Booking</span>
+                                                <i class="fa fa-arrow-right text-sm"></i>
+                                            </a>
+                                        </div>
+                                    </div>
+                                @else
+                                    {{-- RENTAL HARIAN: FORM INPUT --}}
                                 <form action="{{ route('rental.updateBiayaSopir', $rental->id) }}" method="POST" enctype="multipart/form-data" class="p-6 space-y-4">
                                     @csrf
 
@@ -1047,6 +1070,7 @@
                                         });
                                     </script>
                                 @endif
+                                @endif {{-- End rental harian form --}}
                             @endif
                         </div>
                     @endif
@@ -1548,33 +1572,31 @@
                                         <span class="text-sm font-bold text-gray-800">Rp {{ number_format($subtotal, 0, ',', '.') }}</span>
                                     </div>
 
-                                    {{-- PPN - HIDDEN untuk tipe bulanan/tahunan --}}
-                                    @if(!$isBulananTahunan)
-                                        <div class="flex justify-between items-center py-2 border-b border-dashed border-gray-100 {{ $ppnPersen > 0 ? 'bg-green-50' : 'bg-gray-50' }} px-3 rounded-lg">
-                                            <span class="text-sm {{ $ppnPersen > 0 ? 'text-gray-700' : 'text-gray-400' }} flex items-center gap-2">
-                                                <i class="fa fa-plus-circle {{ $ppnPersen > 0 ? 'text-green-600' : 'text-gray-400' }}"></i>
-                                                PPN ({{ number_format($ppnPersen, 2) }}%)
-                                            </span>
-                                            <span class="text-sm font-semibold {{ $ppnPersen > 0 ? 'text-green-600' : 'text-gray-400' }}">
-                                                + Rp {{ number_format($ppnNominal, 0, ',', '.') }}
-                                            </span>
-                                        </div>
-                                    @endif
+                                    {{-- PPN - Selalu ditampilkan untuk semua tipe rental --}}
+                                    <div class="flex justify-between items-center py-2 border-b border-dashed border-gray-100 {{ $ppnPersen > 0 ? 'bg-green-50' : 'bg-gray-50' }} px-3 rounded-lg">
+                                        <span class="text-sm {{ $ppnPersen > 0 ? 'text-gray-700' : 'text-gray-400' }} flex items-center gap-2">
+                                            <i class="fa fa-plus-circle {{ $ppnPersen > 0 ? 'text-green-600' : 'text-gray-400' }}"></i>
+                                            PPN ({{ number_format($ppnPersen, 2) }}%)
+                                        </span>
+                                        <span class="text-sm font-semibold {{ $ppnPersen > 0 ? 'text-green-600' : 'text-gray-400' }}">
+                                            + Rp {{ number_format($ppnNominal, 0, ',', '.') }}
+                                        </span>
+                                    </div>
 
-                                    {{-- PPH - HIDDEN untuk tipe bulanan/tahunan --}}
-                                    @if(!$isBulananTahunan)
-                                        <div class="flex justify-between items-center py-2 border-b border-dashed border-gray-100 {{ $pphPersen > 0 ? 'bg-red-50' : 'bg-gray-50' }} px-3 rounded-lg">
-                                            <span class="text-sm {{ $pphPersen > 0 ? 'text-gray-700' : 'text-gray-400' }} flex items-center gap-2">
-                                                <i class="fa fa-minus-circle {{ $pphPersen > 0 ? 'text-red-600' : 'text-gray-400' }}"></i>
-                                                PPH ({{ number_format($pphPersen, 2) }}%)
-                                            </span>
-                                            <span class="text-sm font-semibold {{ $pphPersen > 0 ? 'text-red-600' : 'text-gray-400' }}">
-                                                - Rp {{ number_format($pphNominal, 0, ',', '.') }}
-                                            </span>
-                                        </div>
-                                        
-                                        {{-- INFO REKENING PPN (Muncul di bawah PPH jika PPN > 0) - EDITABLE --}}
-                                        @if($ppnPersen > 0)
+                                    {{-- PPH - Selalu ditampilkan untuk semua tipe rental --}}
+                                    <div class="flex justify-between items-center py-2 border-b border-dashed border-gray-100 {{ $pphPersen > 0 ? 'bg-red-50' : 'bg-gray-50' }} px-3 rounded-lg">
+                                        <span class="text-sm {{ $pphPersen > 0 ? 'text-gray-700' : 'text-gray-400' }} flex items-center gap-2">
+                                            <i class="fa fa-minus-circle {{ $pphPersen > 0 ? 'text-red-600' : 'text-gray-400' }}"></i>
+                                            PPH ({{ number_format($pphPersen, 2) }}%)
+                                        </span>
+                                        <span class="text-sm font-semibold {{ $pphPersen > 0 ? 'text-red-600' : 'text-gray-400' }}">
+                                            - Rp {{ number_format($pphNominal, 0, ',', '.') }}
+                                        </span>
+                                    </div>
+                                    
+                                    {{-- INFO REKENING PPN (Muncul di bawah PPH jika PPN > 0) - EDITABLE --}}
+                                    {{-- Hidden untuk bulanan/tahunan, karena rekening di-manage per invoice --}}
+                                    @if(!$isBulananTahunan && $ppnPersen > 0)
                                             <div class="bg-blue-50 border border-blue-200 rounded-lg p-3 my-2">
                                                 {{-- READONLY MODE --}}
                                                 <div id="rekeningPpnReadOnly">
@@ -1676,8 +1698,7 @@
                                                     }
                                                 }
                                             </script>
-                                        @endif
-                                    @endif
+                                        @endif {{-- END: rekening ppn section (if $ppnPersen > 0 && !$isBulananTahunan) --}}
 
                                     {{-- DP Breakdown --}}
                                     {{-- ✅ PERBAIKAN: Tampilan berdasarkan sumber DP
@@ -1709,14 +1730,14 @@
                                     @endif
 
                                     {{-- ✅ INVOICE PAYMENTS BREAKDOWN (SECTION TERPISAH) --}}
-                                    @if(isset($totalInvoicePayments) && $totalInvoicePayments > 0)
+                                    @if(isset($totalInvoicePaymentsDisplay) && $totalInvoicePaymentsDisplay > 0)
                                         <div class="py-2 border-b border-dashed border-gray-100">
                                             <div class="flex justify-between items-center mb-1">
                                                 <span class="text-sm text-gray-500 font-semibold">
                                                     <i class="fa fa-file-invoice text-blue-500"></i>
                                                     Pembayaran via Invoice
                                                 </span>
-                                                <span class="text-sm font-semibold text-green-600">- Rp {{ number_format($totalInvoicePayments, 0, ',', '.') }}</span>
+                                                <span class="text-sm font-semibold text-green-600">- Rp {{ number_format($totalInvoicePaymentsDisplay, 0, ',', '.') }}</span>
                                             </div>
                                             
                                             {{-- Detail per Invoice --}}
@@ -1725,11 +1746,10 @@
                                                     <div class="flex justify-between items-center pl-4 mt-1">
                                                         <span class="text-xs text-blue-600 flex items-center gap-1">
                                                             <i class="fa fa-file-invoice-dollar"></i>
-                                                            {{ $payment['invoice_no'] }}
-                                                            <span class="text-gray-400 text-xs">({{ $payment['vehicle_count'] }} unit)</span>
+                                                            {{ $payment['invoice_no'] }} ({{ $payment['vehicle_count'] }} unit) PPN {{ number_format($ppnPersen, 0) }}%, PPH {{ number_format($pphPersen, 0) }}%
                                                         </span>
                                                         <span class="text-xs font-medium text-blue-600">
-                                                            Rp {{ number_format($payment['total_paid'], 0, ',', '.') }}
+                                                            Rp {{ number_format($payment['grand_total_paid'], 0, ',', '.') }}
                                                         </span>
                                                     </div>
                                                 @endforeach
@@ -1766,7 +1786,13 @@
                                     {{-- Total --}}
                                     <div class="pt-2 rounded-xl bg-gradient-to-br from-green-50 to-emerald-50 px-4 py-3">
                                         <div class="flex justify-between items-center">
-                                            <span class="text-sm font-bold text-gray-700">Total</span>
+                                            <span class="text-sm font-bold text-gray-700">
+                                                @if($isBulananTahunan)
+                                                    Total (untuk informasi)
+                                                @else
+                                                    Total
+                                                @endif
+                                            </span>
                                             <div class="flex items-center gap-3">
                                                 <span class="text-2xl font-black text-green-600">Rp {{ number_format($totalBiaya, 0, ',', '.') }}</span>
                                                 
@@ -1798,6 +1824,23 @@
                                             <div class="flex justify-between items-center">
                                                 <span class="text-sm font-bold text-gray-700">Sisa Tagihan</span>
                                                 <span class="text-xl font-black text-red-600">Rp {{ number_format($sisaTagihan, 0, ',', '.') }}</span>
+                                            </div>
+                                        </div>
+                                    @endif
+                                    
+                                    {{-- INFO: Patokan LUNAS untuk Bulanan/Tahunan --}}
+                                    @if($isBulananTahunan)
+                                        <div class="bg-amber-50 border border-amber-200 rounded-lg p-3 mt-2">
+                                            <div class="flex items-start gap-2">
+                                                <i class="fa fa-info-circle text-amber-600 mt-0.5"></i>
+                                                <div class="text-xs text-amber-800">
+                                                    <strong>Catatan Rental Bulanan/Tahunan:</strong>
+                                                    <ul class="list-disc list-inside mt-1 space-y-0.5">
+                                                        <li>Patokan status <strong>LUNAS</strong> menggunakan <strong>Subtotal</strong> (tanpa pajak) = Rp {{ number_format($subtotal, 0, ',', '.') }}</li>
+                                                        <li>PPN dan PPH di atas hanya untuk informasi/referensi</li>
+                                                        <li>Pembayaran dilakukan per periode via Invoice</li>
+                                                    </ul>
+                                                </div>
                                             </div>
                                         </div>
                                     @endif

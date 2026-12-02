@@ -1560,16 +1560,27 @@ class RentalController extends Controller
 
         // Hitung total payment dari invoice untuk RENTAL INI SAJA (via method di model Rental)
         $invoicePaymentBreakdown = $rental->getInvoicePaymentSummary();
+        // ✅ FIX: Gunakan 'total_paid' untuk pengurangan sisa tagihan (subtotal tanpa PPN/PPH)
+        // tapi simpan juga grand_total untuk display di UI
         $totalInvoicePayments = collect($invoicePaymentBreakdown)->sum('total_paid');
+        $totalInvoicePaymentsDisplay = collect($invoicePaymentBreakdown)->sum('grand_total_paid');
 
         // Check apakah rental ini dari penawaran
         $penawaran = $rental->getPenawaran();
         $hasPenawaran = !is_null($penawaran);
 
+        // ✅ PATOKAN LUNAS: Bulanan/Tahunan pakai SUBTOTAL, Harian pakai TOTAL_BIAYA
+        $rentalSubtotal = $rental->calculateSubtotal();
+        $baseAmount = in_array($rental->tipe_rental, ['bulanan', 'tahunan']) ? $rentalSubtotal : $rental->total_biaya;
+        
+        // Ambil PPN dan PPH persen dari rental
+        $ppnPersen = floatval($rental->ppn ?? 0);
+        $pphPersen = floatval($rental->pph ?? 0);
+        
         // Hitung sisa tagihan rental (untuk hide tombol saat lunas)
         $totalDp = $rental->nominal_dp ?? 0;
         $totalPelunasan = $rental->nominal_pelunasan ?? 0;
-        $sisaTagihan = max(0, $rental->total_biaya - $totalDp - $totalPelunasan - $totalInvoicePayments);
+        $sisaTagihan = max(0, $baseAmount - $totalDp - $totalPelunasan - $totalInvoicePayments);
 
         return view('admin.rental.show', compact(
             'rental', 
@@ -1577,8 +1588,13 @@ class RentalController extends Controller
             'penawaran', 
             'hasPenawaran',
             'totalInvoicePayments',
+            'totalInvoicePaymentsDisplay',
             'invoicePaymentBreakdown',
-            'sisaTagihan'
+            'sisaTagihan',
+            'baseAmount',
+            'rentalSubtotal',
+            'ppnPersen',
+            'pphPersen'
         ));
     }
 

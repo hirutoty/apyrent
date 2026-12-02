@@ -39,7 +39,7 @@ class PaymentsController extends Controller
             ->paginate(10)
             ->withQueryString();
 
-        $invoices = Invoice::with(['penawaran.items', 'summary', 'periodes'])
+        $invoices = Invoice::with(['penawaran.items', 'summary', 'periodes.remaks'])
             ->withCount([
                 'periodes',
                 'payments as verified_count' => fn($q) => $q->where('status', 'Verified'),
@@ -52,16 +52,19 @@ class PaymentsController extends Controller
                 $sisa          = max(0, $totalPeriode - $verified);
                 $nextNo        = $verified + 1;
 
+                // ✅ Gunakan computeTotal() untuk hitung total dari semua periode
+                $invoiceTotal = $inv->computeTotal();
+
                 // harga per periode = total invoice ÷ jumlah periode
                 $hargaPerPeriode = ($totalPeriode > 0)
-                    ? round((float) $inv->total / $totalPeriode)
-                    : (float) $inv->total;
+                    ? round($invoiceTotal / $totalPeriode)
+                    : $invoiceTotal;
 
                 // Hitung sisa yang belum dibayar (total - sudah dibayar verified)
                 $totalPaid = $inv->payments()
                     ->where('status', 'Verified')
                     ->sum('amount');
-                $sisaAmount = max(0, (float) $inv->total - (float) $totalPaid);
+                $sisaAmount = max(0, $invoiceTotal - (float) $totalPaid);
 
                 // periode berikutnya (index = jumlah yang sudah dibayar)
                 $nextPeriode = $inv->periodes
@@ -76,13 +79,17 @@ class PaymentsController extends Controller
                     'next_no'        => $nextNo,
                     'harga'          => $hargaPerPeriode,
                     'sisa_amount'    => $sisaAmount,  // Tambah field sisa amount (Rp)
-                    'awal'           => $nextPeriode?->periode_awal?->format('Y-m-d'),
-                    'akhir'          => $nextPeriode?->periode_akhir?->format('Y-m-d'),
-                    'awal_fmt'       => $nextPeriode?->periode_awal?->translatedFormat('d M Y')
-                                        ?? $nextPeriode?->periode_awal?->format('d M Y'),
-                    'akhir_fmt'      => $nextPeriode?->periode_akhir?->translatedFormat('d M Y')
-                                        ?? $nextPeriode?->periode_akhir?->format('d M Y'),
+                    'awal'           => $nextPeriode?->start_date?->format('Y-m-d'),
+                    'akhir'          => $nextPeriode?->end_date?->format('Y-m-d'),
+                    'awal_fmt'       => $nextPeriode?->start_date?->translatedFormat('d M Y')
+                                        ?? $nextPeriode?->start_date?->format('d M Y'),
+                    'akhir_fmt'      => $nextPeriode?->end_date?->translatedFormat('d M Y')
+                                        ?? $nextPeriode?->end_date?->format('d M Y'),
                 ];
+                
+                // ✅ Override total dengan hasil computeTotal()
+                $inv->total = $invoiceTotal;
+                
                 return $inv;
             })
             ->filter(function ($inv) {
@@ -255,12 +262,17 @@ class PaymentsController extends Controller
         // total_amount hanya diisi untuk record baru; jika sudah ada, tidak diubah
         $existingSummary = InvSummary::where('invoice_id', $invoiceId)->first();
 
+        // ✅ FIX: Hitung periode_count dari jumlah periodes yang sudah di-attach
+        $periodeCount = $invoice->periodes->count();
+        if ($periodeCount <= 0) $periodeCount = 1; // Fallback default
+
         if ($existingSummary) {
             $existingSummary->update([
                 'total_amount'     => $invoiceTotal,  // refresh dengan kalkulasi terbaru
                 'paid_amount'      => $totalVerified,
                 'remaining_amount' => $remaining,
                 'payment_status'   => $paymentStatus,
+                'periode_count'    => $periodeCount,  // ✅ Update periode_count
             ]);
         } else {
             InvSummary::create([
@@ -272,6 +284,7 @@ class PaymentsController extends Controller
                 'paid_amount'      => $totalVerified,
                 'remaining_amount' => $remaining,
                 'payment_status'   => $paymentStatus,
+                'periode_count'    => $periodeCount,  // ✅ Set periode_count saat create
             ]);
         }
 

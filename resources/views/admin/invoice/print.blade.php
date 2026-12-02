@@ -119,11 +119,11 @@
         <tr>
             {{-- PERIODE --}}
             <td class="c" style="font-size:9.5pt;">
-                {{ \Carbon\Carbon::parse($periode->periode_awal)->translatedFormat('d F Y') }}
+                {{ \Carbon\Carbon::parse($periode->start_date)->translatedFormat('d F Y') }}
 
-                @if($periode->periode_akhir && $periode->periode_akhir != $periode->periode_awal)
+                @if($periode->end_date && $periode->end_date != $periode->start_date)
                     s/d<br>
-                    {{ \Carbon\Carbon::parse($periode->periode_akhir)->translatedFormat('d F Y') }}
+                    {{ \Carbon\Carbon::parse($periode->end_date)->translatedFormat('d F Y') }}
                 @endif
             </td>
 

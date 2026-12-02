@@ -309,9 +309,10 @@
         @php
             $sudahBayar = ($rental->nominal_dp ?? 0) + ($rental->nominal_pelunasan ?? 0);
             if ($rental->jenis_pembayaran == 'lunas' && $rental->bukti_lunas) {
-                $sudahBayar = $rental->total_biaya;
+                // PATOKAN: Bulanan/Tahunan pakai baseAmount (subtotal), Harian pakai total_biaya
+                $sudahBayar = $baseAmount ?? $rental->total_biaya;
             }
-            $sisa = max(0, $rental->total_biaya - $sudahBayar);
+            $sisa = max(0, ($baseAmount ?? $rental->total_biaya) - $sudahBayar);
 
             // Hitung sisa waktu / keterlambatan rental berdasarkan tanggal_selesai
             $now        = \Carbon\Carbon::now();
@@ -578,7 +579,12 @@
                     // ✅ TOTAL FINAL = Subtotal + PPN - PPH
                     $totalBiayaFinal = $subTotalSebelumPajak + $ppnNominal - $pphNominal;
                     
-                    $sisaTagihan = $totalBiayaFinal - ($rental->nominal_dp ?? 0) - ($rental->nominal_pelunasan ?? 0) - ($totalInvoicePayments ?? 0);
+                    // ✅ PATOKAN LUNAS: Bulanan/Tahunan pakai subtotal, Harian pakai total final
+                    $baseAmountView = in_array($rental->tipe_rental, ['bulanan', 'tahunan']) 
+                        ? $subTotalSebelumPajak 
+                        : $totalBiayaFinal;
+                    
+                    $sisaTagihan = $baseAmountView - ($rental->nominal_dp ?? 0) - ($rental->nominal_pelunasan ?? 0) - ($totalInvoicePayments ?? 0);
                 @endphp
 
                 {{-- DATA BIAYA SOPIR (HANYA MUNCUL JIKA DENGAN SOPIR) --}}
@@ -820,38 +826,41 @@
                                 <form action="{{ route('rental.updateBiayaSopir', $rental->id) }}" method="POST" enctype="multipart/form-data" class="space-y-4">
                                     @csrf
 
-                                    {{-- Display Readonly: Tujuan & Alamat --}}
-                                    @if($rental->tujuan_perjalanan || $rental->alamat_pengantaran || $rental->alamat_penjemputan)
-                                        <div class="bg-gradient-to-r from-amber-50 to-yellow-50 border border-amber-200 rounded-xl p-4 space-y-3">
-                                            <p class="text-xs font-bold text-amber-700 mb-2 flex items-center gap-2">
-                                                <i class="fa fa-map-marked-alt text-amber-600"></i> 
-                                                Informasi Perjalanan
-                                            </p>
-                                            
-                                            @if($rental->tujuan_perjalanan)
-                                                <div class="bg-white rounded-lg px-3 py-2 border border-amber-100">
-                                                    <p class="text-xs text-gray-500 mb-0.5">Tujuan Perjalanan</p>
-                                                    <p class="text-sm font-bold text-gray-800">
-                                                        {{ $rental->tujuan_perjalanan === 'dalam_kota' ? 'Dalam Kota' : 'Luar Kota' }}
-                                                    </p>
-                                                </div>
-                                            @endif
-                                            
-                                            @if($rental->alamat_pengantaran)
-                                                <div class="bg-white rounded-lg px-3 py-2 border border-amber-100">
-                                                    <p class="text-xs text-gray-500 mb-0.5">Alamat Pengantaran</p>
-                                                    <p class="text-sm font-bold text-gray-800">{{ $rental->alamat_pengantaran }}</p>
-                                                </div>
-                                            @endif
-                                            
-                                            @if($rental->alamat_penjemputan)
-                                                <div class="bg-white rounded-lg px-3 py-2 border border-amber-100">
-                                                    <p class="text-xs text-gray-500 mb-0.5">Alamat Penjemputan</p>
-                                                    <p class="text-sm font-bold text-gray-800">{{ $rental->alamat_penjemputan }}</p>
-                                                </div>
-                                            @endif
+                                    {{-- ✅ INPUT FIELDS: Karakteristik Sopir (Tujuan & Alamat) --}}
+                                    <div class="bg-gradient-to-r from-amber-50 to-yellow-50 border border-amber-200 rounded-xl p-4 space-y-3">
+                                        <p class="text-xs font-bold text-amber-700 mb-2 flex items-center gap-2">
+                                            <i class="fa fa-map-marked-alt text-amber-600"></i> 
+                                            Karakteristik Sopir
+                                        </p>
+                                        
+                                        {{-- Tujuan Perjalanan --}}
+                                        <div>
+                                            <label class="block text-xs font-bold text-gray-700 mb-2">
+                                                <i class="fa fa-route text-amber-500"></i> Tujuan Perjalanan
+                                            </label>
+                                            <select name="tujuan_perjalanan" class="w-full border-2 border-gray-200 focus:border-amber-400 focus:ring-2 focus:ring-amber-100 rounded-xl px-4 py-2.5 text-sm bg-white transition-all">
+                                                <option value="">-- Pilih Tujuan --</option>
+                                                <option value="dalam_kota" {{ old('tujuan_perjalanan', $rental->tujuan_perjalanan) === 'dalam_kota' ? 'selected' : '' }}>Dalam Kota</option>
+                                                <option value="luar_kota" {{ old('tujuan_perjalanan', $rental->tujuan_perjalanan) === 'luar_kota' ? 'selected' : '' }}>Luar Kota</option>
+                                            </select>
                                         </div>
-                                    @endif
+                                        
+                                        {{-- Alamat Pengantaran --}}
+                                        <div>
+                                            <label class="block text-xs font-bold text-gray-700 mb-2">
+                                                <i class="fa fa-map-marker-alt text-green-500"></i> Alamat Pengantaran
+                                            </label>
+                                            <textarea name="alamat_pengantaran" rows="2" placeholder="Alamat tujuan pengantaran..." class="w-full border-2 border-gray-200 focus:border-amber-400 focus:ring-2 focus:ring-amber-100 rounded-xl px-4 py-2.5 text-sm bg-white transition-all">{{ old('alamat_pengantaran', $rental->alamat_pengantaran) }}</textarea>
+                                        </div>
+                                        
+                                        {{-- Alamat Penjemputan --}}
+                                        <div>
+                                            <label class="block text-xs font-bold text-gray-700 mb-2">
+                                                <i class="fa fa-map-pin text-blue-500"></i> Alamat Penjemputan
+                                            </label>
+                                            <textarea name="alamat_penjemputan" rows="2" placeholder="Alamat awal penjemputan..." class="w-full border-2 border-gray-200 focus:border-amber-400 focus:ring-2 focus:ring-amber-100 rounded-xl px-4 py-2.5 text-sm bg-white transition-all">{{ old('alamat_penjemputan', $rental->alamat_penjemputan) }}</textarea>
+                                        </div>
+                                    </div>
 
                                     {{-- Grid Input Fields --}}
                                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -1029,6 +1038,39 @@
                                             </div>
                                         </div>
 
+                                        {{-- ✅ Display Karakteristik Sopir (Tujuan & Alamat) --}}
+                                        @if($rental->tujuan_perjalanan || $rental->alamat_pengantaran || $rental->alamat_penjemputan)
+                                            <div class="bg-gradient-to-r from-amber-50 to-yellow-50 border border-amber-200 rounded-xl p-4 mb-4 space-y-3">
+                                                <p class="text-xs font-bold text-amber-700 mb-2 flex items-center gap-2">
+                                                    <i class="fa fa-map-marked-alt text-amber-600"></i> 
+                                                    Karakteristik Sopir
+                                                </p>
+                                                
+                                                @if($rental->tujuan_perjalanan)
+                                                    <div class="bg-white rounded-lg px-3 py-2 border border-amber-100">
+                                                        <p class="text-xs text-gray-500 mb-0.5">Tujuan Perjalanan</p>
+                                                        <p class="text-sm font-bold text-gray-800">
+                                                            {{ $rental->tujuan_perjalanan === 'dalam_kota' ? 'Dalam Kota' : 'Luar Kota' }}
+                                                        </p>
+                                                    </div>
+                                                @endif
+                                                
+                                                @if($rental->alamat_pengantaran)
+                                                    <div class="bg-white rounded-lg px-3 py-2 border border-amber-100">
+                                                        <p class="text-xs text-gray-500 mb-0.5">Alamat Pengantaran</p>
+                                                        <p class="text-sm font-bold text-gray-800">{{ $rental->alamat_pengantaran }}</p>
+                                                    </div>
+                                                @endif
+                                                
+                                                @if($rental->alamat_penjemputan)
+                                                    <div class="bg-white rounded-lg px-3 py-2 border border-amber-100">
+                                                        <p class="text-xs text-gray-500 mb-0.5">Alamat Penjemputan</p>
+                                                        <p class="text-sm font-bold text-gray-800">{{ $rental->alamat_penjemputan }}</p>
+                                                    </div>
+                                                @endif
+                                            </div>
+                                        @endif
+
                                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                             @if($rental->tarif_sopir)
                                                 <div class="bg-gray-50 rounded-lg px-4 py-3">
@@ -1129,6 +1171,39 @@
                                             </div>
                                         </div>
 
+                                        {{-- ✅ Display Karakteristik Sopir (Tujuan & Alamat) --}}
+                                        @if($rental->tujuan_perjalanan || $rental->alamat_pengantaran || $rental->alamat_penjemputan)
+                                            <div class="bg-gradient-to-r from-amber-50 to-yellow-50 border border-amber-200 rounded-xl p-4 mb-4 space-y-3">
+                                                <p class="text-xs font-bold text-amber-700 mb-2 flex items-center gap-2">
+                                                    <i class="fa fa-map-marked-alt text-amber-600"></i> 
+                                                    Karakteristik Sopir
+                                                </p>
+                                                
+                                                @if($rental->tujuan_perjalanan)
+                                                    <div class="bg-white rounded-lg px-3 py-2 border border-amber-100">
+                                                        <p class="text-xs text-gray-500 mb-0.5">Tujuan Perjalanan</p>
+                                                        <p class="text-sm font-bold text-gray-800">
+                                                            {{ $rental->tujuan_perjalanan === 'dalam_kota' ? 'Dalam Kota' : 'Luar Kota' }}
+                                                        </p>
+                                                    </div>
+                                                @endif
+                                                
+                                                @if($rental->alamat_pengantaran)
+                                                    <div class="bg-white rounded-lg px-3 py-2 border border-amber-100">
+                                                        <p class="text-xs text-gray-500 mb-0.5">Alamat Pengantaran</p>
+                                                        <p class="text-sm font-bold text-gray-800">{{ $rental->alamat_pengantaran }}</p>
+                                                    </div>
+                                                @endif
+                                                
+                                                @if($rental->alamat_penjemputan)
+                                                    <div class="bg-white rounded-lg px-3 py-2 border border-amber-100">
+                                                        <p class="text-xs text-gray-500 mb-0.5">Alamat Penjemputan</p>
+                                                        <p class="text-sm font-bold text-gray-800">{{ $rental->alamat_penjemputan }}</p>
+                                                    </div>
+                                                @endif
+                                            </div>
+                                        @endif
+
                                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                             @if($rental->tarif_sopir)
                                                 <div class="bg-gray-50 rounded-lg px-4 py-3">
@@ -1191,6 +1266,152 @@
                                             </div>
                                         @endif
                                     </div>
+                                </div>
+                            @else
+                                {{-- ✅ FORM INPUT: Belum ada data biaya sopir --}}
+                                <div class="p-6 space-y-4">
+                                    <form action="{{ route('rental.updateBiayaSopir', $rental->id) }}" method="POST" enctype="multipart/form-data" class="space-y-4">
+                                        @csrf
+
+                                        {{-- ✅ INPUT FIELDS: Karakteristik Sopir (Tujuan & Alamat) --}}
+                                        <div class="bg-gradient-to-r from-amber-50 to-yellow-50 border border-amber-200 rounded-xl p-4 space-y-3">
+                                            <p class="text-xs font-bold text-amber-700 mb-2 flex items-center gap-2">
+                                                <i class="fa fa-map-marked-alt text-amber-600"></i> 
+                                                Karakteristik Sopir
+                                            </p>
+                                            
+                                            {{-- Tujuan Perjalanan --}}
+                                            <div>
+                                                <label class="block text-xs font-bold text-gray-700 mb-2">
+                                                    <i class="fa fa-route text-amber-500"></i> Tujuan Perjalanan
+                                                </label>
+                                                <select name="tujuan_perjalanan" class="w-full border-2 border-gray-200 focus:border-amber-400 focus:ring-2 focus:ring-amber-100 rounded-xl px-4 py-2.5 text-sm bg-white transition-all">
+                                                    <option value="">-- Pilih Tujuan --</option>
+                                                    <option value="dalam_kota">Dalam Kota</option>
+                                                    <option value="luar_kota">Luar Kota</option>
+                                                </select>
+                                            </div>
+                                            
+                                            {{-- Alamat Pengantaran --}}
+                                            <div>
+                                                <label class="block text-xs font-bold text-gray-700 mb-2">
+                                                    <i class="fa fa-map-marker-alt text-green-500"></i> Alamat Pengantaran
+                                                </label>
+                                                <textarea name="alamat_pengantaran" rows="2" placeholder="Alamat tujuan pengantaran..." class="w-full border-2 border-gray-200 focus:border-amber-400 focus:ring-2 focus:ring-amber-100 rounded-xl px-4 py-2.5 text-sm bg-white transition-all"></textarea>
+                                            </div>
+                                            
+                                            {{-- Alamat Penjemputan --}}
+                                            <div>
+                                                <label class="block text-xs font-bold text-gray-700 mb-2">
+                                                    <i class="fa fa-map-pin text-blue-500"></i> Alamat Penjemputan
+                                                </label>
+                                                <textarea name="alamat_penjemputan" rows="2" placeholder="Alamat awal penjemputan..." class="w-full border-2 border-gray-200 focus:border-amber-400 focus:ring-2 focus:ring-amber-100 rounded-xl px-4 py-2.5 text-sm bg-white transition-all"></textarea>
+                                            </div>
+                                        </div>
+
+                                        {{-- Grid Input Fields --}}
+                                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                            {{-- Tarif Sopir --}}
+                                            <div>
+                                                <label class="block text-xs font-bold text-gray-700 mb-2">
+                                                    <i class="fa fa-user-tie text-teal-500"></i> Tarif Sopir (Rp/hari)
+                                                </label>
+                                                <div class="relative">
+                                                    <span class="absolute left-4 top-1/2 -translate-y-1/2 text-sm text-gray-500 font-semibold">Rp</span>
+                                                    <input type="number" name="tarif_sopir" value="0" placeholder="0"
+                                                        class="w-full border-2 border-gray-200 focus:border-teal-400 focus:ring-2 focus:ring-teal-100 rounded-xl pl-12 pr-4 py-2.5 text-sm bg-white transition-all">
+                                                </div>
+                                            </div>
+                                            
+                                            {{-- Zona --}}
+                                            <div>
+                                                <label class="block text-xs font-bold text-gray-700 mb-2">
+                                                    <i class="fa fa-map-marked-alt text-indigo-500"></i> Zona
+                                                </label>
+                                                <input type="text" name="zona" placeholder="Contoh: Jakarta Pusat"
+                                                    class="w-full border-2 border-gray-200 focus:border-teal-400 focus:ring-2 focus:ring-teal-100 rounded-xl px-4 py-2.5 text-sm bg-white transition-all">
+                                            </div>
+                                            
+                                            {{-- Harga Zona --}}
+                                            <div>
+                                                <label class="block text-xs font-bold text-gray-700 mb-2">
+                                                    <i class="fa fa-tags text-pink-500"></i> Harga Zona
+                                                </label>
+                                                <div class="relative">
+                                                    <span class="absolute left-4 top-1/2 -translate-y-1/2 text-sm text-gray-500 font-semibold">Rp</span>
+                                                    <input type="number" name="harga_zona" value="0" placeholder="0"
+                                                        class="w-full border-2 border-gray-200 focus:border-teal-400 focus:ring-2 focus:ring-teal-100 rounded-xl pl-12 pr-4 py-2.5 text-sm bg-white transition-all">
+                                                </div>
+                                            </div>
+                                            
+                                            {{-- Akomodasi --}}
+                                            <div>
+                                                <label class="block text-xs font-bold text-gray-700 mb-2">
+                                                    <i class="fa fa-bed text-purple-500"></i> Akomodasi
+                                                </label>
+                                                <div class="relative">
+                                                    <span class="absolute left-4 top-1/2 -translate-y-1/2 text-sm text-gray-500 font-semibold">Rp</span>
+                                                    <input type="number" name="harga_akomodasi" value="0" placeholder="0"
+                                                        class="w-full border-2 border-gray-200 focus:border-teal-400 focus:ring-2 focus:ring-teal-100 rounded-xl pl-12 pr-4 py-2.5 text-sm bg-white transition-all">
+                                                </div>
+                                            </div>
+                                            
+                                            {{-- Bensin --}}
+                                            <div>
+                                                <label class="block text-xs font-bold text-gray-700 mb-2">
+                                                    <i class="fa fa-gas-pump text-red-500"></i> Bensin
+                                                </label>
+                                                <div class="relative">
+                                                    <span class="absolute left-4 top-1/2 -translate-y-1/2 text-sm text-gray-500 font-semibold">Rp</span>
+                                                    <input type="number" name="biaya_bensin" value="0" placeholder="0"
+                                                        class="w-full border-2 border-gray-200 focus:border-teal-400 focus:ring-2 focus:ring-teal-100 rounded-xl pl-12 pr-4 py-2.5 text-sm bg-white transition-all">
+                                                </div>
+                                            </div>
+
+                                            {{-- Tol --}}
+                                            <div>
+                                                <label class="block text-xs font-bold text-gray-700 mb-2">
+                                                    <i class="fa fa-road text-blue-500"></i> Tol
+                                                </label>
+                                                <div class="relative">
+                                                    <span class="absolute left-4 top-1/2 -translate-y-1/2 text-sm text-gray-500 font-semibold">Rp</span>
+                                                    <input type="number" name="biaya_toll" value="0" placeholder="0"
+                                                        class="w-full border-2 border-gray-200 focus:border-teal-400 focus:ring-2 focus:ring-teal-100 rounded-xl pl-12 pr-4 py-2.5 text-sm bg-white transition-all">
+                                                </div>
+                                            </div>
+
+                                            {{-- Parkir --}}
+                                            <div>
+                                                <label class="block text-xs font-bold text-gray-700 mb-2">
+                                                    <i class="fa fa-parking text-purple-500"></i> Parkir
+                                                </label>
+                                                <div class="relative">
+                                                    <span class="absolute left-4 top-1/2 -translate-y-1/2 text-sm text-gray-500 font-semibold">Rp</span>
+                                                    <input type="number" name="biaya_parkir" value="0" placeholder="0"
+                                                        class="w-full border-2 border-gray-200 focus:border-teal-400 focus:ring-2 focus:ring-teal-100 rounded-xl pl-12 pr-4 py-2.5 text-sm bg-white transition-all">
+                                                </div>
+                                            </div>
+
+                                            {{-- Uang Makan --}}
+                                            <div>
+                                                <label class="block text-xs font-bold text-gray-700 mb-2">
+                                                    <i class="fa fa-utensils text-amber-500"></i> Uang Makan
+                                                </label>
+                                                <div class="relative">
+                                                    <span class="absolute left-4 top-1/2 -translate-y-1/2 text-sm text-gray-500 font-semibold">Rp</span>
+                                                    <input type="number" name="uang_makan" value="0" placeholder="0"
+                                                        class="w-full border-2 border-gray-200 focus:border-teal-400 focus:ring-2 focus:ring-teal-100 rounded-xl pl-12 pr-4 py-2.5 text-sm bg-white transition-all">
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        {{-- Buttons: Simpan --}}
+                                        <div class="flex gap-3 pt-2">
+                                            <button type="submit" class="flex-1 inline-flex items-center justify-center gap-2 bg-gradient-to-r from-teal-600 to-cyan-600 hover:from-teal-700 hover:to-cyan-700 text-white text-sm font-bold py-3 rounded-xl shadow-lg hover:shadow-xl transition-all">
+                                                <i class="fa fa-save"></i> Simpan Data Biaya Sopir
+                                            </button>
+                                        </div>
+                                    </form>
                                 </div>
                             @endif
                             
@@ -1507,33 +1728,31 @@
                             </span>
                         </div>
                         
-                        {{-- PPN - HIDDEN untuk bulanan/tahunan --}}
-                        @if(!$isBulananTahunan)
-                            <div class="flex justify-between items-center py-2 border-b border-dashed border-gray-100 bg-green-50 px-3 rounded-lg">
-                                <span class="text-sm text-gray-500 flex items-center gap-2">
-                                    <i class="fa fa-plus-circle text-green-600"></i>
-                                    PPN ({{ number_format($ppnPct, 2) }}%)
-                                </span>
-                                <span class="text-sm font-semibold text-green-600">
-                                    + Rp {{ number_format($ppnNominal, 0, ',', '.') }}
-                                </span>
-                            </div>
-                        @endif
+                        {{-- PPN - Selalu ditampilkan untuk semua tipe rental --}}
+                        <div class="flex justify-between items-center py-2 border-b border-dashed border-gray-100 bg-green-50 px-3 rounded-lg">
+                            <span class="text-sm text-gray-500 flex items-center gap-2">
+                                <i class="fa fa-plus-circle text-green-600"></i>
+                                PPN ({{ number_format($ppnPct, 2) }}%)
+                            </span>
+                            <span class="text-sm font-semibold text-green-600">
+                                + Rp {{ number_format($ppnNominal, 0, ',', '.') }}
+                            </span>
+                        </div>
                         
-                        {{-- PPH - HIDDEN untuk bulanan/tahunan --}}
-                        @if(!$isBulananTahunan)
-                            <div class="flex justify-between items-center py-2 border-b border-dashed border-gray-100 bg-red-50 px-3 rounded-lg">
-                                <span class="text-sm text-gray-500 flex items-center gap-2">
-                                    <i class="fa fa-minus-circle text-red-600"></i>
-                                    PPH ({{ number_format($pphPct, 2) }}%)
-                                </span>
-                                <span class="text-sm font-semibold text-red-600">
-                                    - Rp {{ number_format($pphNominal, 0, ',', '.') }}
-                                </span>
-                            </div>
-                            
-                            {{-- INFO REKENING PPN (Editable - Muncul di bawah PPH jika tipe_rental = harian) --}}
-                            @if($rental->tipe_rental === 'harian')
+                        {{-- PPH - Selalu ditampilkan untuk semua tipe rental --}}
+                        <div class="flex justify-between items-center py-2 border-b border-dashed border-gray-100 bg-red-50 px-3 rounded-lg">
+                            <span class="text-sm text-gray-500 flex items-center gap-2">
+                                <i class="fa fa-minus-circle text-red-600"></i>
+                                PPH ({{ number_format($pphPct, 2) }}%)
+                            </span>
+                            <span class="text-sm font-semibold text-red-600">
+                                - Rp {{ number_format($pphNominal, 0, ',', '.') }}
+                            </span>
+                        </div>
+                        
+                        {{-- INFO REKENING PPN (Editable - Hanya untuk tipe harian) --}}
+                        {{-- Hidden untuk bulanan/tahunan, karena rekening di-manage per invoice --}}
+                        @if($rental->tipe_rental === 'harian')
                                 <div class="bg-blue-50 border border-blue-200 rounded-lg p-3 my-2">
                                     <div class="flex items-center justify-between mb-3">
                                         <div class="flex items-center gap-2">
@@ -1611,17 +1830,16 @@
                                     </form>
                                 </div>
                             @endif
-                        @endif
 
                         {{-- Pembayaran via Invoice (jika ada) --}}
-                        @if(isset($totalInvoicePayments) && $totalInvoicePayments > 0)
+                        @if(isset($totalInvoicePaymentsDisplay) && $totalInvoicePaymentsDisplay > 0)
                             <div class="py-2 border-b border-dashed border-gray-100">
                                 <div class="flex justify-between items-center mb-1">
                                     <span class="text-sm text-gray-500 font-semibold">
                                         <i class="fa fa-file-invoice text-blue-500"></i>
                                         Pembayaran via Invoice
                                     </span>
-                                    <span class="text-sm font-semibold text-green-600">- Rp {{ number_format($totalInvoicePayments, 0, ',', '.') }}</span>
+                                    <span class="text-sm font-semibold text-green-600">- Rp {{ number_format($totalInvoicePaymentsDisplay, 0, ',', '.') }}</span>
                                 </div>
                                 
                                 {{-- Detail per Invoice (untuk kendaraan ini) --}}
@@ -1631,15 +1849,14 @@
                                             <div class="flex justify-between items-center">
                                                 <span class="text-xs text-blue-600 flex items-center gap-1">
                                                     <i class="fa fa-file-invoice-dollar"></i>
-                                                    {{ $payment['invoice_no'] }}
-                                                    <span class="text-gray-400 text-xs">({{ $payment['vehicle_count'] }} unit)</span>
+                                                    {{ $payment['invoice_no'] }} ({{ $payment['vehicle_count'] }} unit) PPN {{ number_format($ppnPersen, 0) }}%, PPH {{ number_format($pphPersen, 0) }}%
                                                 </span>
                                                 <span class="text-xs font-medium text-blue-600">
-                                                    Rp {{ number_format($payment['total_paid'], 0, ',', '.') }}
+                                                    Rp {{ number_format($payment['grand_total_paid'], 0, ',', '.') }}
                                                 </span>
                                             </div>
                                             <div class="text-xs text-gray-500 mt-0.5 italic">
-                                                {{ $payment['vehicle_name'] ?? 'N/A' }}: Rp {{ number_format($payment['total_paid'], 0, ',', '.') }}
+                                                {{ $payment['vehicle_name'] ?? 'N/A' }}: Rp {{ number_format($payment['grand_total_paid'], 0, ',', '.') }}
                                             </div>
                                         </div>
                                     @endforeach
@@ -1651,7 +1868,13 @@
                         <div class="pt-2 rounded-xl bg-gradient-to-br from-green-50 to-emerald-50 px-4 py-3">
                             <div class="flex justify-between items-center">
                                 <div class="flex items-center gap-3">
-                                    <span class="text-sm font-bold text-gray-700">Total</span>
+                                    <span class="text-sm font-bold text-gray-700">
+                                        @if($isBulananTahunan)
+                                            Total (untuk informasi)
+                                        @else
+                                            Total
+                                        @endif
+                                    </span>
                                     @php
                                         $totalTerbayar = ($rental->nominal_dp ?? 0) + ($rental->nominal_pelunasan ?? 0) + ($totalInvoicePayments ?? 0);
                                         $isLunas = $totalTerbayar >= $totalBiayaFinal;
@@ -1666,6 +1889,23 @@
                                 <span class="text-2xl font-black text-green-600">Rp {{ number_format($totalBiayaFinal) }}</span>
                             </div>
                         </div>
+                        
+                        {{-- INFO: Patokan LUNAS untuk Bulanan/Tahunan --}}
+                        @if($isBulananTahunan)
+                            <div class="bg-amber-50 border border-amber-200 rounded-lg p-3 mt-2">
+                                <div class="flex items-start gap-2">
+                                    <i class="fa fa-info-circle text-amber-600 mt-0.5"></i>
+                                    <div class="text-xs text-amber-800">
+                                        <strong>Catatan Rental Bulanan/Tahunan:</strong>
+                                        <ul class="list-disc list-inside mt-1 space-y-0.5">
+                                            <li>Patokan status <strong>LUNAS</strong> menggunakan <strong>Subtotal</strong> (tanpa pajak) = Rp {{ number_format($subTotalSebelumPajak, 0, ',', '.') }}</li>
+                                            <li>PPN dan PPH di atas hanya untuk informasi/referensi</li>
+                                            <li>Pembayaran dilakukan per periode via Invoice</li>
+                                        </ul>
+                                    </div>
+                                </div>
+                            </div>
+                        @endif
                     </div>
                     
                     {{-- MODE EDIT --}}
@@ -1809,16 +2049,16 @@
                                         <div class="mb-2 p-2 bg-blue-50 rounded-lg">
                                             <div class="flex justify-between items-center">
                                                 <span class="text-xs text-blue-700 font-bold">
-                                                    #{{ $idx + 1 }} {{ $payment['invoice_no'] }}
+                                                    #{{ $idx + 1 }} {{ $payment['invoice_no'] }} ({{ $payment['vehicle_count'] }} unit) PPN {{ number_format($ppnPersen, 0) }}%, PPH {{ number_format($pphPersen, 0) }}%
                                                 </span>
                                                 <span class="text-xs font-bold text-blue-600">
-                                                    Rp {{ number_format($payment['total_paid'], 0, ',', '.') }}
+                                                    Rp {{ number_format($payment['grand_total_paid'], 0, ',', '.') }}
                                                 </span>
                                             </div>
                                             <div class="flex justify-between items-center mt-1 text-xs text-gray-500">
                                                 <span>{{ $payment['vehicle_count'] }} kendaraan</span>
                                                 <span class="font-semibold text-blue-600">
-                                                    Per kendaraan: Rp {{ number_format($payment['per_vehicle'], 0, ',', '.') }}
+                                                    Per kendaraan: Rp {{ number_format($payment['per_vehicle_display'], 0, ',', '.') }}
                                                 </span>
                                             </div>
                                         </div>

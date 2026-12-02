@@ -169,7 +169,6 @@
                             'col-tipe'       => 'Tipe',
                             'col-total'      => 'Total',
                             'col-dibayar'    => 'Dibayar',
-                            'col-sisa'       => 'Sisa',
                             'col-status'     => 'Status',
                             'col-aksi'       => 'Aksi',
                         ] as $colId => $colLabel)
@@ -203,10 +202,17 @@
                             'Partial' => 'bg-yellow-100 text-yellow-700',
                             default   => 'bg-red-100 text-red-700',
                         };
-                        // Total kontrak = dihitung dari penawaran items × durasi per item + PPN
-                        $grandTotal  = $firstItem->_grand_total ?? $items->sum('total_amount');
+                        // ✅ FIX: Total kontrak = sum dari subtotal murni (tanpa PPN/PPH)
+                        // Bukan dari _grand_total atau total_amount yang sudah include PPN
+                        $grandTotal  = $items->sum(fn($s) => $s->_subtotal_amount ?? 0);
+                        
+                        // Fallback: jika _subtotal_amount tidak ada, gunakan _grand_total atau total_amount
+                        if ($grandTotal <= 0) {
+                            $grandTotal = $firstItem->_grand_total ?? $items->sum('total_amount');
+                        }
+                        
                         $grandPaid   = $items->sum('paid_amount');
-                        $grandSisa   = $grandTotal - $grandPaid;
+                        $grandSisa   = max(0, $grandTotal - $grandPaid);  // ✅ Tidak boleh negatif
                         // paidCount = invoice yg sudah ada payment Verified (bukan harus fully paid)
                         $paidCount        = $firstItem->_paid_count ?? $items->filter(fn($s) => strtolower($s->payment_status) === 'paid')->count();
                         // paidPeriodes = total PERIODE yang sudah paid (bisa > paidCount jika multi-periode)
@@ -275,9 +281,9 @@
                                     <thead>
                                         <tr class="bg-gray-50 text-xs text-gray-500 uppercase tracking-wide">
                                             <th class="px-4 py-2 text-left">Invoice</th>
-                                            <th class="px-4 py-2 text-left">Kendaraan</th>
-                                            <th class="px-4 py-2 text-center">Bayar ke</th>
-                                            <th class="px-4 py-2 text-center">Sisa</th>
+                                            <th class="px-4 py-2 text-left">Remark</th>
+                                            <th class="px-4 py-2 text-center hidden">Bayar ke</th>
+                                            <th class="px-4 py-2 text-center hidden">Sisa</th>
                                             <th class="px-4 py-2 text-right">Total</th>
                                             <th class="px-4 py-2 text-right">Dibayar</th>
                                             <th class="px-4 py-2 text-right">Sisa Bayar</th>
@@ -312,21 +318,24 @@
                                                     @endif
                                                 </td>
                                                 <td class="px-4 py-3 text-xs text-gray-600">
-                                                    @if($s->invoice && $s->invoice->kendaraans->isNotEmpty())
-                                                        @foreach($s->invoice->kendaraans as $kdNo => $kd)
-                                                            <div class="flex items-center gap-1">
-                                                                <span class="text-[10px] font-bold text-gray-400 w-4">{{ $kdNo + 1 }}.</span>
-                                                                @if($isPaid)<i class="fa fa-check text-[10px] text-green-500"></i>@endif
-                                                                <span>{{ $kd->merk }} {{ $kd->nopol }}</span>
-                                                            </div>
-                                                        @endforeach
-                                                    @elseif($s->invoice?->kendaraan)
-                                                        <span>{{ $s->invoice->kendaraan->merk }} {{ $s->invoice->kendaraan->nopol }}</span>
+                                                    @php
+                                                        // Ambil remark dari relasi remaks->item_name
+                                                        $remarks = [];
+                                                        if ($s->invoice && $s->invoice->relationLoaded('remaks')) {
+                                                            $remarks = $s->invoice->remaks->pluck('item_name')->filter()->toArray();
+                                                        }
+                                                    @endphp
+                                                    @if(count($remarks) > 0)
+                                                        <div class="text-xs space-y-0.5">
+                                                            @foreach($remarks as $remark)
+                                                                <div>- {{ $remark }}</div>
+                                                            @endforeach
+                                                        </div>
                                                     @else
                                                         <span class="text-gray-400">-</span>
                                                     @endif
                                                 </td>
-                                                <td class="px-4 py-3 text-center">
+                                                <td class="px-4 py-3 text-center hidden">
                                                     @if($s->_paid_count === 0 && !$s->_sudah_bayar)
                                                         <span class="text-xs text-gray-400">-/{{ $s->_total_periode }}</span>
                                                     @elseif($s->_sudah_bayar)
@@ -339,7 +348,7 @@
                                                         </span>
                                                     @endif
                                                 </td>
-                                                <td class="px-4 py-3 text-center">
+                                                <td class="px-4 py-3 text-center hidden">
                                                     @if($s->_sisa_kali <= 0)
                                                         <span class="text-[10px] bg-green-100 text-green-700 px-2 py-0.5 rounded-full font-semibold">Lunas</span>
                                                     @elseif($s->_sisa_kali === 1)
@@ -348,8 +357,19 @@
                                                         <span class="text-[10px] bg-orange-100 text-orange-700 px-2 py-0.5 rounded-full font-semibold">{{ $s->_sisa_kali }}x lagi</span>
                                                     @endif
                                                 </td>
-                                                <td class="px-4 py-3 text-right text-xs font-semibold text-gray-800">Rp {{ number_format($s->total_amount,0,',','.') }}</td>
-                                                <td class="px-4 py-3 text-right text-xs font-semibold text-green-700">Rp {{ number_format($s->paid_amount,0,',','.') }}</td>
+                                                <td class="px-4 py-3 text-right text-xs font-semibold text-gray-800">
+                                                    Rp {{ number_format($s->_subtotal_amount ?? $s->total_amount, 0, ',', '.') }}
+                                                </td>
+                                                <td class="px-4 py-3 text-right">
+                                                    <div class="flex flex-col items-end gap-0.5">
+                                                        <span class="text-xs font-semibold text-green-700">Rp {{ number_format($s->paid_amount,0,',','.') }}</span>
+                                                        @if($s->invoice)
+                                                            <span class="text-[10px] text-gray-500">
+                                                                (PPN {{ number_format($s->invoice->ppn ?? 0, 2) }}%, PPh {{ number_format($s->invoice->pph ?? 0, 2) }}%)
+                                                            </span>
+                                                        @endif
+                                                    </div>
+                                                </td>
                                                 <td class="px-4 py-3 text-right text-xs {{ $sisaColor }}">Rp {{ number_format($s->remaining_amount,0,',','.') }}</td>
 
                                                 {{-- Bukti & Attachment dari payment invoice --}}
@@ -1167,6 +1187,11 @@
                            </a>`
                         : '<span class="text-xs text-gray-400">—</span>';
 
+                    // Format PPN/PPh untuk kolom Dibayar (selalu tampil)
+                    const ppnVal = row.ppn || 0;
+                    const pphVal = row.pph || 0;
+                    const taxInfo = `<span class="text-[10px] text-gray-500">(PPN ${ppnVal.toFixed(2)}%, PPh ${pphVal.toFixed(2)}%)</span>`;
+
                     tbody.innerHTML += `
                         <tr class="border-t border-gray-50 hover:bg-blue-50/30 transition-colors">
                             <td class="px-4 py-3 text-xs font-semibold text-blue-700">${row.invoice_no}</td>
@@ -1174,7 +1199,12 @@
                             <td class="px-4 py-3 text-xs text-gray-600">${row.kendaraan}</td>
                             <td class="px-4 py-3 text-center text-xs font-semibold text-blue-600">${row.pembayaran_ke}</td>
                             <td class="px-4 py-3 text-right text-xs font-semibold text-gray-800">${fmtRp(row.total_amount)}</td>
-                            <td class="px-4 py-3 text-right text-xs font-semibold text-green-700">${fmtRp(row.paid_amount)}</td>
+                            <td class="px-4 py-3 text-right">
+                                <div class="flex flex-col items-end gap-0.5">
+                                    <span class="text-xs font-semibold text-green-700">${fmtRp(row.paid_amount)}</span>
+                                    ${taxInfo}
+                                </div>
+                            </td>
                             <td class="px-4 py-3 text-right text-xs ${sisaColor}">${fmtRp(row.remaining_amount)}</td>
                             <td class="px-4 py-3 text-center">
                                 <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold ${sc}">${row.payment_status}</span>

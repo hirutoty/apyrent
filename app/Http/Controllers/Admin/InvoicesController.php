@@ -243,6 +243,7 @@ class InvoicesController extends Controller
             'penawarans',
             'kontraks',
             'kendaraans',
+            'periodes.remaks',  // ✅ Load periodes dan remaks untuk kolom kendaraan
         ])->latest();
 
         if ($request->search) {
@@ -450,12 +451,17 @@ class InvoicesController extends Controller
             $totalAmount = (float) ($validated['total'] ?? 0);
         }
 
-        // Ambil periode_count dari request jika ada (dikirim frontend saat simpan multi-periode)
-        // Fallback ke 1 jika tidak ada
-        $periodeCount = (int) ($request->input('periode_count') ?? 1);
+        // ✅ FIX: Hitung periode_count dari jumlah periodes yang sudah di-attach ke invoice
+        // Ambil dari request jika ada (backward compatibility), tapi prioritaskan count dari DB
+        $periodeCount = $invoice->periodes()->count();
+        
+        // Fallback: jika belum ada periodes, cek dari request atau default 1
+        if ($periodeCount <= 0) {
+            $periodeCount = (int) ($request->input('periode_count') ?? 1);
+        }
         if ($periodeCount <= 0) $periodeCount = 1;
 
-        InvSummary::firstOrCreate(
+        InvSummary::updateOrCreate(
             ['invoice_id' => $invoice->id],
             [
                 'penawaran_id'     => $invoice->penawaran_id,
@@ -1158,12 +1164,15 @@ class InvoicesController extends Controller
             $totalAmount = (float) $invoice->total;
         }
 
-        // Prioritas: pakai periode_count dari request (dikirim frontend), 
-        // fallback ke jumlah periodes di DB
-        $periodeCount = (int) ($request->input('periode_count') ?? 0);
+        // ✅ FIX: Prioritas count dari DB periodes, bukan dari request
+        // Hitung dari jumlah periodes yang sudah di-attach ke invoice
+        $periodeCount = $invoice->periodes->count();
+        
+        // Fallback: jika belum ada periodes, cek dari request atau default 1
         if ($periodeCount <= 0) {
-            $periodeCount = max(1, $invoice->periodes->count());
+            $periodeCount = (int) ($request->input('periode_count') ?? 1);
         }
+        if ($periodeCount <= 0) $periodeCount = 1;
 
         $summary = \App\Models\InvSummary::where('invoice_id', $id)->first();
         if ($summary) {

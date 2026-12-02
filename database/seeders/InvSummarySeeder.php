@@ -3,42 +3,46 @@
 namespace Database\Seeders;
 
 use Illuminate\Database\Seeder;
-use App\Models\InvSummary;
-use App\Models\Invoice;
-use App\Models\InvoicePayment;
+use Illuminate\Support\Facades\DB;
+use Carbon\Carbon;
 
 class InvSummarySeeder extends Seeder
 {
+    /**
+     * Run the database seeds.
+     */
     public function run(): void
     {
-        $invoices = Invoice::with('kontrak.penawaran')->get();
+        $now = Carbon::now();
 
-        foreach ($invoices as $invoice) {
-            $kontrak   = $invoice->kontrak;
-            $penawaran = $kontrak?->penawaran;
+        // Sample 1: Perusahaan - Partial Payment
+        DB::table('inv_summaries')->insert([
+            'penawaran_id' => null, // Set null jika belum ada data penawaran
+            'kontrak_id' => null,   // Set null jika belum ada data kontrak
+            'invoice_id' => null,   // Set null jika belum ada data invoice
+            'type' => 'perusahaan',
+            'total_amount' => 15000000.00,
+            'paid_amount' => 7500000.00,
+            'remaining_amount' => 7500000.00,
+            'payment_status' => 'partial',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
 
-            // Hitung total yang sudah dibayar dari invoice_payments
-            $paid = InvoicePayment::where('invoice_id', $invoice->id)
-                ->where('status', 'verified')
-                ->sum('amount');
+        // Sample 2: Perorangan - Lunas
+        DB::table('inv_summaries')->insert([
+            'penawaran_id' => null, // Set null jika belum ada data penawaran
+            'kontrak_id' => null,   // Set null jika belum ada data kontrak
+            'invoice_id' => null,   // Set null jika belum ada data invoice
+            'type' => 'perorangan',
+            'total_amount' => 8500000.00,
+            'paid_amount' => 8500000.00,
+            'remaining_amount' => 0.00,
+            'payment_status' => 'lunas',
+            'created_at' => $now->subDays(5),
+            'updated_at' => $now->subDays(2),
+        ]);
 
-            $total     = (float) $invoice->total;
-            $remaining = max(0, $total - $paid);
-
-            $payStatus = $remaining <= 0
-                ? 'lunas'
-                : ($paid > 0 ? 'partial' : 'unpaid');
-
-            InvSummary::create([
-                'penawaran_id'     => $penawaran?->id,
-                'kontrak_id'       => $kontrak?->id,
-                'invoice_id'       => $invoice->id,
-                'type'             => $invoice->type,
-                'total_amount'     => $total,
-                'paid_amount'      => $paid,
-                'remaining_amount' => $remaining,
-                'payment_status'   => $payStatus,
-            ]);
-        }
+        $this->command->info('✓ 2 sample inv_summaries records created successfully!');
     }
 }

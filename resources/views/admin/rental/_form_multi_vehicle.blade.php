@@ -102,7 +102,7 @@
         </div>
     </div>
 
-    {{-- GRAND TOTAL (Hidden untuk bulanan/tahunan) --}}
+    {{-- GRAND TOTAL (Tampil untuk semua tipe rental) --}}
     <div id="ringkasanTotalBookingSection" class="bg-gradient-to-r from-purple-50 to-purple-100 border border-purple-200 rounded-xl p-5 mb-5">
         <h3 class="text-sm font-bold text-gray-800 mb-4 flex items-center gap-2">
             <i class="fa fa-calculator text-purple-600"></i> Ringkasan Total Booking
@@ -776,37 +776,14 @@ function toggleDurasiFields(select) {
     hitungTotalItem(select);
 }
 
-// ✅ NEW: Toggle visibility Ringkasan Total Booking
-// Hide untuk bulanan/tahunan, Show untuk harian
+// ✅ UPDATED: Section Ringkasan Total Booking sekarang selalu tampil untuk semua tipe rental
+// Function ini sekarang tidak melakukan apa-apa (kept for backward compatibility)
 function toggleRingkasanTotalBooking() {
     const section = document.getElementById('ringkasanTotalBookingSection');
     if (!section) return;
     
-    // Check apakah ada kendaraan dengan tipe harian
-    const allItems = document.querySelectorAll('.kendaraan-item');
-    let hasHarian = false;
-    
-    allItems.forEach(item => {
-        const tipeRental = item.querySelector('.tipe-rental');
-        if (tipeRental && tipeRental.value === 'harian') {
-            hasHarian = true;
-        }
-    });
-    
-    // Show section hanya jika ada minimal 1 kendaraan harian
-    if (hasHarian) {
-        section.classList.remove('hidden');
-    } else {
-        section.classList.add('hidden');
-        // Reset PPN & PPH values ketika hidden
-        const ppnInput = document.getElementById('ppn_persen_global');
-        const pphInput = document.getElementById('pph_persen_global');
-        if (ppnInput) ppnInput.value = 0;
-        if (pphInput) pphInput.value = 0;
-        
-        // Update grand total
-        updateGrandTotal();
-    }
+    // Selalu tampilkan section untuk semua tipe rental
+    section.classList.remove('hidden');
 }
 
 // Update harga kendaraan saat pilih kendaraan
