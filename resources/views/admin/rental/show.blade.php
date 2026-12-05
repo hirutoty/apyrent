@@ -600,11 +600,30 @@
                                     <p class="text-xs text-gray-400">Bensin, Tol, Parkir, Uang Makan & Alamat</p>
                                 </div>
                             </div>
-                            <span class="text-xs font-medium px-2 py-1 rounded-full 
-                                {{ $rental->status_sopir === 'lunas' ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700' }}">
-                                <i class="fa {{ $rental->status_sopir === 'lunas' ? 'fa-check-circle' : 'fa-clock' }}"></i> 
-                                {{ ucfirst($rental->status_sopir ?? 'belum') }}
-                            </span>
+                            <div class="flex items-center gap-2">
+                                <span class="text-xs font-medium px-2 py-1 rounded-full 
+                                    {{ $rental->status_sopir === 'lunas' ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700' }}">
+                                    <i class="fa {{ $rental->status_sopir === 'lunas' ? 'fa-check-circle' : 'fa-clock' }}"></i> 
+                                    {{ ucfirst($rental->status_sopir ?? 'belum') }}
+                                </span>
+                                
+                                {{-- Tombol Bayar Sopir (Hanya untuk harian, belum lunas, ada total_biaya_sopir) --}}
+                                @if($rental->tipe_rental === 'harian' && $rental->status_sopir !== 'lunas' && $rental->total_biaya_sopir > 0)
+                                    <button type="button" 
+                                        onclick="openModalBayarSopirRental()"
+                                        class="inline-flex items-center gap-2 px-3 py-1.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-bold rounded-lg shadow-md hover:shadow-lg transition-all">
+                                        <i class="fa fa-money-bill-wave"></i>
+                                        Bayar Sopir
+                                    </button>
+                                @endif
+                                
+                                {{-- Link bukti TF sopir jika sudah lunas --}}
+                                @if($rental->status_sopir === 'lunas' && $rental->bukti_tf_sopir)
+                                    <a href="{{ asset('storage/' . $rental->bukti_tf_sopir) }}" target="_blank" class="text-xs text-blue-600 hover:text-blue-800 underline">
+                                        <i class="fa fa-file"></i> {{ basename($rental->bukti_tf_sopir) }}
+                                    </a>
+                                @endif
+                            </div>
                         </div>
 
                         {{-- DATA SOPIR (READONLY) --}}
@@ -1022,7 +1041,7 @@
                                 </div>
                             @else
                             {{-- RENTAL BULANAN/TAHUNAN: Tampilkan Tombol Laporan Booking --}}
-                            @if($rental->durasi_bulan || $rental->durasi_tahun)
+                            @if(in_array($rental->tipe_rental, ['bulanan', 'tahunan']))
                                 {{-- SEBELUM FORM: TAMPILKAN DATA READONLY TARIF SOPIR & AKOMODASI --}}
                                 @if($rental->tarif_sopir || $rental->akomodasi)
                                     <div class="bg-white border-2 border-green-200 rounded-xl p-5 m-6 mb-4">
@@ -1144,7 +1163,7 @@
                                             Untuk rental bulanan/tahunan, kelola biaya sopir melalui sistem laporan booking.
                                             Klik tombol di bawah untuk menambah dan melihat laporan.
                                         </p>
-                                        <a href="{{ url('/admin/rental/' . $rental->id . '/laporan-booking') }}" 
+                                        <a href="{{ route('rental.laporan-booking', ['rentalId' => $rental->id, 'mode' => 'single']) }}" 
                                            class="inline-flex items-center gap-3 bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white px-8 py-4 rounded-xl text-base font-bold shadow-lg hover:shadow-xl transition-all">
                                             <i class="fa fa-clipboard-list text-xl"></i>
                                             <span>Kelola Laporan Booking</span>
@@ -1658,9 +1677,8 @@
                         $biayaSopirDisplay = 0;
                         if ($rental->status_kunci === 'dengan_sopir') {
                             if ($rental->status_pembookingan === 'include') {
-                                // INCLUDE: Semua 7 komponen masuk ke total
-                                $biayaSopirDisplay = ($rental->tarif_sopir ?? 0) + 
-                                                    ($rental->harga_zona ?? 0) + 
+                                // INCLUDE: 6 komponen (TANPA tarif_sopir, karena dibayar terpisah via TF sopir)
+                                $biayaSopirDisplay = ($rental->harga_zona ?? 0) + 
                                                     ($rental->harga_akomodasi ?? 0) + 
                                                     ($rental->biaya_bensin ?? 0) + 
                                                     ($rental->biaya_toll ?? 0) + 
@@ -3033,6 +3051,131 @@
                 </button>
             </div>
         </div>
+    @endif
+    
+    {{-- ════════════════ MODAL BAYAR SOPIR (RENTAL HARIAN) ════════════════ --}}
+    @if($rental->status_kunci === 'dengan_sopir' && $rental->tipe_rental === 'harian' && $rental->status_sopir !== 'lunas' && $rental->total_biaya_sopir > 0)
+        {{-- Modal Backdrop --}}
+        <div id="modalBayarSopirRental" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden flex items-center justify-center p-4" onclick="if(event.target === this) closeModalBayarSopirRental()">
+            <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto" onclick="event.stopPropagation()">
+                {{-- Modal Header --}}
+                <div class="sticky top-0 bg-gradient-to-r from-blue-600 to-indigo-600 px-6 py-4 border-b border-blue-700 flex items-center justify-between rounded-t-2xl">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 bg-white rounded-full flex items-center justify-center">
+                            <i class="fa fa-money-bill-wave text-blue-600 text-lg"></i>
+                        </div>
+                        <div>
+                            <h3 class="text-lg font-bold text-white">Bayar Sopir</h3>
+                            <p class="text-xs text-blue-100">{{ $rental->kendaraan->merk ?? '-' }} ({{ $rental->kendaraan->nopol ?? '-' }})</p>
+                        </div>
+                    </div>
+                    <button type="button" onclick="closeModalBayarSopirRental()" class="text-white hover:bg-white hover:bg-opacity-20 rounded-lg p-2 transition-all">
+                        <i class="fa fa-times text-xl"></i>
+                    </button>
+                </div>
+
+                {{-- Modal Body --}}
+                <div class="p-6">
+                    <form action="{{ route('rental.bayarSopir', $rental->id) }}" method="POST" enctype="multipart/form-data" class="space-y-5">
+                        @csrf
+
+                        {{-- Info Sopir (Readonly) --}}
+                        @if($rental->sopir)
+                            <div class="bg-gradient-to-r from-blue-50 to-indigo-50 border-2 border-blue-200 rounded-xl p-4">
+                                <p class="text-xs font-bold text-blue-700 mb-3 flex items-center gap-2">
+                                    <i class="fa fa-user-circle text-blue-600"></i>
+                                    Informasi Sopir
+                                </p>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <div class="bg-white rounded-lg px-3 py-2 border border-blue-100">
+                                        <p class="text-xs text-gray-500 mb-0.5">Nama Sopir</p>
+                                        <p class="text-sm font-bold text-gray-800">{{ $rental->sopir->nama }}</p>
+                                    </div>
+                                    <div class="bg-white rounded-lg px-3 py-2 border border-blue-100">
+                                        <p class="text-xs text-gray-500 mb-0.5">Nama Bank</p>
+                                        <p class="text-sm font-bold text-gray-800">{{ $rental->sopir->nama_bank ?? '-' }}</p>
+                                    </div>
+                                    <div class="bg-white rounded-lg px-3 py-2 border border-blue-100 sm:col-span-2">
+                                        <p class="text-xs text-gray-500 mb-0.5">No. Rekening</p>
+                                        <p class="text-sm font-bold text-gray-800">{{ $rental->sopir->no_rekening ?? '-' }}</p>
+                                    </div>
+                                </div>
+                            </div>
+                        @endif
+
+                        {{-- Input TF Sopir (Editable, Default dari total_biaya_sopir) --}}
+                        <div>
+                            <label class="block text-sm font-bold text-gray-700 mb-2">
+                                <i class="fa fa-money-bill-alt text-green-600"></i> Total Transfer Sopir (Rp)
+                                <span class="text-red-500">*</span>
+                            </label>
+                            <div class="relative">
+                                <span class="absolute left-4 top-1/2 -translate-y-1/2 text-sm text-gray-500 font-semibold">Rp</span>
+                                <input type="number" 
+                                    name="tf_sopir" 
+                                    value="{{ $rental->total_biaya_sopir }}" 
+                                    required
+                                    min="0"
+                                    step="1000"
+                                    placeholder="Masukkan nominal transfer"
+                                    class="w-full border-2 border-gray-300 focus:border-green-500 focus:ring-2 focus:ring-green-200 rounded-xl pl-12 pr-4 py-3 text-sm font-bold bg-white transition-all">
+                            </div>
+                            <p class="text-xs text-gray-500 mt-2">
+                                <i class="fa fa-info-circle"></i> Default dari total biaya sopir, bisa diedit sesuai kebutuhan
+                            </p>
+                        </div>
+
+                        {{-- Upload Bukti Transfer (File Upload) --}}
+                        <div>
+                            <label class="block text-sm font-bold text-gray-700 mb-2">
+                                <i class="fa fa-file-upload text-indigo-600"></i> Upload Bukti Transfer
+                                <span class="text-red-500">*</span>
+                            </label>
+                            <input type="file" 
+                                name="bukti_tf_sopir" 
+                                required
+                                accept="image/jpeg,image/jpg,image/png,application/pdf"
+                                class="w-full border-2 border-gray-300 hover:border-indigo-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 rounded-xl px-4 py-3 text-sm bg-white transition-all file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100">
+                            <p class="text-xs text-gray-500 mt-2">
+                                <i class="fa fa-info-circle"></i> Format: JPG, PNG, PDF (Max 5MB)
+                            </p>
+                        </div>
+
+                        {{-- Action Buttons --}}
+                        <div class="flex gap-3 pt-4">
+                            <button type="submit" class="flex-1 inline-flex items-center justify-center gap-2 bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-white text-sm font-bold py-3.5 rounded-xl shadow-lg hover:shadow-xl transition-all">
+                                <i class="fa fa-check-circle text-lg"></i>
+                                Kirim Pembayaran
+                            </button>
+                            <button type="button" onclick="closeModalBayarSopirRental()" class="flex-1 inline-flex items-center justify-center gap-2 bg-gray-500 hover:bg-gray-600 text-white text-sm font-bold py-3.5 rounded-xl shadow-lg hover:shadow-xl transition-all">
+                                <i class="fa fa-times text-lg"></i>
+                                Batal
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        {{-- JavaScript untuk Modal --}}
+        <script>
+            function openModalBayarSopirRental() {
+                document.getElementById('modalBayarSopirRental').classList.remove('hidden');
+                document.body.style.overflow = 'hidden'; // Prevent body scroll
+            }
+
+            function closeModalBayarSopirRental() {
+                document.getElementById('modalBayarSopirRental').classList.add('hidden');
+                document.body.style.overflow = 'auto'; // Restore body scroll
+            }
+
+            // Close modal on ESC key
+            document.addEventListener('keydown', function(e) {
+                if (e.key === 'Escape') {
+                    closeModalBayarSopirRental();
+                }
+            });
+        </script>
     @endif
 @endsection
 

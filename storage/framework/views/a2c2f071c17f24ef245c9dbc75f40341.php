@@ -75,16 +75,7 @@
                             </td>
                             <td class="px-4 py-3">
                                 <p class="text-sm text-gray-800 line-clamp-2"><?php echo e(Str::limit($laporan->jumlah_laporan, 60)); ?></p>
-                                <?php if($laporan->dengan_sopir && $laporan->nama_sopir): ?>
-                                    <span class="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-700">
-                                        <i class="fa fa-user-tie"></i> <?php echo e($laporan->nama_sopir); ?>
-
-                                    </span>
-                                <?php else: ?>
-                                    <span class="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-600">
-                                        <i class="fa fa-times-circle"></i> Lepas Sopir
-                                    </span>
-                                <?php endif; ?>
+                                
                             </td>
                             <td class="px-4 py-3 text-sm font-semibold text-gray-800">
                                 Rp <?php echo e(number_format($laporan->saldo, 0, ',', '.')); ?>
@@ -162,6 +153,7 @@
         <form id="createForm" action="<?php echo e(route('laporan-booking.store')); ?>" method="POST" enctype="multipart/form-data" class="p-6 space-y-4">
             <?php echo csrf_field(); ?>
             <input type="hidden" name="rental_id" value="<?php echo e($rental->id); ?>">
+            <input type="hidden" name="mode" value="<?php echo e($mode); ?>">
             
             
             <div class="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-4">
@@ -176,6 +168,29 @@
                     </div>
                 </div>
             </div>
+
+            
+            <?php if($mode === 'all'): ?>
+            <div>
+                <label class="block text-sm font-bold text-gray-700 mb-2">
+                    <i class="fa fa-car text-blue-500"></i> Pilih Kendaraan <span class="text-red-500">*</span>
+                </label>
+                <select name="kendaraan_id" required
+                        class="w-full border-2 border-gray-200 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-400">
+                    <option value="">-- Pilih Kendaraan --</option>
+                    <?php $__currentLoopData = $rentalsInGroup; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $r): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
+                        <option value="<?php echo e($r->kendaraan_id); ?>" <?php echo e($r->id == $rental->id ? 'selected' : ''); ?>>
+                            <?php echo e(optional($r->kendaraan)->merk ?? 'N/A'); ?> - <?php echo e(optional($r->kendaraan)->nopol ?? 'N/A'); ?>
+
+                        </option>
+                    <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
+                </select>
+                <p class="text-xs text-gray-500 mt-1.5">Pilih kendaraan dari grup booking <?php echo e($rental->no_rental); ?></p>
+            </div>
+            <?php else: ?>
+            
+            <input type="hidden" name="kendaraan_id" value="<?php echo e($rental->kendaraan_id); ?>">
+            <?php endif; ?>
 
             <div>
                 <label class="block text-sm font-bold text-gray-700 mb-2">
@@ -282,8 +297,10 @@
 <script>
 // Data dari PHP (sudah disiapkan di controller untuk menghindari Blade arrow function issue)
 const LAPORAN_DATA = <?php echo json_encode($laporanData ?? [], 15, 512) ?>;
+const MODE = '<?php echo e($mode); ?>'; // Store mode globally
 
 console.log('LAPORAN_DATA:', LAPORAN_DATA); // Debug: cek isi data
+console.log('MODE:', MODE); // Debug: cek mode
 console.log('LAPORAN_DATA keys:', Object.keys(LAPORAN_DATA)); // Debug: cek ID yang ada
 console.log('LAPORAN_DATA first item:', LAPORAN_DATA[Object.keys(LAPORAN_DATA)[0]]); // Debug: cek isi item pertama
 
@@ -421,6 +438,7 @@ function openEditModal(id) {
             <input type="hidden" name="_token" value="${document.querySelector('meta[name="csrf-token"]').content}">
             <input type="hidden" name="_method" value="PUT">
             <input type="hidden" name="rental_id" value="${data.rental_id}">
+            <input type="hidden" name="mode" value="${MODE}">
             
             <div class="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-4">
                 <div class="grid grid-cols-2 gap-3 text-sm">
@@ -532,8 +550,20 @@ function confirmDelete(id) {
             methodInput.name = '_method';
             methodInput.value = 'DELETE';
             
+            const modeInput = document.createElement('input');
+            modeInput.type = 'hidden';
+            modeInput.name = 'mode';
+            modeInput.value = MODE;
+            
+            const rentalInput = document.createElement('input');
+            rentalInput.type = 'hidden';
+            rentalInput.name = 'rental_id';
+            rentalInput.value = RENTAL_DATA.id;
+            
             form.appendChild(csrfInput);
             form.appendChild(methodInput);
+            form.appendChild(modeInput);
+            form.appendChild(rentalInput);
             document.body.appendChild(form);
             form.submit();
         }

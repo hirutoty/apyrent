@@ -67,8 +67,8 @@ class LaporanBookingController extends Controller
             'lampiran' => 'nullable|array',
             'lampiran.*' => 'nullable|file|max:10240', // 10MB max, semua tipe file
         ], [
-            'rental_id.required' => 'No Rental wajib dipilih',
-            'rental_id.exists' => 'No Rental tidak valid',
+            'rental_id.required' => 'Kendaraan wajib dipilih',
+            'rental_id.exists' => 'Kendaraan tidak valid',
             'tanggal.required' => 'Tanggal wajib diisi',
             'tanggal.date' => 'Tanggal tidak valid',
             'jumlah_laporan.required' => 'Jumlah Laporan wajib diisi',
@@ -110,8 +110,12 @@ class LaporanBookingController extends Controller
                 }
             }
 
+            // Get rental dan ambil kendaraan_id dari rental tersebut
+            $selectedRental = \App\Models\Rental::findOrFail($request->rental_id);
+            
             LaporanBooking::create([
                 'rental_id' => $request->rental_id,
+                'kendaraan_id' => $selectedRental->kendaraan_id, // Ambil dari rental yang dipilih
                 'tanggal' => $request->tanggal,
                 'jumlah_laporan' => $request->jumlah_laporan,
                 'saldo' => $request->saldo,
@@ -121,11 +125,60 @@ class LaporanBookingController extends Controller
 
             \Log::info('Data saved to database');
 
+            // ===== AUTO CREATE CASHFLOW ENTRY =====
+            $rental = \App\Models\Rental::with(['kendaraan', 'sopir'])->findOrFail($request->rental_id);
+            
+            // Get current authenticated user
+            $currentUser = auth()->user();
+            
+            // Map role to divisi
+            $divisiMap = [
+                'superadmin' => 'Superadmin',
+                'keuangan' => 'Keuangan',
+                'produksi' => 'Produksi',
+            ];
+            $divisi = $divisiMap[$currentUser->role] ?? 'Keuangan'; // Default ke Keuangan jika role tidak ada di map
+            
+            // Format keterangan: "Operasional Sopir dan Tarif Sopir - [Merk] - [No Rental] - [Nama Sopir]"
+            $keterangan = sprintf(
+                'Operasional Sopir dan Tarif Sopir - %s - %s - %s',
+                $rental->kendaraan->merk ?? 'N/A',
+                $rental->no_rental,
+                $rental->sopir->nama ?? 'Tidak Ada Sopir'
+            );
+            
+            // Create entry in keuangan table
+            \App\Models\Keuangan::create([
+                'reference' => 'LBKG-' . date('YmdHis') . '-' . $request->rental_id,
+                'tanggal' => $request->tanggal,
+                'user_id' => $currentUser->id,
+                'divisi' => $divisi,
+                'keterangan' => $keterangan,
+                'kategori' => 'Pengeluaran',
+                'pemasukan' => 0,
+                'pengeluaran' => $request->pengeluaran,
+                'sumber' => 'manual', // Karena diinput manual oleh user
+            ]);
+            
+            \Log::info('Cashflow entry created', [
+                'keterangan' => $keterangan, 
+                'pengeluaran' => $request->pengeluaran,
+                'user_id' => $currentUser->id,
+                'divisi' => $divisi
+            ]);
+
             DB::commit();
             \Log::info('Transaction committed successfully');
             
-            return redirect()->route('rental.laporan-booking', $request->rental_id)
-                ->with('success', 'Laporan Booking berhasil ditambahkan');
+            // Redirect berdasarkan mode
+            $mode = $request->input('mode', 'single');
+            if ($mode === 'all') {
+                return redirect()->route('rental.laporan-booking-all', $request->rental_id)
+                    ->with('success', 'Laporan Booking berhasil ditambahkan');
+            } else {
+                return redirect()->route('rental.laporan-booking', $request->rental_id)
+                    ->with('success', 'Laporan Booking berhasil ditambahkan');
+            }
         } catch (\Exception $e) {
             DB::rollback();
             \Log::error('Store failed', ['error' => $e->getMessage(), 'trace' => $e->getTraceAsString()]);
@@ -161,6 +214,7 @@ class LaporanBookingController extends Controller
 
         $request->validate([
             'rental_id' => 'required|exists:rentals,id',
+            'kendaraan_id' => 'nullable|exists:kendaraan,id',
             'tanggal' => 'required|date',
             'jumlah_laporan' => 'required|string',
             'dengan_sopir' => 'nullable|boolean',
@@ -213,6 +267,7 @@ class LaporanBookingController extends Controller
 
             $laporanBooking->update([
                 'rental_id' => $request->rental_id,
+                'kendaraan_id' => $request->kendaraan_id,
                 'tanggal' => $request->tanggal,
                 'jumlah_laporan' => $request->jumlah_laporan,
                 'saldo' => $request->saldo,
@@ -221,8 +276,16 @@ class LaporanBookingController extends Controller
             ]);
 
             DB::commit();
-            return redirect()->route('rental.laporan-booking', $laporanBooking->rental_id)
-                ->with('success', 'Laporan Booking berhasil diupdate');
+            
+            // Redirect berdasarkan mode
+            $mode = $request->input('mode', 'single');
+            if ($mode === 'all') {
+                return redirect()->route('rental.laporan-booking-all', $laporanBooking->rental_id)
+                    ->with('success', 'Laporan Booking berhasil diupdate');
+            } else {
+                return redirect()->route('rental.laporan-booking', $laporanBooking->rental_id)
+                    ->with('success', 'Laporan Booking berhasil diupdate');
+            }
         } catch (\Exception $e) {
             DB::rollback();
             return back()->with('error', 'Gagal mengupdate Laporan Booking: ' . $e->getMessage())->withInput();
@@ -232,11 +295,13 @@ class LaporanBookingController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy($id)
+    public function destroy(Request $request, $id)
     {
         DB::beginTransaction();
         try {
             $laporanBooking = LaporanBooking::findOrFail($id);
+            $rentalId = $request->input('rental_id', $laporanBooking->rental_id);
+            $mode = $request->input('mode', 'single');
             
             // Delete files
             if ($laporanBooking->lampiran) {
@@ -251,7 +316,15 @@ class LaporanBookingController extends Controller
             $laporanBooking->delete();
 
             DB::commit();
-            return redirect()->route('laporan-booking.index')->with('success', 'Laporan Booking berhasil dihapus');
+            
+            // Redirect berdasarkan mode
+            if ($mode === 'all') {
+                return redirect()->route('rental.laporan-booking-all', $rentalId)
+                    ->with('success', 'Laporan Booking berhasil dihapus');
+            } else {
+                return redirect()->route('rental.laporan-booking', $rentalId)
+                    ->with('success', 'Laporan Booking berhasil dihapus');
+            }
         } catch (\Exception $e) {
             DB::rollback();
             return back()->with('error', 'Gagal menghapus Laporan Booking: ' . $e->getMessage());

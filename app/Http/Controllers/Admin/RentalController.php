@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use App\Models\Keuangan;
 use App\Models\Bukubesar;
+use App\Models\Sopir;
 use Carbon\Carbon;
 use Illuminate\Validation\Rule;
 use App\Models\Setting;
@@ -1264,13 +1265,13 @@ class RentalController extends Controller
                 'status_pembookingan' => $rental->status_pembookingan,
             ]);
             
-            // Hitung total biaya sopir untuk LAPORAN (SEMUA 7 KOMPONEN)
-            $totalBiayaSopirLaporan = ($request->tarif_sopir ?? 0) + ($request->harga_zona ?? 0) + ($request->harga_akomodasi ?? 0) + ($request->biaya_bensin ?? 0) + ($request->biaya_toll ?? 0) + ($request->biaya_parkir ?? 0) + ($request->uang_makan ?? 0);
+            // Hitung total biaya sopir untuk LAPORAN (6 KOMPONEN - TANPA tarif_sopir)
+            $totalBiayaSopirLaporan = ($request->harga_zona ?? 0) + ($request->harga_akomodasi ?? 0) + ($request->biaya_bensin ?? 0) + ($request->biaya_toll ?? 0) + ($request->biaya_parkir ?? 0) + ($request->uang_makan ?? 0);
             
             \Log::info('🔵 updateBiayaSopir - Calculation Result', [
                 'totalBiayaSopirLaporan' => $totalBiayaSopirLaporan,
                 'breakdown' => [
-                    'tarif_sopir' => ($request->tarif_sopir ?? 0),
+                    'tarif_sopir' => ($request->tarif_sopir ?? 0) . ' (TIDAK DIHITUNG)',
                     'harga_zona' => ($request->harga_zona ?? 0),
                     'harga_akomodasi' => ($request->harga_akomodasi ?? 0),
                     'biaya_bensin' => ($request->biaya_bensin ?? 0),
@@ -1282,7 +1283,7 @@ class RentalController extends Controller
             
             // Hitung yang MASUK ke total biaya rental
             if ($rental->status_pembookingan === 'include') {
-                // INCLUDE: Semua 7 komponen masuk ke total rental
+                // INCLUDE: 6 komponen masuk ke total rental (TANPA tarif_sopir)
                 $biayaSopirMasukTotal = $totalBiayaSopirLaporan;
             } else {
                 // EXCLUDE (atau null/default)
@@ -1339,7 +1340,7 @@ class RentalController extends Controller
                 $message .= 'Total Biaya Sopir: Rp ' . number_format($totalBiayaSopirLaporan, 0, ',', '.') . ' | ';
                 $message .= 'Yang Masuk ke Total Rental: Rp ' . number_format($biayaSopirMasukTotal, 0, ',', '.') . ' (HANYA Zona)';
             } else {
-                $message .= 'Total biaya sopir: Rp ' . number_format($totalBiayaSopirLaporan, 0, ',', '.') . ' (Semua 7 komponen masuk)';
+                $message .= 'Total biaya sopir: Rp ' . number_format($totalBiayaSopirLaporan, 0, ',', '.') . ' (6 komponen: zona, akomodasi, bensin, tol, parkir, makan)';
             }
             
             return back()->with('success', $message);
@@ -1600,23 +1601,42 @@ class RentalController extends Controller
 
     /**
      * Laporan Booking - Index for specific rental
+     * @param int $rentalId
+     * @param string $mode 'single' = per kendaraan (readonly), 'all' = semua kendaraan (bisa pilih)
      */
-    public function laporanBooking($rentalId)
+    public function laporanBooking($rentalId, $mode = 'single')
     {
         $rental = Rental::with(['member', 'kendaraan'])->findOrFail($rentalId);
         
-        // Get laporan bookings for this rental only
-        $laporanBookings = \App\Models\LaporanBooking::where('rental_id', $rentalId)
-            ->latest()
-            ->paginate(20);
+        // Get all rentals with the same no_rental (booking group)
+        $rentalsInGroup = Rental::with('kendaraan')
+            ->where('no_rental', $rental->no_rental)
+            ->get();
         
-        // Prepare data for JavaScript (convert to simple array to avoid Blade arrow function issue)
-        // Use items() to get collection from paginator
+        if ($mode === 'all') {
+            // MODE: Semua Kendaraan - Ambil laporan dari semua rental dalam grup
+            $rentalIdsInGroup = $rentalsInGroup->pluck('id')->toArray();
+            
+            $laporanBookings = \App\Models\LaporanBooking::with(['kendaraan', 'rental'])
+                ->whereIn('rental_id', $rentalIdsInGroup)
+                ->latest()
+                ->paginate(20);
+        } else {
+            // MODE: Per Kendaraan - Hanya ambil laporan untuk rental_id ini
+            $laporanBookings = \App\Models\LaporanBooking::with(['kendaraan', 'rental'])
+                ->where('rental_id', $rentalId)
+                ->latest()
+                ->paginate(20);
+        }
+        
+        // Prepare data for JavaScript
         $laporanData = [];
         foreach ($laporanBookings->items() as $laporan) {
             $laporanData[$laporan->id] = [
                 'id' => $laporan->id,
                 'rental_id' => $laporan->rental_id,
+                'kendaraan_id' => $laporan->kendaraan_id,
+                'kendaraan_nama' => $laporan->kendaraan ? ($laporan->kendaraan->merk . ' - ' . $laporan->kendaraan->nopol) : null,
                 'tanggal' => $laporan->tanggal->format('Y-m-d'),
                 'tanggal_display' => $laporan->tanggal->format('d M Y'),
                 'jumlah_laporan' => $laporan->jumlah_laporan,
@@ -1628,7 +1648,7 @@ class RentalController extends Controller
             ];
         }
 
-        return view('admin.laporan_booking.index', compact('laporanBookings', 'rental', 'laporanData'));
+        return view('admin.laporan_booking.index', compact('laporanBookings', 'rental', 'laporanData', 'rentalsInGroup', 'mode'));
     }
 
     /**
@@ -1637,7 +1657,13 @@ class RentalController extends Controller
     public function laporanBookingCreate($rentalId)
     {
         $rental = Rental::with(['member', 'kendaraan'])->findOrFail($rentalId);
-        return view('admin.laporan_booking.create', compact('rental'));
+        
+        // Get all rentals with the same no_rental (booking group)
+        $rentalsInGroup = Rental::with('kendaraan')
+            ->where('no_rental', $rental->no_rental)
+            ->get();
+        
+        return view('admin.laporan_booking.create', compact('rental', 'rentalsInGroup'));
     }
 
     /*
@@ -2585,5 +2611,118 @@ class RentalController extends Controller
             return redirect()->back()->with('error', 'Gagal update ringkasan biaya: ' . $e->getMessage());
         }
     }
-}
 
+    /**
+     * Bayar Sopir - Create cashflow entry for driver payment
+     * POST /admin/rental/{id}/bayar-sopir
+     */
+    public function bayarSopir(Request $request, $id)
+    {
+        $rental = Rental::with(['kendaraan', 'sopir'])->findOrFail($id);
+
+        // Validasi: hanya untuk rental harian dengan sopir
+        if ($rental->tipe_rental !== 'harian') {
+            return back()->with('error', 'Pembayaran sopir hanya tersedia untuk rental harian');
+        }
+
+        if ($rental->status_kunci !== 'dengan_sopir') {
+            return back()->with('error', 'Rental ini tidak menggunakan sopir');
+        }
+
+        $request->validate([
+            'tf_sopir'          => 'required|numeric|min:0',
+            'bukti_tf_sopir'    => 'required|file|mimes:jpg,jpeg,png,pdf|max:5120',
+        ], [
+            'tf_sopir.required'       => 'Nominal pembayaran sopir wajib diisi',
+            'tf_sopir.numeric'        => 'Nominal harus berupa angka',
+            'tf_sopir.min'            => 'Nominal minimal 0',
+            'bukti_tf_sopir.required' => 'Bukti transfer sopir wajib diupload',
+            'bukti_tf_sopir.file'     => 'Bukti transfer harus berupa file',
+            'bukti_tf_sopir.mimes'    => 'Format file harus: jpg, jpeg, png, pdf',
+            'bukti_tf_sopir.max'      => 'Ukuran file maksimal 5MB',
+        ]);
+
+        DB::beginTransaction();
+        try {
+            // Upload bukti transfer ke storage/app/public/bukti_pembayaran
+            $buktPath = null;
+            if ($request->hasFile('bukti_tf_sopir')) {
+                $file = $request->file('bukti_tf_sopir');
+                $filename = time() . '_tf_sopir_' . $file->getClientOriginalName();
+                $buktPath = $file->storeAs('bukti_pembayaran', $filename, 'public');
+            }
+
+            // Update rental - set status_sopir jadi 'lunas' otomatis
+            $rental->tf_sopir = $request->tf_sopir;
+            $rental->bukti_tf_sopir = $buktPath;
+            $rental->status_sopir = 'lunas'; // ✅ AUTO SET ke LUNAS saat simpan (di rentals)
+            $rental->save();
+
+            // ✅ UPDATE status_bayar di tabel sopirs juga
+            if ($rental->sopir_id) {
+                $sopir = Sopir::find($rental->sopir_id);
+                if ($sopir) {
+                    $sopir->status_bayar = 'lunas'; // ✅ Kolom di tabel sopirs = status_bayar
+                    $sopir->save();
+                }
+            }
+
+            // ✅ Create cashflow entry ke tabel Keuangan
+            $kodeJurnal = 'TFSPR-' . $rental->id . '-' . time();
+            
+            // Format keterangan: "Operasional Sopir dan Tarif Sopir - GrandMax (AD 1192 BV) - No rental 098030303 - Sopir Agung Wijaya"
+            $merkKendaraan = $rental->kendaraan->merk ?? 'Unknown';
+            $nopol = $rental->kendaraan->nopol ?? '-';
+            $noRental = $rental->no_rental;
+            $namaSopir = $rental->sopir->nama ?? 'Tidak Ada Sopir';
+            
+            $keterangan = sprintf(
+                'Operasional Sopir dan Tarif Sopir - %s (%s) - No rental %s - Sopir %s',
+                $merkKendaraan,
+                $nopol,
+                $noRental,
+                $namaSopir
+            );
+            
+            // Get last saldo
+            $lastSaldo = (float) DB::table('keuangans')
+                ->lockForUpdate()
+                ->orderBy('id', 'desc')
+                ->value('saldo') ?? 0;
+            
+            // Create cashflow entry (PENGELUARAN)
+            Keuangan::create([
+                'tanggal'     => now()->toDateString(),
+                'reference'   => $kodeJurnal,
+                'user_id'     => auth()->id(),
+                'divisi'      => 'Keuangan',
+                'kategori'    => 'Pengeluaran',
+                'metode'      => 'Transfer',
+                'keterangan'  => $keterangan,
+                'pemasukan'   => 0,
+                'pengeluaran' => $request->tf_sopir,
+                'saldo'       => $lastSaldo - $request->tf_sopir,
+                'sumber'      => 'auto',
+                // 'lampiran' => $buktPath, // ✅ REMOVED: bukti sudah disimpan di rentals.bukti_tf_sopir
+            ]);
+            
+            // ✅ REMOVED: Buku Besar entry - kolom kategori ENUM terbatas
+            // Data pembayaran sopir sudah tercatat di:
+            // 1. rentals (tf_sopir, bukti_tf_sopir, status_sopir)
+            // 2. keuangans (cashflow pengeluaran dengan kategori 'Pengeluaran')
+
+            DB::commit();
+            
+            return back()->with('success', 
+                'Pembayaran sopir berhasil dicatat! ' .
+                'Rp ' . number_format($request->tf_sopir, 0, ',', '.') .
+                ' telah masuk ke cashflow pengeluaran.'
+            );
+
+        } catch (\Exception $e) {
+            DB::rollback();
+            \Log::error('❌ Bayar Sopir Error: ' . $e->getMessage());
+            return back()->with('error', 'Gagal menyimpan pembayaran sopir: ' . $e->getMessage());
+        }
+    }
+}

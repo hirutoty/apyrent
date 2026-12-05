@@ -493,7 +493,7 @@
                     </div>
 
                     <div class="mt-5 text-right">
-                        <label class="font-semibold">Total</label>
+                        <label class="font-semibold">Grand Total</label>
                         <input id="grandTotal" readonly class="border rounded-lg p-2 text-right font-bold w-64"
                             value="0">
                     </div>
@@ -667,7 +667,7 @@
                     </table>
 
                     <div class="mt-5 text-right">
-                        <label class="font-semibold">Total</label>
+                        <label class="font-semibold">Grand Total</label>
                         <input id="editGrandTotal" readonly class="border rounded-lg p-2 w-64 text-right font-bold">
                     </div>
 
@@ -750,6 +750,8 @@
 
                 <hr class="my-6">
 
+                
+                <div class="hidden">
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                         <label class="text-sm font-medium text-gray-500">Customer</label>
@@ -807,6 +809,8 @@
                 </div>
 
                 <hr class="my-6">
+                </div>
+                
 
                 <h4 class="font-bold mb-3">Kendaraan</h4>
 
@@ -828,7 +832,7 @@
                 </div>
 
                 <div class="mt-5 text-right">
-                    <label class="font-semibold">Total</label>
+                    <label class="font-semibold">Grand Total</label>
                     <input id="showGrandTotal" readonly class="border rounded-lg p-2 w-64 text-right font-bold bg-gray-50"
                         value="0">
                 </div>
@@ -1377,11 +1381,16 @@
             });
 
             function hitungTotal() {
-                let total = 0;
+                let grandTotal = 0;
                 document.querySelectorAll('#itemContainer tr').forEach(row => {
-                    total += Number(row.querySelector('.price')?.value ?? 0);
+                    const qty = Number(row.querySelector('.qty')?.value ?? 1);
+                    const price = Number(row.querySelector('.price')?.value ?? 0);
+                    const durasi = Number(row.querySelector('.durasi')?.value ?? 1);
+                    
+                    // Grand Total = qty × price × durasi
+                    grandTotal += (qty * price * durasi);
                 });
-                document.getElementById('grandTotal').value = total.toLocaleString('id-ID');
+                document.getElementById('grandTotal').value = grandTotal.toLocaleString('id-ID');
             }
 
             tambahBaris();
@@ -1565,11 +1574,16 @@
             });
 
             function hitungEditTotal() {
-                let total = 0;
+                let grandTotal = 0;
                 document.querySelectorAll('#editItemContainer tr').forEach(row => {
-                    total += Number(row.querySelector('.price')?.value ?? 0);
+                    const qty = Number(row.querySelector('.qty')?.value ?? 1);
+                    const price = Number(row.querySelector('.price')?.value ?? 0);
+                    const durasi = Number(row.querySelector('.durasi')?.value ?? 1);
+                    
+                    // Grand Total = qty × price × durasi
+                    grandTotal += (qty * price * durasi);
                 });
-                document.getElementById('editGrandTotal').value = total.toLocaleString('id-ID');
+                document.getElementById('editGrandTotal').value = grandTotal.toLocaleString('id-ID');
             }
 
             // ---- MODAL SHOW ----
@@ -1688,7 +1702,10 @@
                 }
 
                 items.forEach(item => {
-                    const subtotal = Number(item.qty ?? 0) * Number(item.price ?? 0);
+                    const qty = Number(item.qty ?? 1);
+                    const price = Number(item.price ?? 0);
+                    const durasi = Number(item.durasi ?? 1);
+                    const subtotal = qty * price * durasi; // Grand Total = qty × price × durasi
                     total += subtotal;
 
                     showItemContainer.innerHTML += `

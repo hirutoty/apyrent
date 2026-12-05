@@ -83,6 +83,9 @@ class Rental extends Model
         'total_biaya_sopir',
         'tarif_sopir',
         'lampiran_sopir',
+        'tf_sopir',
+        'bukti_tf_sopir',
+        'harga_akomodasi',
     ];
 
     /*

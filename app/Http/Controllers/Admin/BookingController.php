@@ -43,9 +43,8 @@ class BookingController extends Controller
             if ($rental->status_kunci === 'dengan_sopir') {
                 // Hitung biaya sopir berdasarkan status_pembookingan
                 if ($rental->status_pembookingan === 'include') {
-                    // INCLUDE: Semua 7 komponen masuk
-                    $biayaSopir = ($rental->tarif_sopir ?? 0) + 
-                                  ($rental->harga_zona ?? 0) + 
+                    // INCLUDE: 6 komponen (TANPA tarif_sopir)
+                    $biayaSopir = ($rental->harga_zona ?? 0) + 
                                   ($rental->harga_akomodasi ?? 0) + 
                                   ($rental->biaya_bensin ?? 0) + 
                                   ($rental->biaya_toll ?? 0) + 

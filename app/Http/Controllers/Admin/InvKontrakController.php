@@ -42,7 +42,7 @@ class InvKontrakController extends Controller
 
         // Optimize with selective eager loading - only load what's needed for table display
         $query = InvKontrak::with([
-                'penawaran:id,no_penawaran,customer_name,total',
+                'penawaran:id,no_penawaran,customer_name,total,grand_total',
                 'penawaran.items:id,penawaran_id,kendaraan_id,qty',
                 'penawaran.items.kendaraan:id,merk,nopol,status_kendaraan'
             ])
@@ -175,6 +175,7 @@ class InvKontrakController extends Controller
             'jenis_pelanggan'=> $penawaran->jenis_pelanggan,
             'alamat'         => $penawaran->alamat,
             'total'          => $penawaran->total,
+            'grand_total'    => $penawaran->grand_total,
             'periode'        => $penawaran->periode,
             'items'          => $items,
         ]);
@@ -392,8 +393,9 @@ class InvKontrakController extends Controller
     {
         $kontrak = InvKontrak::with('penawaran.items.kendaraan')->findOrFail($id);
 
-        if (!in_array($kontrak->status, ['pending', 'approved'])) {
-            return back()->with('error', 'Kontrak dengan status ini tidak dapat di-approve.');
+        // Validasi: hanya kontrak dengan status 'pending' yang bisa di-approve
+        if ($kontrak->status !== 'pending') {
+            return back()->with('error', 'Hanya kontrak dengan status Pending yang dapat di-approve.');
         }
 
         $request->validate([
@@ -426,22 +428,15 @@ class InvKontrakController extends Controller
         }
 
         DB::transaction(function () use ($kontrak, $filename, $attachmentData) {
-            // Update file & status kontrak
+            // Update file & status kontrak menjadi active
             $updateData = [
                 'file_kontrak' => 'uploads/kontrak/' . $filename,
-                'status'       => 'approved',
+                'status'       => 'active', // Langsung active setelah upload TTD
             ];
             if (!empty($attachmentData)) {
                 $updateData['file_attachments'] = json_encode($attachmentData);
             }
             $kontrak->update($updateData);
-
-            // ✅ REMOVED: Auto-create Rental logic
-            // Rental sudah di-create saat approve penawaran
-            // Kontrak hanya untuk dokumen kontrak saja
-            
-            // Update status kontrak menjadi active
-            $kontrak->update(['status' => 'active']);
             
             // Log untuk tracking
             \Log::info('Kontrak Approved', [
