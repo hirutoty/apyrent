@@ -88,8 +88,9 @@ class InvoicePeriodeController extends Controller
             $periodeAkhir = $currentStart->copy()->addMonth()->subDay(); // Full 1 bulan minus 1 hari
             
             $periode = $invoice->periodes()->create([
-                'periode_awal' => $periodeAwal->toDateString(),
-                'periode_akhir' => $periodeAkhir->toDateString(),
+                'start_date' => $periodeAwal->toDateString(),      // ✅ Changed
+                'end_date' => $periodeAkhir->toDateString(),       // ✅ Changed
+                'status' => 'active',                              // ✅ Added
             ]);
             
             // Auto-create remaks untuk setiap kendaraan di invoice
@@ -97,9 +98,11 @@ class InvoicePeriodeController extends Controller
             foreach ($kendaraans as $kendaraan) {
                 $periode->remaks()->create([
                     'invoice_id' => $invoice->id,
-                    'remaks' => ($kendaraan->merk ?? 'Kendaraan') . ' ' . ($kendaraan->nopol ?? ''),
+                    'item_name' => ($kendaraan->merk ?? 'Kendaraan') . ' ' . ($kendaraan->nopol ?? ''),  // ✅ Changed
+                    'description' => 'Sewa kendaraan periode ' . ($i + 1),                                // ✅ Added
                     'qty' => 1,
                     'price' => $rental->biaya_perkendaraan ?? 0,
+                    'subtotal' => $rental->biaya_perkendaraan ?? 0,                                       // ✅ Added
                 ]);
             }
             
@@ -118,7 +121,7 @@ class InvoicePeriodeController extends Controller
     /** GET /admin/invoices/{invoice}/periodes — list semua periode */
     public function index(Invoice $invoice)
     {
-        $periodes = $invoice->periodes()->with('remaks')->orderBy('periode_awal')->get();
+        $periodes = $invoice->periodes()->with('remaks')->orderBy('start_date')->get();  // ✅ Changed from 'periode_awal' to 'start_date'
         return response()->json($periodes);
     }
 
@@ -126,13 +129,15 @@ class InvoicePeriodeController extends Controller
     public function store(Request $request, Invoice $invoice)
     {
         $validated = $request->validate([
-            'periode_awal'  => 'nullable|date',
-            'periode_akhir' => 'nullable|date',
+            'start_date'    => 'nullable|date',
+            'end_date'      => 'nullable|date',
+            'periode_name'  => 'nullable|string|max:255',  // ✅ Add periode_name validation
         ]);
 
         // Fallback ke hari ini jika tanggal tidak dikirim
-        $validated['periode_awal']  = $validated['periode_awal']  ?? now()->toDateString();
-        $validated['periode_akhir'] = $validated['periode_akhir'] ?? $validated['periode_awal'];
+        $validated['start_date']  = $validated['start_date']  ?? now()->toDateString();
+        $validated['end_date'] = $validated['end_date'] ?? $validated['start_date'];
+        $validated['status'] = 'active';
 
         $periode = $invoice->periodes()->create($validated);
 
@@ -148,8 +153,9 @@ class InvoicePeriodeController extends Controller
         abort_unless($periode->invoice_id === $invoice->id, 403);
 
         $validated = $request->validate([
-            'periode_awal'  => 'required|date',
-            'periode_akhir' => 'nullable|date|after_or_equal:periode_awal',
+            'start_date'    => 'required|date',
+            'end_date'      => 'nullable|date|after_or_equal:start_date',
+            'periode_name'  => 'nullable|string|max:255',  // ✅ Add periode_name validation
         ]);
 
         $periode->update($validated);
@@ -182,17 +188,28 @@ class InvoicePeriodeController extends Controller
         abort_unless($periode->invoice_id === $invoice->id, 403);
 
         $validated = $request->validate([
-            'remaks' => 'nullable|string|max:500',
+            'remaks' => 'nullable|string|max:500',    // Keep for backward compatibility
+            'item_name' => 'nullable|string|max:500', // ✅ New field
+            'description' => 'nullable|string',        // ✅ New field
             'qty'    => 'required|numeric|min:0',
             'price'  => 'required|numeric|min:0',
         ]);
 
-        // Fallback label jika remaks kosong
-        $validated['remaks'] = $validated['remaks'] ?: 'Item';
+        // ✅ Support both old (remaks) and new (item_name) field
+        $itemName = $validated['item_name'] ?? $validated['remaks'] ?? 'Item';
+        $description = $validated['description'] ?? null;
+        $qty = $validated['qty'];
+        $price = $validated['price'];
+        $subtotal = $qty * $price;
 
-        $remak = $periode->remaks()->create(array_merge($validated, [
+        $remak = $periode->remaks()->create([
             'invoice_id' => $invoice->id,
-        ]));
+            'item_name' => $itemName,         // ✅ Changed
+            'description' => $description,     // ✅ Added
+            'qty' => $qty,
+            'price' => $price,
+            'subtotal' => $subtotal,          // ✅ Added
+        ]);
 
         return response()->json([
             'message' => 'Remaks berhasil ditambahkan.',
@@ -207,12 +224,27 @@ class InvoicePeriodeController extends Controller
         abort_unless($periode->invoice_id === $invoice->id, 403);
 
         $validated = $request->validate([
-            'remaks' => 'required|string|max:500',
+            'remaks' => 'nullable|string|max:500',    // Keep for backward compatibility
+            'item_name' => 'nullable|string|max:500', // ✅ New field
+            'description' => 'nullable|string',        // ✅ New field
             'qty'    => 'required|numeric|min:0',
             'price'  => 'required|numeric|min:0',
         ]);
 
-        $remak->update($validated);
+        // ✅ Support both old (remaks) and new (item_name) field
+        $itemName = $validated['item_name'] ?? $validated['remaks'] ?? $remak->item_name;
+        $description = $validated['description'] ?? $remak->description;
+        $qty = $validated['qty'];
+        $price = $validated['price'];
+        $subtotal = $qty * $price;
+
+        $remak->update([
+            'item_name' => $itemName,          // ✅ Changed
+            'description' => $description,      // ✅ Added
+            'qty' => $qty,
+            'price' => $price,
+            'subtotal' => $subtotal,           // ✅ Added
+        ]);
 
         return response()->json([
             'message' => 'Remaks berhasil diperbarui.',

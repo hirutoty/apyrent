@@ -83,6 +83,9 @@ class Rental extends Model
         'total_biaya_sopir',
         'tarif_sopir',
         'lampiran_sopir',
+        'tf_sopir',
+        'bukti_tf_sopir',
+        'harga_akomodasi',
     ];
 
     /*
@@ -372,7 +375,7 @@ class Rental extends Model
             $totalPaid = $invoice->payments->where('status', 'Verified')->sum('amount');
             if ($totalPaid > 0) {
                 // Ambil periode PERTAMA dari invoice ini (periode awal)
-                $firstPeriode = $invoice->periodes()->orderBy('periode_awal')->first();
+                $firstPeriode = $invoice->periodes()->orderBy('start_date')->first();
                 
                 $vehicleCount = 0;
                 if ($firstPeriode) {
@@ -388,12 +391,26 @@ class Rental extends Model
                     $vehicleCount = $invoice->kendaraans->count();
                 }
                 
-                // Payment untuk kendaraan ini = biaya_perkendaraan dari rental ini
-                $paymentForThisVehicle = $this->biaya_perkendaraan ?? 0;
+                // ✅ FIX: Payment untuk kendaraan ini = biaya_perkendaraan dari rental ini
+                // Hitung subtotal (untuk pengurangan sisa tagihan) dan grand total (untuk display)
+                $subtotalForThisVehicle = $this->biaya_perkendaraan ?? 0;
+                
+                // Hitung proporsi PPN/PPH untuk kendaraan ini berdasarkan invoice
+                $invoiceSubtotal = $invoice->getSubtotalForRental();
+                $invoiceGrandTotal = $invoice->computeTotal();
+                
+                // Grand total = subtotal + proporsi PPN (tapi PPH tidak dikurangi di sini)
+                $ppnPercentage = $invoiceGrandTotal > 0 && $invoiceSubtotal > 0 
+                    ? ($invoiceGrandTotal / $invoiceSubtotal) 
+                    : 1;
+                
+                $grandTotalForThisVehicle = round($subtotalForThisVehicle * $ppnPercentage);
                 
                 $summary[] = [
                     'invoice_no' => $invoice->invoice_no ?? 'N/A',
-                    'total_paid' => $paymentForThisVehicle, // Biaya per kendaraan dari rental
+                    'total_paid' => $subtotalForThisVehicle, // ✅ Subtotal untuk pengurangan sisa tagihan
+                    'grand_total_paid' => $grandTotalForThisVehicle, // ✅ Grand total untuk display
+                    'per_vehicle_display' => $grandTotalForThisVehicle, // ✅ Per vehicle untuk display
                     'grand_total_invoice' => $totalPaid, // Total payment invoice (untuk info)
                     'vehicle_count' => $vehicleCount, // Jumlah kendaraan dari remaks qty periode pertama
                     'vehicle_name' => $this->kendaraan->merk ?? 'N/A',

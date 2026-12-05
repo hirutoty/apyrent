@@ -410,26 +410,48 @@
                 </select>
             </div>
 
-            {{-- Preview Kendaraan & Durasi (hidden awalnya) --}}
-            <div id="preview_penawaran" class="hidden">
-                <div class="rounded-xl border border-blue-200 bg-blue-50/50 p-4 space-y-3">
-                    <p class="text-xs font-semibold text-blue-700 uppercase tracking-wide flex items-center gap-2">
-                        <i class="fa fa-car"></i> Data Kendaraan dari Penawaran
-                    </p>
-                    <div id="preview_kendaraan_list" class="space-y-2"></div>
-
-                    <div class="pt-2 border-t border-blue-200">
-                        <p class="text-xs font-semibold text-blue-700 uppercase tracking-wide mb-2">
-                            <i class="fa fa-clock"></i> Durasi Sewa per Kendaraan
-                        </p>
-                        <div id="preview_durasi_list" class="space-y-2"></div>
-                        <input type="hidden" name="durasi_value" id="hidden_durasi_value">
-                        <input type="hidden" name="durasi_satuan" id="hidden_durasi_satuan">
+            {{-- Preview Info Penawaran (muncul setelah pilih penawaran) --}}
+            <div id="preview_penawaran" class="hidden mt-4 p-4 bg-gradient-to-br from-blue-50 to-indigo-50 border border-blue-200 rounded-xl">
+                {{-- Hidden inputs untuk durasi kontrak --}}
+                <input type="hidden" id="hidden_durasi_value" name="durasi_value" value="">
+                <input type="hidden" id="hidden_durasi_satuan" name="durasi_satuan" value="">
+                
+                <div class="space-y-3">
+                    {{-- Header --}}
+                    <div class="flex items-center gap-2 pb-2 border-b border-blue-200">
+                        <div class="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center">
+                            <i class="fa fa-file-invoice text-white text-sm"></i>
+                        </div>
+                        <div>
+                            <p class="text-sm font-bold text-blue-900">Detail Penawaran</p>
+                            <p class="text-xs text-blue-600">Informasi kendaraan & durasi rental</p>
+                        </div>
                     </div>
 
-                    <div class="pt-2 border-t border-blue-200">
-                        <p class="text-xs font-semibold text-gray-500 mb-1">Total Nilai Penawaran</p>
-                        <p class="text-sm font-bold text-green-700" id="preview_total">-</p>
+                    {{-- Durasi List --}}
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-700 mb-1.5">
+                            <i class="fa fa-clock text-blue-600"></i> Durasi Rental
+                        </label>
+                        <div id="preview_durasi_list" class="space-y-1.5">
+                            <!-- Diisi via JavaScript -->
+                        </div>
+                    </div>
+
+                    {{-- Kendaraan List --}}
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-700 mb-1.5">
+                            <i class="fa fa-car text-blue-600"></i> Daftar Kendaraan
+                        </label>
+                        <div id="preview_kendaraan_list" class="space-y-1.5 max-h-48 overflow-y-auto">
+                            <!-- Diisi via JavaScript -->
+                        </div>
+                    </div>
+
+                    {{-- Grand Total --}}
+                    <div class="pt-3 border-t border-blue-200 flex items-center justify-between">
+                        <span class="text-sm font-bold text-gray-700">Grand Total</span>
+                        <span id="preview_total" class="text-lg font-bold text-blue-700">Rp 0</span>
                     </div>
                 </div>
             </div>
@@ -700,7 +722,7 @@
      MODAL: EDIT KONTRAK (2 Tab)
 ═══════════════════════════════════════════════════ --}}
 <div id="modalEdit" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50 overflow-auto">
-    <div class="bg-white w-full max-w-2xl rounded-2xl shadow-xl max-h-[95vh] overflow-y-auto mx-4 my-6">
+    <div class="bg-white w-full max -w-2xl rounded-2xl shadow-xl max-h-[95vh] overflow-y-auto mx-4 my-6">
 
         {{-- Header --}}
         <div class="flex items-center justify-between px-6 py-4 border-b border-gray-100">
@@ -726,23 +748,11 @@
             {{-- ── TAB 1: Data Kontrak ── --}}
             <div id="editTab1" class="px-6 py-5 space-y-4">
 
-                {{-- No Kontrak --}}
-                <div>
-                    <label class="block text-xs font-semibold text-gray-600 mb-1.5">No Kontrak</label>
-                    <input type="text" name="no_kontrak" id="edit_no_kontrak"
-                        class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-400" required>
-                </div>
+                {{-- No Kontrak (hidden - tidak bisa diubah) --}}
+                <input type="hidden" name="no_kontrak" id="edit_no_kontrak">
 
-                {{-- Penawaran --}}
-                <div>
-                    <label class="block text-xs font-semibold text-gray-600 mb-1.5">Penawaran</label>
-                    <select name="penawaran_id" id="edit_penawaran_id"
-                        class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-400" required>
-                        @foreach ($penawarans as $p)
-                        <option value="{{ $p->id }}">{{ $p->no_penawaran }} – {{ $p->customer_name ?? $p->kepada }}</option>
-                        @endforeach
-                    </select>
-                </div>
+                {{-- Penawaran (hidden - tidak bisa diubah) --}}
+                <input type="hidden" name="penawaran_id" id="edit_penawaran_id">
 
                 {{-- Tanggal --}}
                 <div class="grid grid-cols-2 gap-3">
@@ -942,6 +952,14 @@
                 </div>
             </div>
 
+            {{-- Grand Total dari Penawaran --}}
+            <div class="border-t border-gray-100 pt-4">
+                <div class="flex items-center justify-between">
+                    <p class="text-xs font-semibold text-gray-500 uppercase tracking-wide">Grand Total Penawaran</p>
+                    <p id="d_grand_total" class="text-lg font-bold text-blue-700">-</p>
+                </div>
+            </div>
+
             {{-- Kendaraan --}}
             <div class="border-t border-gray-100 pt-4">
                 <p class="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Kendaraan</p>
@@ -1078,9 +1096,23 @@
         document.getElementById('hidden_durasi_value').value = maxVal;
         document.getElementById('hidden_durasi_satuan').value = maxSat;
 
-        // Total
-        const total = data.total ? 'Rp ' + parseFloat(data.total).toLocaleString('id-ID', {minimumFractionDigits:0}) : '-';
-        document.getElementById('preview_total').textContent = total;
+        // Grand Total (qty × price × durasi)
+        let grandTotalValue = parseFloat(data.grand_total) || 0;
+        
+        // Fallback: jika grand_total kosong/null, hitung manual dari items
+        if (!grandTotalValue && items.length > 0) {
+            grandTotalValue = items.reduce((sum, item) => {
+                const qty = parseInt(item.qty) || 1;
+                const price = parseFloat(item.price) || 0;
+                const durasi = parseInt(item.durasi) || parseInt(data.periode) || 1;
+                return sum + (qty * price * durasi);
+            }, 0);
+        }
+        
+        const grandTotal = grandTotalValue > 0 
+            ? 'Rp ' + grandTotalValue.toLocaleString('id-ID', {minimumFractionDigits:0}) 
+            : 'Rp 0';
+        document.getElementById('preview_total').textContent = grandTotal;
 
         // Daftar kendaraan
         const listEl = document.getElementById('preview_kendaraan_list');
@@ -1628,6 +1660,14 @@
         document.getElementById('d_durasi').textContent       = data.durasi_value ? `${data.durasi_value} ${data.durasi_satuan}` : '-';
         document.getElementById('d_tgl_mulai').textContent    = fmt(data.tanggal_kontrak);
         document.getElementById('d_tgl_selesai').textContent  = fmt(data.tanggal_selesai);
+
+        // Grand Total dari Penawaran
+        const grandTotal = data.penawaran?.grand_total;
+        if (grandTotal && parseFloat(grandTotal) > 0) {
+            document.getElementById('d_grand_total').textContent = 'Rp ' + parseFloat(grandTotal).toLocaleString('id-ID', {minimumFractionDigits: 0});
+        } else {
+            document.getElementById('d_grand_total').textContent = '-';
+        }
 
         // Status badge
         const statusColors = {

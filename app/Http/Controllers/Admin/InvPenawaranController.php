@@ -186,11 +186,16 @@ class InvPenawaranController
         ]);
 
         $total = 0;
+        $grandTotal = 0;
         foreach ($request->price as $i => $price) {
-            $total += ($request->qty[$i] * $price);
+            $qty = $request->qty[$i];
+            $durasi = $request->durasi[$i] ?? 1; // default 1 jika tidak ada durasi
+            
+            $total += ($qty * $price);
+            $grandTotal += ($qty * $price * $durasi);
         }
 
-        DB::transaction(function () use ($request, $total, $noPenawaran) {
+        DB::transaction(function () use ($request, $total, $grandTotal, $noPenawaran) {
 
             // Customer akan dilengkapi saat approve kontrak
             if ($request->customer_name) {
@@ -234,6 +239,7 @@ class InvPenawaranController
                 'direktur'          => null,
                 'name_direktur'     => null,
                 'total'             => $total,
+                'grand_total'       => $grandTotal, // ✅ price × qty × durasi
                 'ketentuan'         => $this->parseKetentuan($request),
             ]);
 
@@ -398,11 +404,16 @@ class InvPenawaranController
         ]);
 
         $total = 0;
+        $grandTotal = 0;
         foreach ($request->price as $i => $price) {
-            $total += ($request->qty[$i] * $price);
+            $qty = $request->qty[$i];
+            $durasi = $request->durasi[$i] ?? 1; // default 1 jika tidak ada durasi
+            
+            $total += ($qty * $price);
+            $grandTotal += ($qty * $price * $durasi);
         }
 
-        DB::transaction(function () use ($request, $id, $total) {
+        DB::transaction(function () use ($request, $id, $total, $grandTotal) {
 
             $penawaran = InvPenawaran::findOrFail($id);
 
@@ -424,6 +435,7 @@ class InvPenawaranController
                 'staff'             => $request->staff,
                 'name_staff'        => $request->name_staff,
                 'total'             => $total,
+                'grand_total'       => $grandTotal, // ✅ price × qty × durasi
                 'ketentuan'         => $this->parseKetentuan($request),
             ]);
 

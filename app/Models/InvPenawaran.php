@@ -39,6 +39,7 @@ class InvPenawaran extends Model
 
         'status',
         'total',
+        'grand_total',  // price × qty × durasi
         'file_penawaran',
         'file_persyaratan',
         'ketentuan',

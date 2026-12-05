@@ -48,6 +48,7 @@ class SummaryController extends Controller
                 'invoice.payments',
                 'invoice.kendaraans',
                 'invoice.kendaraan',
+                'invoice.remaks',
             ])
             ->latest()
             ->get();
@@ -148,6 +149,12 @@ class SummaryController extends Controller
                 $bayarDari   = $idx + 1;
                 $bayarSampai = min($idx + $jumlahPeriodeInvoice, $totalPeriode);
 
+                // ✅ FIX: Tambahkan subtotal_amount (nilai murni tanpa PPN/PPH) untuk display di kolom Total
+                $subtotalAmount = 0.0;
+                if ($s->invoice) {
+                    $subtotalAmount = $s->invoice->getSubtotalForRental();
+                }
+
                 $s->_pembayaran_ke  = $bayarDari === $bayarSampai
                     ? (string) $bayarDari
                     : "{$bayarDari}–{$bayarSampai}";
@@ -158,6 +165,7 @@ class SummaryController extends Controller
                 $s->_paid_count     = $paidInvoiceCount;
                 $s->_paid_periodes  = $paidPeriodes;   // total periode yg sudah paid
                 $s->_grand_total    = $grandTotalKontrak;
+                $s->_subtotal_amount = $subtotalAmount;  // ✅ Subtotal murni tanpa PPN/PPH
                 return $s;
             });
         });
@@ -359,6 +367,7 @@ class SummaryController extends Controller
             'invoice.payments',
             'invoice.kendaraans',
             'invoice.periodes',
+            'invoice.remaks',
         ])
         ->where('kontrak_id', $kontrak_id)
         ->latest()
@@ -430,16 +439,22 @@ class SummaryController extends Controller
                 ->where('status', 'Verified')->sortByDesc('id')->first()
                 ?? ($s->invoice?->payments ?? collect())->sortByDesc('id')->first();
 
+            // Ambil item_name dari remaks
+            $remarkText = $s->invoice?->remaks->pluck('item_name')->filter()->implode(', ') ?: '-';
+
             return [
                 'id'             => $s->id,
                 'invoice_no'     => $s->invoice?->invoice_no ?? '-',
                 'customer_name'  => $s->invoice?->customer_name ?? '-',
                 'kendaraan'      => implode(', ', $kendaraanList) ?: '-',
+                'remark'         => $remarkText,
                 'pembayaran_ke'  => $bayarDari === $bayarSampai ? (string)$bayarDari : "{$bayarDari}–{$bayarSampai}",
                 'total_amount'   => (float) $s->total_amount,
                 'paid_amount'    => (float) $s->paid_amount,
                 'remaining_amount' => (float) $s->remaining_amount,
                 'payment_status' => $s->payment_status,
+                'ppn'            => (float) ($s->invoice?->ppn ?? 0),
+                'pph'            => (float) ($s->invoice?->pph ?? 0),
                 'file_pembayaran'=> $latestPayment?->file_pembayaran,
                 'file_name'      => $latestPayment?->file_pembayaran_name ?? ($latestPayment?->file_pembayaran ? basename($latestPayment->file_pembayaran) : null),
             ];

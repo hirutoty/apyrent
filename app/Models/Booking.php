@@ -337,7 +337,7 @@ class Booking extends Model
                 $subtotalPaidForRental = round($subtotalForRental * $paymentPercentage);
                 
                 // Ambil periode PERTAMA dari invoice ini untuk vehicle count
-                $firstPeriode = $invoice->periodes()->orderBy('periode_awal')->first();
+                $firstPeriode = $invoice->periodes()->orderBy('start_date')->first();
                 
                 $vehicleCount = 0;
                 if ($firstPeriode) {

@@ -64,6 +64,8 @@ class DatabaseSeeder extends Seeder
             // EfakturSeeder::class,
             // LaporanKeuanganSeeder::class,
             SettingSeeder::class,
+            InvoiceCompleteSeeder::class,    // Tambah: Penawaran → Kontrak → Invoice → Periode → Remaks
+            InvSummarySeeder::class,         // Tambah: Invoice Summary
             // ProcurementoSeeder::class,
             // // PembayaranSeeder::class,
             // VendoreoSeeder::class,

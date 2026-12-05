@@ -350,27 +350,6 @@
                                     </option>
                                 @endforeach
                             </select>
-                            {{-- Info periode & sisa pembayaran --}}
-                            <div id="tambah_sisa_info" class="hidden mt-2 space-y-1.5">
-                                {{-- Baris 1: pembayaran ke-N dari M + sisa badge --}}
-                                <div class="flex items-center justify-between bg-indigo-50 border border-indigo-200 rounded-lg px-3 py-2">
-                                    <span class="text-xs font-semibold text-indigo-700">
-                                        <i class="fa fa-calendar text-indigo-400 mr-1"></i>
-                                        Pembayaran ke-<span id="tambah_next_no">-</span>
-                                        dari <span id="tambah_total_periode">-</span>
-                                    </span>
-                                    <span id="tambah_sisa_badge"
-                                        class="text-xs font-bold px-2 py-0.5 rounded-full bg-orange-100 text-orange-700">
-                                        Sisa <span id="tambah_sisa_count">-</span>x lagi
-                                    </span>
-                                </div>
-                                {{-- Baris 2: rentang periode berikutnya --}}
-                                <div id="tambah_periode_range_wrap"
-                                    class="hidden flex items-center gap-2 bg-blue-50 border border-blue-100 rounded-lg px-3 py-2 text-xs text-blue-700">
-                                    <i class="fa fa-calendar-alt text-blue-400"></i>
-                                    <span>Periode: <strong id="tambah_periode_range">-</strong></span>
-                                </div>
-                            </div>
                         </div>
                         <div>
                             <label class="block text-xs font-semibold text-gray-600 mb-1.5">Tanggal Pembayaran <span class="text-red-500">*</span></label>
@@ -713,73 +692,17 @@
     const formTambah  = document.getElementById('formTambah');
 
     function onTambahInvoiceChange(sel) {
-        const opt        = sel.options[sel.selectedIndex];
-        const infoBox    = document.getElementById('tambah_sisa_info');
-        const rangeWrap  = document.getElementById('tambah_periode_range_wrap');
+        const opt = sel.options[sel.selectedIndex];
 
         if (!opt || !opt.value) {
-            infoBox.classList.add('hidden');
             document.getElementById('tambah_amount').value = '';
             return;
         }
 
-        const totalPeriode = parseInt(opt.dataset.totalPeriode || 0);
-        const verified     = parseInt(opt.dataset.verified     || 0);
-        const sisa         = parseInt(opt.dataset.sisa         || 0);
-        const nextNo       = parseInt(opt.dataset.nextNo       || 1);
-        const totalInvoice = parseFloat(opt.dataset.total      || 0);
-        const sisaAmount   = parseFloat(opt.dataset.sisaAmount || 0); // Sisa Rp yang belum dibayar
-        const awalFmt      = opt.dataset.awalFmt  || '';
-        const akhirFmt     = opt.dataset.akhirFmt || '';
-
-        // DEBUG: Tampilkan nilai di console
-        console.log('=== DEBUG PAYMENT AUTO-FILL ===');
-        console.log('Total Invoice:', totalInvoice);
-        console.log('Sisa Amount (belum dibayar):', sisaAmount);
-        console.log('data-sisa-amount dari HTML:', opt.dataset.sisaAmount);
+        const totalInvoice = parseFloat(opt.dataset.total || 0);
         
-        // Isi amount otomatis dengan SISA YANG BELUM DIBAYAR
-        // Fallback ke totalInvoice jika sisaAmount = 0
-        const amountToFill = sisaAmount > 0 ? sisaAmount : totalInvoice;
-        console.log('Amount yang akan diisi:', amountToFill);
-        
-        document.getElementById('tambah_amount').value = amountToFill > 0 ? Math.round(amountToFill) : '';
-        console.log('Field amount setelah diisi:', document.getElementById('tambah_amount').value);
-        console.log('===============================');
-
-        if (totalPeriode > 0) {
-            // Ke-N dari M
-            document.getElementById('tambah_next_no').textContent       = nextNo;
-            document.getElementById('tambah_total_periode').textContent = totalPeriode;
-            document.getElementById('tambah_sisa_count').textContent    = sisa;
-
-            // Warna badge sisa
-            const badge = document.getElementById('tambah_sisa_badge');
-            if (sisa <= 0) {
-                badge.className = 'text-xs font-bold px-2 py-0.5 rounded-full bg-green-100 text-green-700';
-                badge.textContent = '✓ Lunas';
-            } else if (sisa === 1) {
-                badge.className = 'text-xs font-bold px-2 py-0.5 rounded-full bg-red-100 text-red-700';
-                badge.innerHTML = 'Sisa <span id="tambah_sisa_count">' + sisa + '</span>x lagi';
-            } else {
-                badge.className = 'text-xs font-bold px-2 py-0.5 rounded-full bg-orange-100 text-orange-700';
-                badge.innerHTML = 'Sisa <span id="tambah_sisa_count">' + sisa + '</span>x lagi';
-            }
-
-            // Range periode berikutnya
-            if (awalFmt) {
-                const rangeText = awalFmt + (akhirFmt && akhirFmt !== awalFmt ? ' – ' + akhirFmt : '');
-                document.getElementById('tambah_periode_range').textContent = rangeText;
-                rangeWrap.classList.remove('hidden');
-            } else {
-                rangeWrap.classList.add('hidden');
-            }
-
-            infoBox.classList.remove('hidden');
-        } else {
-            // Invoice tanpa periode — fallback biasa
-            infoBox.classList.add('hidden');
-        }
+        // Isi amount dengan TOTAL INVOICE (semua periode)
+        document.getElementById('tambah_amount').value = totalInvoice > 0 ? Math.round(totalInvoice) : '';
     }
 
     function onEditInvoiceChange(sel) {
@@ -792,7 +715,6 @@
         formTambah.reset();
         document.getElementById('previewTambah').classList.add('hidden');
         document.getElementById('tambah_amount').value = '';
-        document.getElementById('tambah_sisa_info').classList.add('hidden');
         modalTambah.classList.remove('hidden');
         modalTambah.classList.add('flex');
     }

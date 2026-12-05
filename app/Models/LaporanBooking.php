@@ -13,6 +13,7 @@ class LaporanBooking extends Model
 
     protected $fillable = [
         'rental_id',
+        'kendaraan_id',
         'tanggal',
         'jumlah_laporan',
         'saldo',
@@ -33,5 +34,13 @@ class LaporanBooking extends Model
     public function rental()
     {
         return $this->belongsTo(Rental::class, 'rental_id');
+    }
+
+    /**
+     * Relasi ke Kendaraan
+     */
+    public function kendaraan()
+    {
+        return $this->belongsTo(Kendaraan::class, 'kendaraan_id');
     }
 }

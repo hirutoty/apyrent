@@ -43,9 +43,8 @@ class BookingController extends Controller
             if ($rental->status_kunci === 'dengan_sopir') {
                 // Hitung biaya sopir berdasarkan status_pembookingan
                 if ($rental->status_pembookingan === 'include') {
-                    // INCLUDE: Semua 7 komponen masuk
-                    $biayaSopir = ($rental->tarif_sopir ?? 0) + 
-                                  ($rental->harga_zona ?? 0) + 
+                    // INCLUDE: 6 komponen (TANPA tarif_sopir)
+                    $biayaSopir = ($rental->harga_zona ?? 0) + 
                                   ($rental->harga_akomodasi ?? 0) + 
                                   ($rental->biaya_bensin ?? 0) + 
                                   ($rental->biaya_toll ?? 0) + 
@@ -121,11 +120,18 @@ class BookingController extends Controller
         $invoicePaymentBreakdown = [];
         if ($booking) {
             $invoicePaymentBreakdown = $booking->getInvoicePaymentSummary();
+            // ✅ FIX: Gunakan 'total_paid' untuk pengurangan sisa tagihan (subtotal tanpa PPN/PPH)
+            // tapi simpan juga grand_total untuk display di UI
             $totalInvoicePayments = collect($invoicePaymentBreakdown)->sum('total_paid');
+            $totalInvoicePaymentsDisplay = collect($invoicePaymentBreakdown)->sum('grand_total_paid');
         }
         
-        // Sisa tagihan = Total - DP - Pelunasan - Invoice Payments
-        $sisaTagihan = max(0, $totalBiaya - $totalDp - $totalPelunasan - $totalInvoicePayments);
+        // ✅ PATOKAN LUNAS: Bulanan/Tahunan pakai SUBTOTAL, Harian pakai TOTAL_BIAYA
+        $firstRentalTipe = $firstRental->tipe_rental ?? 'harian';
+        $baseAmount = in_array($firstRentalTipe, ['bulanan', 'tahunan']) ? $subtotal : $totalBiaya;
+        
+        // Sisa tagihan = Base Amount - DP - Pelunasan - Invoice Payments
+        $sisaTagihan = max(0, $baseAmount - $totalDp - $totalPelunasan - $totalInvoicePayments);
 
         return view('admin.booking.show_booking', compact(
             'rentals',
@@ -147,8 +153,10 @@ class BookingController extends Controller
             'totalPelunasanRentals',
             'totalPelunasanBooking',
             'totalInvoicePayments',
+            'totalInvoicePaymentsDisplay',
             'invoicePaymentBreakdown',
             'sisaTagihan',
+            'baseAmount',
             'booking',
             'hasPenawaran',
             'penawaran'

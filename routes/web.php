@@ -582,6 +582,8 @@ Route::middleware(['auth', 'check.status'])->prefix('admin')->group(function () 
     ->name('rental.updateBiayaSopir');
   Route::put('/rental/{id}/update-status-sopir', [RentalController::class, 'updateStatusSopir'])
     ->name('rental.updateStatusSopir');
+  Route::post('/rental/{id}/bayar-sopir', [RentalController::class, 'bayarSopir'])
+    ->name('rental.bayarSopir');
   Route::post('/rental/{id}/update-total-biaya', [RentalController::class, 'updateTotalBiaya'])
     ->name('rental.updateTotalBiaya');
   Route::patch('/rental/{id}/rekening-ppn', [RentalController::class, 'updateRekeningPpn'])
@@ -871,8 +873,19 @@ Route::middleware(['auth', 'check.status'])->prefix('admin')->group(function () 
     ->except(['create', 'edit']);
 
   // Laporan Booking - Scoped to specific rental
-  Route::get('/rental/{rentalId}/laporan-booking', [RentalController::class, 'laporanBooking'])
-    ->name('rental.laporan-booking');
+  // 2 tombol berbeda dengan fungsi berbeda:
+  // 1. "Kelola Laporan Booking" (per kendaraan) → mode default = 'single' (readonly)
+  // 2. "Laporan Booking Semua Kendaraan" → mode = 'all' (bisa pilih kendaraan)
+  Route::get('/rental/{rentalId}/laporan-booking/{mode?}', [RentalController::class, 'laporanBooking'])
+    ->name('rental.laporan-booking')
+    ->where('mode', 'single|all')
+    ->defaults('mode', 'single'); // Default mode adalah single (readonly)
+  
+  // Shortcut untuk mode 'all' (semua kendaraan)
+  Route::get('/rental/{rentalId}/laporan-booking-all', function($rentalId) {
+      return app(RentalController::class)->laporanBooking($rentalId, 'all');
+  })->name('rental.laporan-booking.all');
+  
   Route::get('/rental/{rentalId}/laporan-booking/create', [RentalController::class, 'laporanBookingCreate'])
     ->name('rental.laporan-booking.create');
 
@@ -1136,6 +1149,12 @@ Route::middleware(['auth', 'check.status'])->prefix('admin')->group(function () 
   // BUG
   // Schedule::command('app:reminder-pajak-command')
   // ->everyMinute();
+
+  // Storage
+  Route::get('/linkstorage', function(){
+    Artisan::call('storage:link');
+    return 'Storage Linked';
+  });
 
 
   // attachment
