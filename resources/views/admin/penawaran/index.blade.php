@@ -240,7 +240,7 @@
                                                 <i class="fa fa-check text-xs"></i> Approve
                                             </button>
                                             <form action="{{ route('penawaran.reject', $p->id) }}" method="POST"
-                                                onsubmit="return confirm('Tolak penawaran ini?')" class="inline">
+                                                onsubmit="return confirm('⚠️ REJECT PENAWARAN?\n\nSemua rental booking dengan No Rental yang sama akan DIBATALKAN.\n\nLanjutkan?')" class="inline">
                                                 @csrf
                                                 <button type="submit"
                                                     class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-red-100 text-red-600 hover:bg-red-200 transition-colors">
@@ -313,7 +313,18 @@
                             <input type="date" name="tanggal_penawaran" value="{{ date('Y-m-d') }}"
                                 class="w-full border rounded-lg p-2 mt-1" required>
                         </div>
-
+                        <div class="md:col-span-2">
+                            <label class="text-sm font-medium">Dari Rental Booking <span class="text-xs text-red-500">(WAJIB)</span></label>
+                            <select id="pilihNoRental" class="w-full border rounded-lg p-2 mt-1 bg-white" required>
+                                <option value="">-- Pilih No Rental --</option>
+                            </select>
+                            <div class="bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mt-2">
+                                <p class="text-xs text-amber-700">
+                                    <i class="fa fa-exclamation-triangle mr-1"></i> <strong>PENTING:</strong> Penawaran HARUS dibuat dari Rental Booking yang sudah ada. 
+                                    Buat Rental Booking terlebih dahulu di menu <a href="/admin/rental" class="underline font-semibold">Rental</a>, lalu pilih di sini.
+                                </p>
+                            </div>
+                        </div>
                     </div>
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-5">
@@ -408,10 +419,11 @@
                         <table class="w-full border">
                             <thead class="bg-gray-100">
                                 <tr>
+                                    <th class="border p-2">No Rental</th>
                                     <th class="border p-2">Kendaraan</th>
                                     <th class="border p-2">Qty</th>
                                     <th class="border p-2">Tahun</th>
-                                    <th class="border p-2">Harga</th>
+                                    <th class="border p-2">Rental Price</th>
                                     <th class="border p-2">Durasi</th>
                                     <th class="border p-2">Satuan</th>
                                     <th class="border p-2"></th>
@@ -422,7 +434,7 @@
                     </div>
 
                     <div class="mt-5 text-right">
-                        <label class="font-semibold">Total</label>
+                        <label class="font-semibold">Grand Total</label>
                         <input id="grandTotal" readonly class="border rounded-lg p-2 text-right font-bold w-64"
                             value="0">
                     </div>
@@ -596,7 +608,7 @@
                     </table>
 
                     <div class="mt-5 text-right">
-                        <label class="font-semibold">Total</label>
+                        <label class="font-semibold">Grand Total</label>
                         <input id="editGrandTotal" readonly class="border rounded-lg p-2 w-64 text-right font-bold">
                     </div>
 
@@ -679,6 +691,8 @@
 
                 <hr class="my-6">
 
+                {{-- Customer Info Section - HIDDEN --}}
+                <div class="hidden">
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                         <label class="text-sm font-medium text-gray-500">Customer</label>
@@ -736,6 +750,8 @@
                 </div>
 
                 <hr class="my-6">
+                </div>
+                {{-- End Customer Info Section --}}
 
                 <h4 class="font-bold mb-3">Kendaraan</h4>
 
@@ -757,7 +773,7 @@
                 </div>
 
                 <div class="mt-5 text-right">
-                    <label class="font-semibold">Total</label>
+                    <label class="font-semibold">Grand Total</label>
                     <input id="showGrandTotal" readonly class="border rounded-lg p-2 w-64 text-right font-bold bg-gray-50"
                         value="0">
                 </div>
@@ -785,6 +801,10 @@
     <template id="itemTemplate">
         <tr>
             <td class="border p-2">
+                <input type="text" name="no_rental_display[]" class="no-rental-display w-full border rounded p-2 bg-gray-100 text-gray-500 text-xs" placeholder="—" readonly>
+                <input type="hidden" name="rental_id[]" class="rental-id" value="">
+            </td>
+            <td class="border p-2">
                 <select name="kendaraan_id[]" class="kendaraan w-full border rounded p-2" required
                     onchange="onTambahKendaraanChange(this)">
                     <option value="">Pilih Kendaraan</option>
@@ -807,11 +827,12 @@
             </td>
             <td class="border p-2">
                 <input type="number" name="price[]" value="0"
-                    class="price w-full border rounded p-2 bg-gray-50" readonly>
+                    class="price w-full border rounded p-2"
+                    oninput="hitungTotal()">
             </td>
             <td class="border p-2">
                 <input type="number" name="durasi[]" value="1" min="1"
-                    class="durasi w-full border rounded p-2"
+                    class="durasi w-full border rounded p-2 bg-gray-50" readonly
                     oninput="onTambahDurasiChange(this)">
             </td>
             <td class="border p-2">
@@ -997,11 +1018,25 @@
                 return d;
             }
 
-            // Harga selalu dihitung untuk 1 Bulan (30 hari), durasi tidak mempengaruhi harga
+            // ✅ Kalkulasi harga TANPA dikali durasi (harga per satuan saja)
             function kalkulasiHarga(kendaraanId, durasi, satuan) {
                 const kend = kendaraanOptions.find(k => String(k.id) === String(kendaraanId));
                 if (!kend) return 0;
-                return kend.harga * 30; // harga per bulan = harga_sewa_per_hari × 30
+
+                const hargaPerHari = parseInt(kend.harga) || 0;
+                const hargaPerBulan = parseInt(kend.harga_bulan) || 0; // dari field harga_sewa_per_jam (typo, sebenarnya per bulan)
+
+                // ✅ Return harga per satuan, TIDAK dikali durasi
+                switch(satuan) {
+                    case 'Hari':
+                        return hargaPerHari; // harga per hari
+                    case 'Bulan':
+                        return hargaPerBulan; // harga per bulan
+                    case 'Tahun':
+                        return hargaPerBulan * 12; // harga per tahun = harga bulan × 12
+                    default:
+                        return hargaPerBulan;
+                }
             }
 
             // Kumpulkan semua kendaraan_id yang sudah dipakai di container (kecuali baris exceptRow)
@@ -1061,13 +1096,17 @@
                 const tahun = kend ? kend.tahun : (item.tahun_unit ?? '');
                 const satuan = item.satuan_durasi ?? 'Bulan';
                 const durasi = item.durasi ?? 1;
-                const harga  = kend ? kalkulasiHarga(kend.id, durasi, satuan) : (item.price ?? 0);
+                // ✅ CHANGED: Use item.price directly (from penawaran item), not calculated
+                const harga = item.price ?? 0;
+                // ✅ FIX: Preserve rental_id from item
+                const rentalId = item.rental_id ?? '';
                 return `
             <tr>
                 <td class="border p-2">
                     <select name="kendaraan_id[]" class="kendaraan w-full border rounded p-2" required onchange="onEditKendaraanChange(this)">
                         ${buildKendaraanSelect(item.kendaraan_id ?? '', [], [])}
                     </select>
+                    <input type="hidden" name="rental_id[]" class="rental-id" value="${rentalId}">
                 </td>
                 <td class="border p-2">
                     <input type="number" name="qty[]" value="1" min="1" class="qty w-full border rounded p-2 bg-gray-50" readonly>
@@ -1076,7 +1115,7 @@
                     <input type="number" name="tahun_unit[]" value="${tahun}" min="1900" max="2100" class="tahun-unit w-full border rounded p-2 bg-gray-50" readonly>
                 </td>
                 <td class="border p-2">
-                    <input type="number" name="price[]" value="${harga}" class="price w-full border rounded p-2 bg-gray-50" readonly>
+                    <input type="number" name="price[]" value="${harga}" class="price w-full border rounded p-2" oninput="hitungEditTotal()">
                 </td>
                 <td class="border p-2">
                     <input type="number" name="durasi[]" value="${durasi}" min="1" class="durasi w-full border rounded p-2" oninput="onEditDurasiChange(this)">
@@ -1166,6 +1205,82 @@
             }
             document.getElementById('btnTambahItem').onclick = tambahBaris;
 
+            // Tambah baris dari rental booking
+            function tambahBarisFromRental(rental) {
+                console.log('tambahBarisFromRental START:', rental);
+                
+                const newRow = template.content.cloneNode(true).querySelector('tr');
+                console.log('Row cloned:', newRow);
+                
+                // Set no rental
+                newRow.querySelector('.no-rental-display').value = rental.no_rental;
+                newRow.querySelector('.rental-id').value = rental.id;
+                
+                // Set kendaraan (pilih option yang sesuai)
+                const kendaraanSelect = newRow.querySelector('.kendaraan');
+                kendaraanSelect.value = rental.kendaraan_id;
+                console.log('Kendaraan set:', rental.kendaraan_id);
+                
+                // ✅ VISUAL ONLY: Disable select tapi tetap kirim value via CSS pointer-events
+                kendaraanSelect.classList.add('bg-gray-50', 'cursor-not-allowed', 'pointer-events-none');
+                kendaraanSelect.style.pointerEvents = 'none';
+                
+                // ✅ AMBIL TAHUN DARI DATA KENDARAAN (bukan dari rental)
+                const kend = kendaraanOptions.find(k => String(k.id) === String(rental.kendaraan_id));
+                if (kend) {
+                    newRow.querySelector('.tahun-unit').value = kend.tahun || '';
+                    console.log('Tahun set:', kend.tahun);
+                } else {
+                    newRow.querySelector('.tahun-unit').value = '';
+                    console.log('Kendaraan not found in options!', rental.kendaraan_id);
+                }
+                
+                // Set durasi sesuai dari rental
+                const durasiInput = newRow.querySelector('.durasi');
+                const satuanSelect = newRow.querySelector('.satuan');
+                
+                // ✅ AMBIL DURASI & SATUAN DARI RENTAL
+                if (rental.durasi_tahun && parseInt(rental.durasi_tahun) > 0) {
+                    durasiInput.value = rental.durasi_tahun;
+                    satuanSelect.value = 'Tahun';
+                } else if (rental.durasi_bulan && parseInt(rental.durasi_bulan) > 0) {
+                    durasiInput.value = rental.durasi_bulan;
+                    satuanSelect.value = 'Bulan';
+                } else if (rental.durasi_hari && parseInt(rental.durasi_hari) > 0) {
+                    durasiInput.value = rental.durasi_hari;
+                    satuanSelect.value = 'Hari';
+                } else {
+                    durasiInput.value = 1;
+                    satuanSelect.value = 'Bulan';
+                }
+                
+                console.log('Durasi set:', durasiInput.value, satuanSelect.value);
+                
+                // ✅ VISUAL ONLY: Disable satuan select tapi tetap kirim value
+                satuanSelect.classList.add('cursor-not-allowed', 'pointer-events-none');
+                satuanSelect.style.pointerEvents = 'none';
+                
+                // ✅ NEW: Set harga dari rental.biaya_perkendaraan (editable)
+                const priceInput = newRow.querySelector('.price');
+                priceInput.value = rental.biaya_perkendaraan || 0;
+                priceInput.classList.remove('bg-gray-50'); // Make editable
+                priceInput.removeAttribute('readonly');
+                console.log('Price set from rental.biaya_perkendaraan:', rental.biaya_perkendaraan);
+                
+                console.log('Before append - container children:', itemContainer.children.length);
+                
+                // Append row
+                itemContainer.appendChild(newRow);
+                
+                console.log('After append - container children:', itemContainer.children.length);
+                
+                // Refresh dan hitung total
+                refreshAllSelects(itemContainer);
+                hitungTotal();
+                
+                console.log('tambahBarisFromRental END');
+            }
+
             // Tambah modal: kendaraan change → auto-fill tahun & harga
             function onTambahKendaraanChange(sel) {
                 const row = sel.closest('tr');
@@ -1206,11 +1321,16 @@
             });
 
             function hitungTotal() {
-                let total = 0;
+                let grandTotal = 0;
                 document.querySelectorAll('#itemContainer tr').forEach(row => {
-                    total += Number(row.querySelector('.price')?.value ?? 0);
+                    const qty = Number(row.querySelector('.qty')?.value ?? 1);
+                    const price = Number(row.querySelector('.price')?.value ?? 0);
+                    const durasi = Number(row.querySelector('.durasi')?.value ?? 1);
+                    
+                    // Grand Total = qty × price × durasi
+                    grandTotal += (qty * price * durasi);
                 });
-                document.getElementById('grandTotal').value = total.toLocaleString('id-ID');
+                document.getElementById('grandTotal').value = grandTotal.toLocaleString('id-ID');
             }
 
             tambahBaris();
@@ -1394,11 +1514,16 @@
             });
 
             function hitungEditTotal() {
-                let total = 0;
+                let grandTotal = 0;
                 document.querySelectorAll('#editItemContainer tr').forEach(row => {
-                    total += Number(row.querySelector('.price')?.value ?? 0);
+                    const qty = Number(row.querySelector('.qty')?.value ?? 1);
+                    const price = Number(row.querySelector('.price')?.value ?? 0);
+                    const durasi = Number(row.querySelector('.durasi')?.value ?? 1);
+                    
+                    // Grand Total = qty × price × durasi
+                    grandTotal += (qty * price * durasi);
                 });
-                document.getElementById('editGrandTotal').value = total.toLocaleString('id-ID');
+                document.getElementById('editGrandTotal').value = grandTotal.toLocaleString('id-ID');
             }
 
             // ---- MODAL SHOW ----
@@ -1517,7 +1642,10 @@
                 }
 
                 items.forEach(item => {
-                    const subtotal = Number(item.qty ?? 0) * Number(item.price ?? 0);
+                    const qty = Number(item.qty ?? 1);
+                    const price = Number(item.price ?? 0);
+                    const durasi = Number(item.durasi ?? 1);
+                    const subtotal = qty * price * durasi; // Grand Total = qty × price × durasi
                     total += subtotal;
 
                     showItemContainer.innerHTML += `
@@ -1582,6 +1710,119 @@
         }
 
         // Autosuggest customer diaktifkan di modal approve kontrak
+    </script>
+
+    {{-- ========================= RENTAL BOOKING DROPDOWN ========================= --}}
+    <script>
+        let rentalBookingsData = [];
+
+        // Load rental bookings saat modal dibuka
+        document.addEventListener('DOMContentLoaded', function() {
+            const modalTambah = document.getElementById('modalTambah');
+            const pilihNoRental = document.getElementById('pilihNoRental');
+
+            // Observer untuk detect modal dibuka
+            const observer = new MutationObserver(function(mutations) {
+                mutations.forEach(function(mutation) {
+                    if (mutation.attributeName === 'class') {
+                        const isVisible = !modalTambah.classList.contains('hidden');
+                        if (isVisible && rentalBookingsData.length === 0) {
+                            loadRentalBookings();
+                        }
+                    }
+                });
+            });
+
+            observer.observe(modalTambah, { attributes: true });
+
+            // Event listener untuk dropdown change
+            pilihNoRental.addEventListener('change', function() {
+                if (this.value) {
+                    autoFillFromRental(this.value);
+                }
+            });
+        });
+
+        function loadRentalBookings() {
+            fetch('/admin/penawaran/rental-bookings')
+                .then(res => res.json())
+                .then(data => {
+                    if (data.success) {
+                        rentalBookingsData = data.data;
+                        populateRentalDropdown(data.data);
+                    }
+                })
+                .catch(err => console.error('Error loading rental bookings:', err));
+        }
+
+        function populateRentalDropdown(groupedRentals) {
+            const select = document.getElementById('pilihNoRental');
+            select.innerHTML = '<option value="">-- Pilih No Rental (Opsional) --</option>';
+            
+            // groupedRentals adalah object dengan key = no_rental, value = array of rentals
+            Object.keys(groupedRentals).forEach(noRental => {
+                const rentals = groupedRentals[noRental];
+                const firstRental = rentals[0];
+                const jumlahKendaraan = rentals.length;
+                
+                const option = document.createElement('option');
+                option.value = noRental;
+                option.textContent = `${noRental} - ${firstRental.member_name} (${jumlahKendaraan} kendaraan)`;
+                select.appendChild(option);
+            });
+        }
+
+        function autoFillFromRental(noRental) {
+            if (!noRental) return;
+            
+            // Cari data rentals untuk no_rental ini (array of rentals)
+            const rentals = rentalBookingsData[noRental];
+            
+            console.log('autoFillFromRental called:', {
+                noRental: noRental,
+                rentalBookingsData: rentalBookingsData,
+                rentals: rentals
+            });
+            
+            if (!rentals || rentals.length === 0) {
+                console.error('Rental not found:', noRental);
+                alert('Data rental tidak ditemukan');
+                return;
+            }
+
+            console.log(`Found ${rentals.length} rentals for ${noRental}`);
+
+            // Clear existing rows
+            const itemContainer = document.getElementById('itemContainer');
+            itemContainer.innerHTML = '';
+
+            // Tambah row untuk SETIAP kendaraan dalam rental
+            rentals.forEach((rental, index) => {
+                console.log(`Adding row ${index + 1}:`, rental);
+                tambahBarisFromRental(rental);
+            });
+
+            console.log(`Total rows added: ${itemContainer.querySelectorAll('tr').length}`);
+
+            // Show notification
+            showNotification(`${rentals.length} kendaraan berhasil diisi dari rental ${noRental}`, 'success');
+        }
+
+        function showNotification(message, type = 'success') {
+            const toast = document.createElement('div');
+            toast.className = `fixed top-4 right-4 ${type === 'success' ? 'bg-green-500' : 'bg-blue-500'} text-white px-6 py-3 rounded-lg shadow-lg flex items-center gap-3 z-50 animate-slide-in`;
+            toast.innerHTML = `
+                <i class="fa fa-${type === 'success' ? 'check-circle' : 'info-circle'} text-xl"></i>
+                <span class="font-semibold">${message}</span>
+            `;
+            document.body.appendChild(toast);
+            setTimeout(() => toast.remove(), 3000);
+        }
+
+        // Remove old modal code
+        function openRentalBookingModal() { /* deprecated */ }
+        function closeRentalBookingModal() { /* deprecated */ }
+        function pilihRentalBooking() { /* deprecated */ }
     </script>
 
     @endpush

@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Layout Debug</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .debug-box {
+            border: 2px solid red;
+            background: rgba(255,0,0,0.1);
+        }
+        .debug-left {
+            border: 2px solid blue;
+            background: rgba(0,0,255,0.05);
+        }
+        .debug-right {
+            border: 2px solid green;
+            background: rgba(0,255,0,0.05);
+        }
+    </style>
+</head>
+<body class="p-8">
+    <h1 class="text-2xl font-bold mb-4">Layout Structure Debug</h1>
+    
+    <div class="mb-8">
+        <p class="text-sm"><strong>Screen width:</strong> <span id="width"></span>px</p>
+        <p class="text-sm"><strong>lg: breakpoint:</strong> 1024px</p>
+    </div>
+
+    <!-- EXACT COPY dari show.blade.php -->
+    <div class="rental-main-container flex flex-col lg:flex-row gap-6 items-start debug-box">
+        
+        <!-- LEFT COLUMN -->
+        <div class="w-full lg:w-[65%] space-y-6 debug-left">
+            <div class="bg-white p-6 rounded-xl shadow">
+                <h2 class="font-bold text-lg mb-2">LEFT COLUMN (65%)</h2>
+                <p class="text-sm text-gray-600">Ini adalah konten kiri yang seharusnya mengambil 65% lebar di desktop</p>
+                <div class="h-40 bg-gray-100 rounded mt-4 flex items-center justify-center">
+                    <span class="text-gray-400">Content placeholder</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- RIGHT COLUMN -->
+        <div class="w-full lg:w-[35%] space-y-6 debug-right">
+            <div class="bg-white p-6 rounded-xl shadow">
+                <h2 class="font-bold text-lg mb-2">RIGHT COLUMN (35%)</h2>
+                <p class="text-sm text-gray-600">Ini adalah konten kanan yang seharusnya mengambil 35% lebar di desktop</p>
+                <div class="h-40 bg-gray-100 rounded mt-4 flex items-center justify-center">
+                    <span class="text-gray-400">Ringkasan Biaya</span>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="mt-8 p-4 bg-yellow-50 border border-yellow-200 rounded">
+        <h3 class="font-bold mb-2">Instruksi:</h3>
+        <ol class="text-sm space-y-1 list-decimal list-inside">
+            <li>Buka halaman ini di browser yang sama dengan rental show</li>
+            <li>Resize browser ke lebar yang sama (1366px)</li>
+            <li>Apakah RIGHT COLUMN (hijau) muncul di samping atau di bawah?</li>
+            <li>Inspect Element (F12) pada container merah</li>
+            <li>Cek computed style: flex-direction harus "row" di desktop</li>
+        </ol>
+    </div>
+
+    <script>
+        function updateWidth() {
+            document.getElementById('width').textContent = window.innerWidth;
+        }
+        updateWidth();
+        window.addEventListener('resize', updateWidth);
+    </script>
+</body>
+</html>

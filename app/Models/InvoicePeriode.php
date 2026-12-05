@@ -13,13 +13,15 @@ class InvoicePeriode extends Model
 
     protected $fillable = [
         'invoice_id',
-        'periode_awal',
-        'periode_akhir',
+        'periode_name',   // ✅ Sesuai database
+        'start_date',     // ✅ Sesuai database
+        'end_date',       // ✅ Sesuai database
+        'status',         // ✅ Sesuai database
     ];
 
     protected $casts = [
-        'periode_awal' => 'date',
-        'periode_akhir' => 'date',
+        'start_date' => 'date',
+        'end_date' => 'date',
     ];
 
     public function invoice()

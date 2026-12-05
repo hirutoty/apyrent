@@ -241,18 +241,15 @@
                                     }
                                 @endphp
                                 @if(!empty($attsNorm))
-                                    <button type="button"
-                                        onclick="openPaymentAttachment({{ $pay->id }})"
-                                        data-pay-id="{{ $pay->id }}"
-                                        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-blue-50 text-blue-600 hover:bg-blue-100 transition-colors">
-                                        <i class="bi bi-images text-sm"></i>
-                                        Lihat ({{ count($attsNorm) }})
-                                    </button>
-                                    {{-- Store attachment data safely in script tag --}}
-                                    <script>
-                                    window.__payAtts = window.__payAtts || {};
-                                    window.__payAtts[{{ $pay->id }}] = @json($attsNorm);
-                                    </script>
+                                    <div class="flex flex-col gap-1">
+                                        @foreach($attsNorm as $att)
+                                            <a href="{{ $att['path'] }}" target="_blank"
+                                                class="inline-flex items-center gap-1.5 text-xs text-blue-700 hover:underline max-w-[160px]">
+                                                <i class="fa fa-file text-xs flex-shrink-0"></i>
+                                                <span class="truncate">{{ $att['name'] }}</span>
+                                            </a>
+                                        @endforeach
+                                    </div>
                                 @else
                                     <span class="text-xs text-gray-400">—</span>
                                 @endif
@@ -341,7 +338,7 @@
                                     @php $pi = $inv->_pi; @endphp
                                     <option value="{{ $inv->id }}"
                                         data-total="{{ (int) $inv->total }}"
-                                        data-harga="{{ $pi['harga'] }}"
+                                        data-sisa-amount="{{ (int) $pi['sisa_amount'] }}"
                                         data-total-periode="{{ $pi['total_periode'] }}"
                                         data-verified="{{ $pi['verified'] }}"
                                         data-sisa="{{ $pi['sisa'] }}"
@@ -353,27 +350,6 @@
                                     </option>
                                 @endforeach
                             </select>
-                            {{-- Info periode & sisa pembayaran --}}
-                            <div id="tambah_sisa_info" class="hidden mt-2 space-y-1.5">
-                                {{-- Baris 1: pembayaran ke-N dari M + sisa badge --}}
-                                <div class="flex items-center justify-between bg-indigo-50 border border-indigo-200 rounded-lg px-3 py-2">
-                                    <span class="text-xs font-semibold text-indigo-700">
-                                        <i class="fa fa-calendar text-indigo-400 mr-1"></i>
-                                        Pembayaran ke-<span id="tambah_next_no">-</span>
-                                        dari <span id="tambah_total_periode">-</span>
-                                    </span>
-                                    <span id="tambah_sisa_badge"
-                                        class="text-xs font-bold px-2 py-0.5 rounded-full bg-orange-100 text-orange-700">
-                                        Sisa <span id="tambah_sisa_count">-</span>x lagi
-                                    </span>
-                                </div>
-                                {{-- Baris 2: rentang periode berikutnya --}}
-                                <div id="tambah_periode_range_wrap"
-                                    class="hidden flex items-center gap-2 bg-blue-50 border border-blue-100 rounded-lg px-3 py-2 text-xs text-blue-700">
-                                    <i class="fa fa-calendar-alt text-blue-400"></i>
-                                    <span>Periode: <strong id="tambah_periode_range">-</strong></span>
-                                </div>
-                            </div>
                         </div>
                         <div>
                             <label class="block text-xs font-semibold text-gray-600 mb-1.5">Tanggal Pembayaran <span class="text-red-500">*</span></label>
@@ -409,7 +385,7 @@
                                     placeholder="Pilih invoice terlebih dahulu"
                                     class="w-full border border-gray-200 rounded-lg pl-9 pr-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-400">
                             </div>
-                            <p class="mt-1 text-xs text-gray-400">Otomatis dari harga per periode. Bisa diedit.</p>
+                            <p class="mt-1 text-xs text-gray-400">Otomatis dari sisa yang belum dibayar. Bisa diedit.</p>
                         </div>
                         <div>
                             <label class="block text-xs font-semibold text-gray-600 mb-1.5">Status <span class="text-red-500">*</span></label>
@@ -716,60 +692,17 @@
     const formTambah  = document.getElementById('formTambah');
 
     function onTambahInvoiceChange(sel) {
-        const opt        = sel.options[sel.selectedIndex];
-        const infoBox    = document.getElementById('tambah_sisa_info');
-        const rangeWrap  = document.getElementById('tambah_periode_range_wrap');
+        const opt = sel.options[sel.selectedIndex];
 
         if (!opt || !opt.value) {
-            infoBox.classList.add('hidden');
             document.getElementById('tambah_amount').value = '';
             return;
         }
 
-        const totalPeriode = parseInt(opt.dataset.totalPeriode || 0);
-        const verified     = parseInt(opt.dataset.verified     || 0);
-        const sisa         = parseInt(opt.dataset.sisa         || 0);
-        const nextNo       = parseInt(opt.dataset.nextNo       || 1);
-        const harga        = parseFloat(opt.dataset.harga      || opt.dataset.total || 0);
-        const awalFmt      = opt.dataset.awalFmt  || '';
-        const akhirFmt     = opt.dataset.akhirFmt || '';
-
-        // Isi amount otomatis
-        document.getElementById('tambah_amount').value = harga > 0 ? Math.round(harga) : '';
-
-        if (totalPeriode > 0) {
-            // Ke-N dari M
-            document.getElementById('tambah_next_no').textContent       = nextNo;
-            document.getElementById('tambah_total_periode').textContent = totalPeriode;
-            document.getElementById('tambah_sisa_count').textContent    = sisa;
-
-            // Warna badge sisa
-            const badge = document.getElementById('tambah_sisa_badge');
-            if (sisa <= 0) {
-                badge.className = 'text-xs font-bold px-2 py-0.5 rounded-full bg-green-100 text-green-700';
-                badge.textContent = '✓ Lunas';
-            } else if (sisa === 1) {
-                badge.className = 'text-xs font-bold px-2 py-0.5 rounded-full bg-red-100 text-red-700';
-                badge.innerHTML = 'Sisa <span id="tambah_sisa_count">' + sisa + '</span>x lagi';
-            } else {
-                badge.className = 'text-xs font-bold px-2 py-0.5 rounded-full bg-orange-100 text-orange-700';
-                badge.innerHTML = 'Sisa <span id="tambah_sisa_count">' + sisa + '</span>x lagi';
-            }
-
-            // Range periode berikutnya
-            if (awalFmt) {
-                const rangeText = awalFmt + (akhirFmt && akhirFmt !== awalFmt ? ' – ' + akhirFmt : '');
-                document.getElementById('tambah_periode_range').textContent = rangeText;
-                rangeWrap.classList.remove('hidden');
-            } else {
-                rangeWrap.classList.add('hidden');
-            }
-
-            infoBox.classList.remove('hidden');
-        } else {
-            // Invoice tanpa periode — fallback biasa
-            infoBox.classList.add('hidden');
-        }
+        const totalInvoice = parseFloat(opt.dataset.total || 0);
+        
+        // Isi amount dengan TOTAL INVOICE (semua periode)
+        document.getElementById('tambah_amount').value = totalInvoice > 0 ? Math.round(totalInvoice) : '';
     }
 
     function onEditInvoiceChange(sel) {
@@ -782,7 +715,6 @@
         formTambah.reset();
         document.getElementById('previewTambah').classList.add('hidden');
         document.getElementById('tambah_amount').value = '';
-        document.getElementById('tambah_sisa_info').classList.add('hidden');
         modalTambah.classList.remove('hidden');
         modalTambah.classList.add('flex');
     }

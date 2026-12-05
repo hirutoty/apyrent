@@ -254,10 +254,19 @@
 
                                 {{-- Kendaraan --}}
                                 <td class="px-4 py-3.5">
-                                    <span class="font-semibold text-gray-800">{{ $d->kendaraan->nopol ?? '-' }}</span>
-                                    @if ($d->kendaraan->merk ?? false)
-                                        <p class="text-xs text-gray-400 mt-0.5">{{ $d->kendaraan->merk }}</p>
-                                    @endif
+                                    <div class="flex items-center gap-1.5">
+                                        <div>
+                                            <span class="font-semibold text-gray-800">{{ $d->kendaraan->nopol ?? '-' }}</span>
+                                            @if ($d->kendaraan->merk ?? false)
+                                                <p class="text-xs text-gray-400 mt-0.5">{{ $d->kendaraan->merk }}</p>
+                                            @endif
+                                        </div>
+                                        @if($d->kendaraan && $d->kendaraan->trashed())
+                                            <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[9px] font-bold bg-red-100 text-red-700 uppercase tracking-wide">
+                                                <i class="fa fa-trash text-[8px]"></i> Dihapus
+                                            </span>
+                                        @endif
+                                    </div>
                                 </td>
 
                                 {{-- Asuransi --}}
@@ -358,21 +367,10 @@
                                         @php
                                             $asAtts = $d->attachments->map(fn($a) => ['path' => asset($a->file_path), 'name' => $a->file_name])->values()->toArray();
                                         @endphp
+                                       <a href="{{ asset($d->attachments->first()->file_path) }}" target="_blank" class="text-blue-600 underline text-xs hover:text-blue-800 block truncate max-w-[140px]" >
+                                          {{ $d->attachments->first()->file_name }}
+                                      </a>
                                        
-                                        <div class="mt-1 flex flex-col gap-0.5">
-                                            @foreach ($d->attachments as $att)
-                                                <form action="{{ route('asuransi.attachment.destroy', $att->id) }}"
-                                                    method="POST" onsubmit="return confirm('Hapus lampiran ini?')"
-                                                    class="inline">
-                                                    @csrf
-                                                    @method('DELETE')
-                                                    <button type="submit"
-                                                        class="text-red-400 hover:text-red-600 text-[10px]">
-                                                        <i class="fa fa-times"></i> {{ $att->file_name }}
-                                                    </button>
-                                                </form>
-                                            @endforeach
-                                        </div>
                                     @else
                                         <span class="text-gray-400 text-xs">-</span>
                                     @endif

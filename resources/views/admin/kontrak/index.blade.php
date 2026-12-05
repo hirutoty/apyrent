@@ -410,26 +410,48 @@
                 </select>
             </div>
 
-            {{-- Preview Kendaraan & Durasi (hidden awalnya) --}}
-            <div id="preview_penawaran" class="hidden">
-                <div class="rounded-xl border border-blue-200 bg-blue-50/50 p-4 space-y-3">
-                    <p class="text-xs font-semibold text-blue-700 uppercase tracking-wide flex items-center gap-2">
-                        <i class="fa fa-car"></i> Data Kendaraan dari Penawaran
-                    </p>
-                    <div id="preview_kendaraan_list" class="space-y-2"></div>
-
-                    <div class="pt-2 border-t border-blue-200">
-                        <p class="text-xs font-semibold text-blue-700 uppercase tracking-wide mb-2">
-                            <i class="fa fa-clock"></i> Durasi Sewa per Kendaraan
-                        </p>
-                        <div id="preview_durasi_list" class="space-y-2"></div>
-                        <input type="hidden" name="durasi_value" id="hidden_durasi_value">
-                        <input type="hidden" name="durasi_satuan" id="hidden_durasi_satuan">
+            {{-- Preview Info Penawaran (muncul setelah pilih penawaran) --}}
+            <div id="preview_penawaran" class="hidden mt-4 p-4 bg-gradient-to-br from-blue-50 to-indigo-50 border border-blue-200 rounded-xl">
+                {{-- Hidden inputs untuk durasi kontrak --}}
+                <input type="hidden" id="hidden_durasi_value" name="durasi_value" value="">
+                <input type="hidden" id="hidden_durasi_satuan" name="durasi_satuan" value="">
+                
+                <div class="space-y-3">
+                    {{-- Header --}}
+                    <div class="flex items-center gap-2 pb-2 border-b border-blue-200">
+                        <div class="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center">
+                            <i class="fa fa-file-invoice text-white text-sm"></i>
+                        </div>
+                        <div>
+                            <p class="text-sm font-bold text-blue-900">Detail Penawaran</p>
+                            <p class="text-xs text-blue-600">Informasi kendaraan & durasi rental</p>
+                        </div>
                     </div>
 
-                    <div class="pt-2 border-t border-blue-200">
-                        <p class="text-xs font-semibold text-gray-500 mb-1">Total Nilai Penawaran</p>
-                        <p class="text-sm font-bold text-green-700" id="preview_total">-</p>
+                    {{-- Durasi List --}}
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-700 mb-1.5">
+                            <i class="fa fa-clock text-blue-600"></i> Durasi Rental
+                        </label>
+                        <div id="preview_durasi_list" class="space-y-1.5">
+                            <!-- Diisi via JavaScript -->
+                        </div>
+                    </div>
+
+                    {{-- Kendaraan List --}}
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-700 mb-1.5">
+                            <i class="fa fa-car text-blue-600"></i> Daftar Kendaraan
+                        </label>
+                        <div id="preview_kendaraan_list" class="space-y-1.5 max-h-48 overflow-y-auto">
+                            <!-- Diisi via JavaScript -->
+                        </div>
+                    </div>
+
+                    {{-- Grand Total --}}
+                    <div class="pt-3 border-t border-blue-200 flex items-center justify-between">
+                        <span class="text-sm font-bold text-gray-700">Grand Total</span>
+                        <span id="preview_total" class="text-lg font-bold text-blue-700">Rp 0</span>
                     </div>
                 </div>
             </div>
@@ -447,21 +469,13 @@
                 <div>
                     <label class="block text-xs font-semibold text-gray-600 mb-1.5">Perjanjian Pembayaran <span class="text-red-500">*</span></label>
                     <input type="date" name="perjanjian_pembayaran" id="create_perjanjian_pembayaran"
-                        onchange="calcTanggalSelesai()"
                         min="{{ date('Y-m-d') }}"
                         class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-400" required>
                     <p class="text-[10px] text-gray-400 mt-1">Rental mulai dari tanggal ini</p>
                 </div>
             </div>
 
-            {{-- Tanggal selesai per kendaraan (otomatis) --}}
-            <div id="selesai_per_kendaraan" class="hidden">
-                <label class="block text-xs font-semibold text-gray-600 mb-1.5">
-                    <i class="fa fa-calendar-check text-indigo-500"></i> Estimasi Tanggal Selesai per Kendaraan
-                </label>
-                <div id="list_selesai_kendaraan" class="space-y-1.5"></div>
-                <p class="text-[10px] text-gray-400 mt-1">Dihitung dari perjanjian pembayaran + durasi masing-masing kendaraan</p>
-            </div>
+
 
             {{-- Pihak Pertama --}}
             <div class="grid grid-cols-2 gap-3">
@@ -533,7 +547,9 @@
                     <label class="block text-xs font-semibold text-gray-600 mb-1.5">Email Pihak Kedua (Optional)</label>
                     <input type="email" name="email_kedua" id="create_email_kedua"
                         placeholder="email@example.com"
+                        oninput="validateEmailKedua('create_email_kedua', 'create_email_error')"
                         class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-400">
+                    <span id="create_email_error" class="text-xs text-red-600 mt-1 hidden"></span>
                 </div>
                 <div class="col-span-2">
                     <label class="block text-xs font-semibold text-gray-600 mb-1.5">Alamat Pihak Kedua <span class="text-red-500">*</span></label>
@@ -706,7 +722,7 @@
      MODAL: EDIT KONTRAK (2 Tab)
 ═══════════════════════════════════════════════════ --}}
 <div id="modalEdit" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50 overflow-auto">
-    <div class="bg-white w-full max-w-2xl rounded-2xl shadow-xl max-h-[95vh] overflow-y-auto mx-4 my-6">
+    <div class="bg-white w-full max -w-2xl rounded-2xl shadow-xl max-h-[95vh] overflow-y-auto mx-4 my-6">
 
         {{-- Header --}}
         <div class="flex items-center justify-between px-6 py-4 border-b border-gray-100">
@@ -732,23 +748,11 @@
             {{-- ── TAB 1: Data Kontrak ── --}}
             <div id="editTab1" class="px-6 py-5 space-y-4">
 
-                {{-- No Kontrak --}}
-                <div>
-                    <label class="block text-xs font-semibold text-gray-600 mb-1.5">No Kontrak</label>
-                    <input type="text" name="no_kontrak" id="edit_no_kontrak"
-                        class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-400" required>
-                </div>
+                {{-- No Kontrak (hidden - tidak bisa diubah) --}}
+                <input type="hidden" name="no_kontrak" id="edit_no_kontrak">
 
-                {{-- Penawaran --}}
-                <div>
-                    <label class="block text-xs font-semibold text-gray-600 mb-1.5">Penawaran</label>
-                    <select name="penawaran_id" id="edit_penawaran_id"
-                        class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-400" required>
-                        @foreach ($penawarans as $p)
-                        <option value="{{ $p->id }}">{{ $p->no_penawaran }} – {{ $p->customer_name ?? $p->kepada }}</option>
-                        @endforeach
-                    </select>
-                </div>
+                {{-- Penawaran (hidden - tidak bisa diubah) --}}
+                <input type="hidden" name="penawaran_id" id="edit_penawaran_id">
 
                 {{-- Tanggal --}}
                 <div class="grid grid-cols-2 gap-3">
@@ -839,7 +843,9 @@
                         <label class="block text-xs font-semibold text-gray-600 mb-1.5">Email Pihak Kedua (Optional)</label>
                         <input type="email" name="email_kedua" id="edit_email_kedua"
                             placeholder="email@example.com"
+                            oninput="validateEmailKedua('edit_email_kedua', 'edit_email_error')"
                             class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-400">
+                        <span id="edit_email_error" class="text-xs text-red-600 mt-1 hidden"></span>
                     </div>
                     <div class="col-span-2">
                         <label class="block text-xs font-semibold text-gray-600 mb-1.5">Alamat Pihak Kedua <span class="text-red-500">*</span></label>
@@ -946,6 +952,14 @@
                 </div>
             </div>
 
+            {{-- Grand Total dari Penawaran --}}
+            <div class="border-t border-gray-100 pt-4">
+                <div class="flex items-center justify-between">
+                    <p class="text-xs font-semibold text-gray-500 uppercase tracking-wide">Grand Total Penawaran</p>
+                    <p id="d_grand_total" class="text-lg font-bold text-blue-700">-</p>
+                </div>
+            </div>
+
             {{-- Kendaraan --}}
             <div class="border-t border-gray-100 pt-4">
                 <p class="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Kendaraan</p>
@@ -977,6 +991,36 @@
      JAVASCRIPT
 ═══════════════════════════════════════════════════ --}}
 <script>
+    // ── Validasi Email Real-time ───────────────────
+    function validateEmailKedua(inputId, errorId) {
+        const input = document.getElementById(inputId);
+        const error = document.getElementById(errorId);
+        const value = input.value.trim();
+        
+        // Jika kosong (optional), valid
+        if (value === '') {
+            error.classList.add('hidden');
+            error.textContent = '';
+            input.classList.remove('border-red-500');
+            return true;
+        }
+        
+        // Validasi format email: harus ada @ dan domain
+        const emailPattern = /^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$/;
+        
+        if (!emailPattern.test(value)) {
+            error.classList.remove('hidden');
+            error.textContent = '⚠️ Format email harus valid (contoh: nama@domain.com)';
+            input.classList.add('border-red-500');
+            return false;
+        } else {
+            error.classList.add('hidden');
+            error.textContent = '';
+            input.classList.remove('border-red-500');
+            return true;
+        }
+    }
+
     // ── Modal helpers ──────────────────────────────
     function openModal(id) {
         document.getElementById(id).classList.remove('hidden');
@@ -992,9 +1036,7 @@
 
     function fetchPenawaranDetail(penawaranId) {
         if (!penawaranId) {
-            _currentItems = [];
             document.getElementById('preview_penawaran').classList.add('hidden');
-            document.getElementById('selesai_per_kendaraan').classList.add('hidden');
             return;
         }
         if (_penawaranCache[penawaranId]) {
@@ -1012,7 +1054,6 @@
 
     function renderPenawaranPreview(data) {
         const items = data.items || [];
-        _currentItems = items; // simpan ke cache untuk calcTanggalSelesai
 
         // ── Durasi per item ──────────────────────────
         // Konversi semua durasi ke hari untuk menentukan yang terpanjang
@@ -1055,12 +1096,23 @@
         document.getElementById('hidden_durasi_value').value = maxVal;
         document.getElementById('hidden_durasi_satuan').value = maxSat;
 
-        // Kalkulasi ulang tanggal selesai jika perjanjian sudah diisi
-        calcTanggalSelesai();
-
-        // Total
-        const total = data.total ? 'Rp ' + parseFloat(data.total).toLocaleString('id-ID', {minimumFractionDigits:0}) : '-';
-        document.getElementById('preview_total').textContent = total;
+        // Grand Total (qty × price × durasi)
+        let grandTotalValue = parseFloat(data.grand_total) || 0;
+        
+        // Fallback: jika grand_total kosong/null, hitung manual dari items
+        if (!grandTotalValue && items.length > 0) {
+            grandTotalValue = items.reduce((sum, item) => {
+                const qty = parseInt(item.qty) || 1;
+                const price = parseFloat(item.price) || 0;
+                const durasi = parseInt(item.durasi) || parseInt(data.periode) || 1;
+                return sum + (qty * price * durasi);
+            }, 0);
+        }
+        
+        const grandTotal = grandTotalValue > 0 
+            ? 'Rp ' + grandTotalValue.toLocaleString('id-ID', {minimumFractionDigits:0}) 
+            : 'Rp 0';
+        document.getElementById('preview_total').textContent = grandTotal;
 
         // Daftar kendaraan
         const listEl = document.getElementById('preview_kendaraan_list');
@@ -1092,54 +1144,6 @@
         }
 
         document.getElementById('preview_penawaran').classList.remove('hidden');
-    }
-
-    // ── Hitung tanggal selesai otomatis per kendaraan ──────────
-    // Mulai = perjanjian_pembayaran (langsung, tanpa +1 hari)
-    // Selesai = mulai + durasi per item
-    let _currentItems = []; // cache items dari penawaran terakhir
-
-    function calcTanggalSelesai() {
-        const perjanjianStr = document.getElementById('create_perjanjian_pembayaran').value;
-        const selesaiWrap   = document.getElementById('selesai_per_kendaraan');
-        const selesaiList   = document.getElementById('list_selesai_kendaraan');
-
-        if (!perjanjianStr || _currentItems.length === 0) {
-            selesaiWrap.classList.add('hidden');
-            return;
-        }
-
-        const opts = { day: 'numeric', month: 'long', year: 'numeric' };
-
-        // Mulai = perjanjian (langsung)
-        const mulai = new Date(perjanjianStr);
-
-        const rows = _currentItems.map(item => {
-            if (!item.kendaraan) return '';
-            const durVal = parseInt(item.durasi) || 1;
-            const durSat = (item.satuan_durasi || 'bulan').toLowerCase();
-            const satLabel = durSat === 'tahun' ? 'Tahun' : durSat === 'bulan' ? 'Bulan' : 'Hari';
-            const label  = `${item.kendaraan.merk || '-'} – ${item.kendaraan.nopol || ''}`.trim();
-
-            let selesai = new Date(mulai);
-            if (durSat === 'hari')       selesai.setDate(selesai.getDate() + durVal);
-            else if (durSat === 'tahun') selesai.setFullYear(selesai.getFullYear() + durVal);
-            else                         selesai.setMonth(selesai.getMonth() + durVal);
-
-            return `<div class="flex items-center justify-between bg-indigo-50 border border-indigo-200 rounded-lg px-3 py-2">
-                <div class="flex items-center gap-2 min-w-0">
-                    <i class="fa fa-car text-indigo-400 text-xs flex-shrink-0"></i>
-                    <span class="text-xs font-semibold text-gray-800 truncate">${label}</span>
-                    <span class="text-[10px] text-indigo-500 flex-shrink-0">(${durVal} ${satLabel})</span>
-                </div>
-                <span class="ml-3 flex-shrink-0 text-xs font-bold text-indigo-700">
-                    ${mulai.toLocaleDateString('id-ID', opts)} – ${selesai.toLocaleDateString('id-ID', opts)}
-                </span>
-            </div>`;
-        }).filter(Boolean).join('');
-
-        selesaiList.innerHTML = rows || '<p class="text-xs text-gray-400">Tidak ada kendaraan</p>';
-        selesaiWrap.classList.remove('hidden');
     }
 
     // ── Approve modal ──────────────────────────────
@@ -1435,7 +1439,7 @@
         const mulai = new Date(tglKontrakStr);
         if (isNaN(mulai)) return text;
 
-        // Hitung tanggal selesai berdasarkan durasi (sama seperti logik calcTanggalSelesai)
+        // Hitung tanggal selesai berdasarkan durasi
         let selesai = new Date(mulai);
         if (durasiSatuan === 'hari') {
             selesai.setDate(selesai.getDate() + durasiValue);
@@ -1656,6 +1660,14 @@
         document.getElementById('d_durasi').textContent       = data.durasi_value ? `${data.durasi_value} ${data.durasi_satuan}` : '-';
         document.getElementById('d_tgl_mulai').textContent    = fmt(data.tanggal_kontrak);
         document.getElementById('d_tgl_selesai').textContent  = fmt(data.tanggal_selesai);
+
+        // Grand Total dari Penawaran
+        const grandTotal = data.penawaran?.grand_total;
+        if (grandTotal && parseFloat(grandTotal) > 0) {
+            document.getElementById('d_grand_total').textContent = 'Rp ' + parseFloat(grandTotal).toLocaleString('id-ID', {minimumFractionDigits: 0});
+        } else {
+            document.getElementById('d_grand_total').textContent = '-';
+        }
 
         // Status badge
         const statusColors = {

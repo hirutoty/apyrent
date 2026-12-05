@@ -15,6 +15,7 @@ use App\Http\Controllers\Admin\KendaraanController;
 use App\Http\Controllers\Admin\JenisController;
 use App\Http\Controllers\Admin\KirController;
 use App\Http\Controllers\Admin\KirHistoryController;
+use App\Http\Controllers\Admin\LaporanKehilanganController;
 use App\Http\Controllers\Admin\PelangganController;
 use App\Http\Controllers\Admin\MemberController;
 use App\Http\Controllers\Admin\MemberKendaraanController;
@@ -49,6 +50,7 @@ use App\Http\Controllers\Admin\VirtualController;
 use App\Http\Controllers\Admin\BukubesarController;
 use App\Http\Controllers\Admin\GpsKendaraanHistoryController;
 use App\Http\Controllers\Admin\PajakController;
+use App\Http\Controllers\Admin\ChartDataController;
 
 // ── Serve Temp Files Route (with authentication) ────────────
 Route::get('/storage/{path}', function ($path) {
@@ -162,6 +164,33 @@ use App\Http\Controllers\User\ProfileController;
 Route::redirect('/', '/index');
 
 Route::view('/index', 'index');
+
+// ── TEMPORARY: Debug Data Leasing View (DELETE after use) ────────────────────
+Route::get('/debug-data-leasing', function () {
+    // Render view yang sama dengan controller tapi dengan data hardcoded
+    $leasingQuery = \App\Models\DataLeasing::with('dataKontrak')->latest();
+    $leasings = $leasingQuery->paginate(15, ['*'], 'leasing_page')->withQueryString();
+    
+    $dataKontraks = \App\Models\DataKontrak::with('kendaraan')->latest()->get();
+    $kendaraans   = \App\Models\Kendaraan::orderBy('merk')->get();
+    
+    $kontrakQuery = \App\Models\DataKontrak::with(['kendaraan', 'attachments'])->latest();
+    $kontraks = $kontrakQuery->paginate(15, ['*'], 'kontrak_page')->withQueryString();
+    
+    // Debug info
+    echo "<!-- DEBUG INFO -->";
+    echo "<!-- Total Leasings: " . $leasings->total() . " -->";
+    echo "<!-- Leasings Count: " . $leasings->count() . " -->";
+    echo "<!-- First Item: " . ($leasings->first() ? $leasings->first()->no_kontrak : 'NULL') . " -->";
+    echo "<!-- -->";
+    
+    return view('admin.data_leasing.index', compact(
+        'leasings',
+        'dataKontraks',
+        'kendaraans',
+        'kontraks'
+    ));
+});
 
 Route::get('/login', [LoginController::class, 'index'])
   ->name('login');
@@ -538,8 +567,47 @@ Route::middleware(['auth', 'check.status'])->prefix('admin')->group(function () 
   Route::post('/rental/{id}/update-status', [RentalController::class, 'updateStatus'])
     ->name('rental.update-status');
   Route::post('/rental/{id}/update-status2', [RentalController::class, 'toogletatus'])->name('rental.update-status2');
+  
+  // Status workflow management
+  Route::get('/rental/{id}/status-actions', [RentalController::class, 'getStatusActions'])
+    ->name('rental.status-actions');
+  Route::get('/rental/{id}/validate-completion', [RentalController::class, 'validateCompletion'])
+    ->name('rental.validate-completion');
+  
+  Route::post('/rental/{id}/update-pembayaran-dokumen', [RentalController::class, 'updatePembayaranDokumen'])
+    ->name('rental.updatePembayaranDokumen');
+  Route::post('/rental/{id}/update-pelunasan', [RentalController::class, 'updatePelunasan'])
+    ->name('rental.updatePelunasan');
+  Route::post('/rental/{id}/update-biaya-sopir', [RentalController::class, 'updateBiayaSopir'])
+    ->name('rental.updateBiayaSopir');
+  Route::put('/rental/{id}/update-status-sopir', [RentalController::class, 'updateStatusSopir'])
+    ->name('rental.updateStatusSopir');
+  Route::post('/rental/{id}/bayar-sopir', [RentalController::class, 'bayarSopir'])
+    ->name('rental.bayarSopir');
+  Route::post('/rental/{id}/update-total-biaya', [RentalController::class, 'updateTotalBiaya'])
+    ->name('rental.updateTotalBiaya');
+  Route::patch('/rental/{id}/rekening-ppn', [RentalController::class, 'updateRekeningPpn'])
+    ->name('rental.updateRekeningPpn');
+  Route::post('/rental/{id}/update-ringkasan-biaya', [RentalController::class, 'updateRingkasanBiaya'])
+    ->name('rental.updateRingkasanBiaya');
+  Route::post('/rental/{id}/update-payment', [RentalController::class, 'updatePayment'])
+    ->name('rental.updatePayment');
 
-
+  // Booking routes
+  Route::get('/booking/{no_rental}', [App\Http\Controllers\Admin\BookingController::class, 'showBooking'])
+    ->name('booking.show');
+  Route::post('/booking/{no_rental}/update-pembayaran-dokumen', [App\Http\Controllers\Admin\BookingController::class, 'updatePembayaranDokumen'])
+    ->name('booking.updatePembayaranDokumen');
+  Route::post('/booking/{no_rental}/update-pelunasan', [App\Http\Controllers\Admin\BookingController::class, 'updatePelunasan'])
+    ->name('booking.updatePelunasan');
+  Route::post('/booking/{no_rental}/update-ringkasan', [App\Http\Controllers\Admin\BookingController::class, 'updateRingkasanBooking'])
+    ->name('booking.updateRingkasan');
+  Route::post('/booking/{no_rental}/update-rekening-ppn', [App\Http\Controllers\Admin\BookingController::class, 'updateRekeningPpn'])
+    ->name('booking.updateRekeningPpn');
+  Route::post('/booking/{no_rental}/update-status-bulk', [App\Http\Controllers\Admin\BookingController::class, 'updateStatusBulk'])
+    ->name('booking.updateStatusBulk');
+  Route::get('/booking/{no_rental}/invoice-pdf', [App\Http\Controllers\Admin\BookingController::class, 'invoiceBookingPdf'])
+    ->name('booking.invoicePdf');
 
   Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
@@ -549,8 +617,12 @@ Route::middleware(['auth', 'check.status'])->prefix('admin')->group(function () 
   })->name('test-chart');
 
   // Chart Data API
-  Route::get('/chart-data/{page}', [App\Http\Controllers\Admin\ChartDataController::class, 'getData'])
+  Route::get('/api/chart-data/{page}', [App\Http\Controllers\Admin\ChartDataController::class, 'getData'])
     ->name('chart.data');
+
+  // API endpoint untuk ceklist kondisi - ambil data kendaraan
+  Route::get('api/kendaraan/{id}', [KendaraanController::class, 'getKendaraanData'])
+    ->name('api.kendaraan.show');
 
   Route::resource('kendaraan', KendaraanController::class);
 
@@ -599,6 +671,17 @@ Route::middleware(['auth', 'check.status'])->prefix('admin')->group(function () 
 
   Route::resource('pelanggan', PelangganController::class)->except(['show']);
 
+  // ── Sopir Routes ──────────────────────────────────────────
+  Route::get('/sopir/search', [App\Http\Controllers\Admin\SopirController::class, 'searchSopir'])
+      ->name('sopir.search');
+  Route::get('/api/sopir/{id}', [App\Http\Controllers\Admin\SopirController::class, 'getSopirData'])
+      ->name('sopir.get');
+  Route::post('/sopir/{id}/delete-attachment', [App\Http\Controllers\Admin\SopirController::class, 'deleteAttachment'])
+      ->name('sopir.delete-attachment');
+  Route::put('/sopir/{id}/update-status-bayar', [App\Http\Controllers\Admin\SopirController::class, 'updateStatusBayar'])
+      ->name('sopir.updateStatusBayar');
+  Route::resource('sopir', App\Http\Controllers\Admin\SopirController::class);
+
   Route::get('/members/search', [MemberController::class, 'search'])->name('members.search');
   Route::resource('members', MemberController::class)->except(['create', 'edit']);
   Route::delete('/members/{id}/stnk', [MemberController::class, 'destroyStnk'])->name('members.stnk.destroy');
@@ -608,6 +691,20 @@ Route::middleware(['auth', 'check.status'])->prefix('admin')->group(function () 
 
 
   Route::resource('service', ServiceController::class);
+
+  // ── Ceklist Kondisi Routes ──────────────────────────────────
+  Route::get('ceklist-kondisi', [App\Http\Controllers\Admin\CeklistKondisiController::class, 'index'])
+      ->name('ceklist-kondisi.index');
+  Route::get('ceklist-kondisi/create/{kendaraan}', [App\Http\Controllers\Admin\CeklistKondisiController::class, 'create'])
+      ->name('ceklist-kondisi.create');
+  Route::post('ceklist-kondisi', [App\Http\Controllers\Admin\CeklistKondisiController::class, 'store'])
+      ->name('ceklist-kondisi.store');
+  Route::get('ceklist-kondisi/{id}', [App\Http\Controllers\Admin\CeklistKondisiController::class, 'show'])
+      ->name('ceklist-kondisi.show');
+  Route::get('ceklist-kondisi/{id}/print', [App\Http\Controllers\Admin\CeklistKondisiController::class, 'print'])
+      ->name('ceklist-kondisi.print');
+  Route::delete('ceklist-kondisi/{id}', [App\Http\Controllers\Admin\CeklistKondisiController::class, 'destroy'])
+      ->name('ceklist-kondisi.destroy');
 
   // Route tambahan Service History — HARUS di atas resource agar tidak bentrok dengan {service_history} param
   Route::post('service-history/categories', [ServiceHistoryController::class, 'storeCategory'])
@@ -744,6 +841,22 @@ Route::middleware(['auth', 'check.status'])->prefix('admin')->group(function () 
   Route::post('rental/{id}/status', [RentalController::class, 'updateStatus'])
     ->name('rental.updateStatus');
 
+  Route::post('/rental/{id}/update-pembayaran-dokumen', [RentalController::class, 'updatePembayaranDokumen'])
+    ->name('rental.updatePembayaranDokumen');
+
+  // Routes lama (masih bisa dipakai jika mau per item)
+  Route::post('/rental/{id}/update-metode-pembayaran', [RentalController::class, 'updateMetodePembayaran'])
+    ->name('rental.updateMetodePembayaran');
+
+  Route::post('/rental/{id}/update-jenis-pembayaran', [RentalController::class, 'updateJenisPembayaran'])
+    ->name('rental.updateJenisPembayaran');
+
+  Route::post('/rental/{id}/update-invoice', [RentalController::class, 'updateInvoice'])
+    ->name('rental.updateInvoice');
+
+  Route::post('/rental/{id}/update-kelayakan', [RentalController::class, 'updateKelayakan'])
+    ->name('rental.updateKelayakan');
+
   Route::post('/rental/{id}/pelunasan', [RentalController::class, 'pelunasan'])
     ->name('rental.pelunasan');
 
@@ -758,6 +871,90 @@ Route::middleware(['auth', 'check.status'])->prefix('admin')->group(function () 
 
   Route::resource('rental', RentalController::class)
     ->except(['create', 'edit']);
+
+  // Laporan Booking - Scoped to specific rental
+  // 2 tombol berbeda dengan fungsi berbeda:
+  // 1. "Kelola Laporan Booking" (per kendaraan) → mode default = 'single' (readonly)
+  // 2. "Laporan Booking Semua Kendaraan" → mode = 'all' (bisa pilih kendaraan)
+  Route::get('/rental/{rentalId}/laporan-booking/{mode?}', [RentalController::class, 'laporanBooking'])
+    ->name('rental.laporan-booking')
+    ->where('mode', 'single|all')
+    ->defaults('mode', 'single'); // Default mode adalah single (readonly)
+  
+  // Shortcut untuk mode 'all' (semua kendaraan)
+  Route::get('/rental/{rentalId}/laporan-booking-all', function($rentalId) {
+      return app(RentalController::class)->laporanBooking($rentalId, 'all');
+  })->name('rental.laporan-booking.all');
+  
+  Route::get('/rental/{rentalId}/laporan-booking/create', [RentalController::class, 'laporanBookingCreate'])
+    ->name('rental.laporan-booking.create');
+
+  // ── LAPORAN BOOKING ────────────────────────────────────────
+  Route::resource('laporan-booking', \App\Http\Controllers\Admin\LaporanBookingController::class)
+    ->except(['index', 'create']);
+  Route::delete('/laporan-booking/{id}/delete-lampiran', [\App\Http\Controllers\Admin\LaporanBookingController::class, 'deleteLampiran'])
+    ->name('laporan-booking.delete-lampiran');
+
+  // ── SOPIR (Driver Management) ────────────────────────────────────────
+  Route::resource('sopir', \App\Http\Controllers\Admin\SopirController::class);
+  Route::delete('/sopir/{id}/delete-attachment', [\App\Http\Controllers\Admin\SopirController::class, 'deleteAttachment'])
+    ->name('sopir.delete-attachment');
+  
+  // API endpoints for sopir autosuggest
+  Route::get('/admin/sopir/search', [\App\Http\Controllers\Admin\SopirController::class, 'searchSopir'])
+    ->name('sopir.search');
+  Route::get('/admin/sopir/{id}/data', [\App\Http\Controllers\Admin\SopirController::class, 'getSopirData'])
+    ->name('sopir.get-data');
+  
+  // API endpoint for keluarga data (for edit modal)
+  Route::get('/sopir/{id}/keluarga', [\App\Http\Controllers\Admin\SopirController::class, 'getKeluargaData'])
+    ->name('sopir.keluarga');
+
+  // ── SOPIR KELUARGA ────────────────────────────────────────
+  Route::post('/sopir-keluarga', [\App\Http\Controllers\Admin\SopirKeluargaController::class, 'store'])
+    ->name('sopir-keluarga.store');
+  Route::get('/sopir-keluarga/{id}', [\App\Http\Controllers\Admin\SopirKeluargaController::class, 'show'])
+    ->name('sopir-keluarga.show');
+  Route::put('/sopir-keluarga/{id}', [\App\Http\Controllers\Admin\SopirKeluargaController::class, 'update'])
+    ->name('sopir-keluarga.update');
+  Route::delete('/sopir-keluarga/{id}', [\App\Http\Controllers\Admin\SopirKeluargaController::class, 'destroy'])
+    ->name('sopir-keluarga.destroy');
+  Route::post('/sopir-keluarga/{id}/delete-attachment', [\App\Http\Controllers\Admin\SopirKeluargaController::class, 'deleteAttachment'])
+    ->name('sopir-keluarga.delete-attachment');
+
+  // ── PEMBAYARAN SOPIR ────────────────────────────────────────
+  Route::post('/rental/{rentalId}/sopir/pembayaran', [\App\Http\Controllers\Admin\PembayaranSopirController::class, 'store'])
+    ->name('pembayaran-sopir.store');
+  Route::get('/pembayaran-sopir', [\App\Http\Controllers\Admin\PembayaranSopirController::class, 'index'])
+    ->name('pembayaran-sopir.index');
+  Route::get('/pembayaran-sopir/{id}', [\App\Http\Controllers\Admin\PembayaranSopirController::class, 'show'])
+    ->name('pembayaran-sopir.show');
+
+  // ── BATAS ZONA ────────────────────────────────────────
+  Route::post('/rental/{rentalId}/batas-zona', [\App\Http\Controllers\Admin\BatasZonaController::class, 'store'])
+    ->name('batas-zona.store');
+  Route::delete('/batas-zona/{id}', [\App\Http\Controllers\Admin\BatasZonaController::class, 'destroy'])
+    ->name('batas-zona.destroy');
+
+  // ── SERAH TERIMA ────────────────────────────────────────
+  Route::get('serahterima', [App\Http\Controllers\Admin\SerahterimaController::class, 'index'])
+    ->name('serahterima.index');
+  
+  // Booking routes
+  Route::post('serahterima/booking', [App\Http\Controllers\Admin\SerahterimaController::class, 'storeBooking'])
+    ->name('serahterima.booking.store');
+  Route::put('serahterima/booking/{id}', [App\Http\Controllers\Admin\SerahterimaController::class, 'updateBooking'])
+    ->name('serahterima.booking.update');
+  Route::delete('serahterima/booking/{id}', [App\Http\Controllers\Admin\SerahterimaController::class, 'destroyBooking'])
+    ->name('serahterima.booking.destroy');
+  
+  // Kontrak routes
+  Route::post('serahterima/kontrak', [App\Http\Controllers\Admin\SerahterimaController::class, 'storeKontrak'])
+    ->name('serahterima.kontrak.store');
+  Route::put('serahterima/kontrak/{id}', [App\Http\Controllers\Admin\SerahterimaController::class, 'updateKontrak'])
+    ->name('serahterima.kontrak.update');
+  Route::delete('serahterima/kontrak/{id}', [App\Http\Controllers\Admin\SerahterimaController::class, 'destroyKontrak'])
+    ->name('serahterima.kontrak.destroy');
 
   Route::resource('hutang-vendor', HutangVendorController::class);
 
@@ -812,6 +1009,7 @@ Route::middleware(['auth', 'check.status'])->prefix('admin')->group(function () 
 
   // ── PERIODE & REMAKS (nested, AJAX) ────────────────────────
   Route::prefix('invoices/{invoice}/periodes')->group(function () {
+    Route::post('/generate',                             [InvoicePeriodeController::class, 'generate'])     ->name('invoices.periodes.generate'); // ✅ NEW
     Route::get('/',                                      [InvoicePeriodeController::class, 'index'])        ->name('invoices.periodes.index');
     Route::post('/',                                     [InvoicePeriodeController::class, 'store'])        ->name('invoices.periodes.store');
     Route::put('/{periode}',                             [InvoicePeriodeController::class, 'update'])       ->name('invoices.periodes.update');
@@ -848,6 +1046,10 @@ Route::middleware(['auth', 'check.status'])->prefix('admin')->group(function () 
   // ── PENAWARAN ─── custom routes HARUS sebelum resource ──────────────
   Route::get('/penawaran/customer-search', [InvPenawaranController::class, 'customerSearch'])
     ->name('penawaran.customer-search');
+  Route::get('/penawaran/rental-bookings', [InvPenawaranController::class, 'getRentalBookings'])
+    ->name('penawaran.rental-bookings');
+  Route::get('/penawaran/rental/{noRental}', [InvPenawaranController::class, 'getRentalByNoRental'])
+    ->name('penawaran.rental-detail');
   Route::get('/admin/penawaran/pdf', [InvPenawaranController::class, 'exportPdf'])
     ->name('penawaran.pdf');
   Route::get('/penawaran/export/excel', [InvPenawaranController::class, 'exportExcel'])
@@ -900,6 +1102,10 @@ Route::middleware(['auth', 'check.status'])->prefix('admin')->group(function () 
   Route::resource('data-leasing', DataLeasingController::class)
     ->except(['create', 'edit', 'show']);
 
+  // ── CHART DATA API ──────────────────────────────────────────────────
+  Route::get('/admin/chart-data/{page}', [ChartDataController::class, 'getData'])
+    ->name('chart-data');
+
   // ── DATA KONTRAK ─────────────────────────────────────────────────────
   Route::get('/data-kontrak/generate-no', [DataKontrakController::class, 'generateNoKontrak'])
     ->name('data-kontrak.generate-no');
@@ -943,6 +1149,12 @@ Route::middleware(['auth', 'check.status'])->prefix('admin')->group(function () 
   // BUG
   // Schedule::command('app:reminder-pajak-command')
   // ->everyMinute();
+
+  // Storage
+  Route::get('/linkstorage', function(){
+    Artisan::call('storage:link');
+    return 'Storage Linked';
+  });
 
 
   // attachment
@@ -1104,4 +1316,1083 @@ Route::middleware(['auth', 'check.status'])->prefix('admin')->group(function () 
   // ── CHART DATA (centralized AJAX endpoint) ──────────────────────────────
   Route::get('/chart-data/{page}', [\App\Http\Controllers\Admin\ChartDataController::class, 'getData'])
     ->name('chart-data');
+
+  // ── LAPORAN KEHILANGAN ───────────────────────────────────────────────────
+  Route::get('/laporan-kehilangan',                      [LaporanKehilanganController::class, 'index'])             ->name('laporan-kehilangan.index');
+  Route::get('/laporan-kehilangan/create',               [LaporanKehilanganController::class, 'create'])            ->name('laporan-kehilangan.create');
+  Route::post('/laporan-kehilangan',                     [LaporanKehilanganController::class, 'store'])             ->name('laporan-kehilangan.store');
+  Route::post('/laporan-kehilangan/tambah-laporan',      [LaporanKehilanganController::class, 'tambahLaporanIndex'])->name('laporan-kehilangan.tambah-laporan-index');
+  Route::get('/laporan-kehilangan/{id}',                 [LaporanKehilanganController::class, 'show'])              ->name('laporan-kehilangan.show');
+  Route::post('/laporan-kehilangan/{id}/status',         [LaporanKehilanganController::class, 'updateStatus'])      ->name('laporan-kehilangan.update-status');
+  Route::post('/laporan-kehilangan/{id}/tambah-laporan', [LaporanKehilanganController::class, 'tambahLaporan'])     ->name('laporan-kehilangan.tambah-laporan');
+  Route::delete('/laporan-kehilangan/{id}',              [LaporanKehilanganController::class, 'destroy'])           ->name('laporan-kehilangan.destroy');
 });
+
+
+// DEBUG ROUTE - HAPUS SETELAH SELESAI
+Route::get('/debug-booking-data', function() {
+    $items = DB::table('inv_penawaran_items')
+        ->select('id', 'penawaran_id', 'rental_id', 'kendaraan_id')
+        ->latest('id')
+        ->take(5)
+        ->get();
+    
+    $rentals = DB::table('rentals')
+        ->select('id', 'no_rental', 'status', 'kendaraan_id', 'member_id')
+        ->latest('id')
+        ->take(5)
+        ->get();
+    
+    $penawarans = DB::table('inv_penawarans')
+        ->select('id', 'no_penawaran', 'status')
+        ->latest('id')
+        ->take(5)
+        ->get();
+    
+    return response()->json([
+        'inv_penawaran_items' => $items,
+        'rentals' => $rentals,
+        'penawarans' => $penawarans,
+    ], 200, [], JSON_PRETTY_PRINT);
+});
+
+// 🔍 DEBUG ROUTE: Cek data invoice
+Route::get('/debug-invoice-data', function() {
+    // Ambil 5 invoice terbaru
+    $invoices = \DB::table('invoices')
+        ->select('id', 'invoice_no', 'no_rental', 'kontrak_id', 'penawaran_id', 'created_at')
+        ->orderBy('id', 'desc')
+        ->limit(5)
+        ->get();
+    
+    // Ambil 5 payment terbaru
+    $payments = \DB::table('invoice_payments')
+        ->select('id', 'invoice_id', 'amount', 'payment_date', 'status', 'created_at')
+        ->orderBy('id', 'desc')
+        ->limit(5)
+        ->get();
+    
+    // Ambil 5 rental terbaru
+    $rentals = \DB::table('rentals')
+        ->select('id', 'no_rental', 'member_id', 'status', 'created_at')
+        ->orderBy('id', 'desc')
+        ->limit(5)
+        ->get();
+    
+    // Ambil 5 booking terbaru
+    $bookings = \DB::table('bookings')
+        ->select('id', 'no_rental', 'rental_id', 'total_biaya', 'created_at')
+        ->orderBy('id', 'desc')
+        ->limit(5)
+        ->get();
+    
+    return response()->json([
+        'message' => 'Debug Invoice & Payment Data',
+        'invoices' => $invoices,
+        'payments' => $payments,
+        'rentals' => $rentals,
+        'bookings' => $bookings,
+        'summary' => [
+            'total_invoices' => \DB::table('invoices')->count(),
+            'total_payments' => \DB::table('invoice_payments')->count(),
+            'invoices_with_no_rental' => \DB::table('invoices')->whereNotNull('no_rental')->where('no_rental', '!=', '')->count(),
+            'invoices_without_no_rental' => \DB::table('invoices')->where(function($q) {
+                $q->whereNull('no_rental')->orWhere('no_rental', '');
+            })->count(),
+        ]
+    ], 200, [], JSON_PRETTY_PRINT);
+});
+
+// ✅ FIX ROUTE: Update no_rental untuk invoice yang NULL
+Route::get('/admin/fix-invoice-no-rental', function() {
+    $invoicesFixed = 0;
+    $invoicesFailed = 0;
+    $log = [];
+    
+    $invoices = \App\Models\Invoice::whereNull('no_rental')
+        ->orWhere('no_rental', '')
+        ->with(['kontrak.penawaran', 'penawaran', 'penawarans'])
+        ->get();
+    
+    $log[] = "<h2 style='color: #2563eb; margin-bottom: 10px;'>🔧 Fix Invoice no_rental</h2>";
+    $log[] = "<p style='background: #dbeafe; padding: 10px; border-radius: 8px;'>Ditemukan <strong style='color: #1e40af;'>{$invoices->count()}</strong> invoices tanpa no_rental</p>";
+    $log[] = "<hr style='margin: 20px 0; border: 1px solid #e5e7eb;'>";
+    
+    foreach ($invoices as $invoice) {
+        $noRental = null;
+        
+        // Priority 1: Dari kontrak → penawaran → rental
+        if ($invoice->kontrak_id) {
+            $kontrak = $invoice->kontrak;
+            if ($kontrak && $kontrak->penawaran_id) {
+                $rental = \App\Models\Rental::whereHas('penawaranItem', function($q) use ($kontrak) {
+                    $q->where('penawaran_id', $kontrak->penawaran_id);
+                })->first();
+                
+                $noRental = $rental->no_rental ?? null;
+            }
+        }
+        
+        // Priority 2: Dari penawaran langsung
+        if (!$noRental && $invoice->penawaran_id) {
+            $rental = \App\Models\Rental::whereHas('penawaranItem', function($q) use ($invoice) {
+                $q->where('penawaran_id', $invoice->penawaran_id);
+            })->first();
+            
+            $noRental = $rental->no_rental ?? null;
+        }
+        
+        // Priority 3: Dari penawarans (many-to-many)
+        if (!$noRental && $invoice->penawarans->isNotEmpty()) {
+            $penawaranIds = $invoice->penawarans->pluck('id')->toArray();
+            $rental = \App\Models\Rental::whereHas('penawaranItem', function($q) use ($penawaranIds) {
+                $q->whereIn('penawaran_id', $penawaranIds);
+            })->first();
+            
+            $noRental = $rental->no_rental ?? null;
+        }
+        
+        if ($noRental) {
+            $invoice->update(['no_rental' => $noRental]);
+            $log[] = "<p style='color: #16a34a; padding: 8px; background: #f0fdf4; border-left: 4px solid #16a34a; margin: 5px 0;'>✓ Invoice #{$invoice->id} ({$invoice->invoice_no}): <strong>{$noRental}</strong></p>";
+            $invoicesFixed++;
+        } else {
+            $log[] = "<p style='color: #dc2626; padding: 8px; background: #fef2f2; border-left: 4px solid #dc2626; margin: 5px 0;'>✗ Invoice #{$invoice->id} ({$invoice->invoice_no}): Tidak ditemukan rental terkait</p>";
+            $invoicesFailed++;
+        }
+    }
+    
+    $log[] = "<hr style='margin: 20px 0; border: 1px solid #e5e7eb;'>";
+    $log[] = "<div style='background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 20px; border-radius: 12px; color: white;'>";
+    $log[] = "<h3 style='margin: 0 0 15px 0;'>📊 HASIL EKSEKUSI</h3>";
+    $log[] = "<p style='font-size: 18px; margin: 8px 0;'><strong>✅ Berhasil diperbaiki:</strong> <span style='font-size: 24px; font-weight: bold;'>{$invoicesFixed}</span></p>";
+    $log[] = "<p style='font-size: 18px; margin: 8px 0;'><strong>❌ Gagal:</strong> <span style='font-size: 24px; font-weight: bold;'>{$invoicesFailed}</span></p>";
+    $log[] = "<p style='font-size: 18px; margin: 8px 0;'><strong>📦 Total:</strong> <span style='font-size: 24px; font-weight: bold;'>" . ($invoicesFixed + $invoicesFailed) . "</span></p>";
+    $log[] = "</div>";
+    $log[] = "<hr style='margin: 20px 0; border: 1px solid #e5e7eb;'>";
+    $log[] = "<p style='text-align: center;'><a href='/admin/invoices' style='display: inline-block; background: #2563eb; color: white; padding: 12px 24px; border-radius: 8px; text-decoration: none; font-weight: bold;'>← Kembali ke Halaman Invoice</a></p>";
+    
+    return response('<html><head><meta charset="UTF-8"><title>Fix Invoice No Rental</title></head><body style="font-family: Arial, sans-serif; max-width: 900px; margin: 40px auto; padding: 20px;">' . implode("\n", $log) . '</body></html>');
+});
+
+// ✅ FIX: Auto-populate no_rental untuk Kontrak & Invoice yang sudah ada
+Route::get('/admin/fix-kontrak-no-rental', function () {
+    $kontraks = \App\Models\InvKontrak::whereNull('no_rental')
+        ->orWhere('no_rental', '')
+        ->with('penawaran')
+        ->get();
+    
+    $fixed = 0;
+    $failed = 0;
+    $failedDetails = [];
+    
+    foreach ($kontraks as $kontrak) {
+        if ($kontrak->penawaran && $kontrak->penawaran->no_rental) {
+            $kontrak->no_rental = $kontrak->penawaran->no_rental;
+            $kontrak->save();
+            $fixed++;
+        } else {
+            $failed++;
+            $failedDetails[] = [
+                'kontrak_id' => $kontrak->id,
+                'no_kontrak' => $kontrak->no_kontrak,
+                'penawaran_id' => $kontrak->penawaran_id,
+                'penawaran_no' => $kontrak->penawaran ? $kontrak->penawaran->no_penawaran : 'N/A',
+                'penawaran_has_no_rental' => $kontrak->penawaran ? ($kontrak->penawaran->no_rental ? 'Yes' : 'No') : 'Penawaran not found',
+            ];
+        }
+    }
+    
+    return response()->json([
+        'message' => "✅ Auto-populate no_rental untuk Kontrak selesai",
+        'total' => $kontraks->count(),
+        'fixed' => $fixed,
+        'failed' => $failed,
+        'failed_details' => $failedDetails,
+    ]);
+})->name('fix.kontrak.no_rental');
+
+Route::get('/admin/fix-invoice-no-rental-v2', function () {
+    $invoices = \App\Models\Invoice::whereNull('no_rental')
+        ->orWhere('no_rental', '')
+        ->with(['kontrak', 'penawaran'])
+        ->get();
+    
+    $fixed = 0;
+    $failed = 0;
+    
+    foreach ($invoices as $invoice) {
+        // Priority 1: Ambil dari Kontrak
+        if ($invoice->kontrak && $invoice->kontrak->no_rental) {
+            $invoice->no_rental = $invoice->kontrak->no_rental;
+            $invoice->save();
+            $fixed++;
+            continue;
+        }
+        
+        // Priority 2: Ambil dari Penawaran
+        if ($invoice->penawaran && $invoice->penawaran->no_rental) {
+            $invoice->no_rental = $invoice->penawaran->no_rental;
+            $invoice->save();
+            $fixed++;
+            continue;
+        }
+        
+        $failed++;
+    }
+    
+    return response()->json([
+        'message' => "✅ Auto-populate no_rental untuk Invoice selesai",
+        'total' => $invoices->count(),
+        'fixed' => $fixed,
+        'failed' => $failed,
+    ]);
+})->name('fix.invoice.no_rental.v2');
+
+
+// 🔧 FIX: Backfill no_rental untuk Penawaran lama (yang NULL)
+Route::get('/admin/fix-penawaran-no-rental', function () {
+    $fixed = 0;
+    $failed = 0;
+    $failedDetails = [];
+    
+    // Ambil semua Penawaran yang no_rental masih NULL
+    $penawarans = \App\Models\InvPenawaran::whereNull('no_rental')->get();
+    
+    foreach ($penawarans as $penawaran) {
+        try {
+            // Ambil rental_id dari item pertama
+            $firstItem = \App\Models\InvPenawaranItem::where('penawaran_id', $penawaran->id)->first();
+            
+            if (!$firstItem || !$firstItem->rental_id) {
+                $failed++;
+                $failedDetails[] = [
+                    'penawaran_id' => $penawaran->id,
+                    'no_penawaran' => $penawaran->no_penawaran,
+                    'reason' => 'No rental_id in items',
+                ];
+                continue;
+            }
+            
+            // Ambil no_rental dari rental
+            $rental = \App\Models\Rental::find($firstItem->rental_id);
+            if (!$rental || !$rental->no_rental) {
+                $failed++;
+                $failedDetails[] = [
+                    'penawaran_id' => $penawaran->id,
+                    'no_penawaran' => $penawaran->no_penawaran,
+                    'rental_id' => $firstItem->rental_id,
+                    'reason' => 'Rental not found or no_rental is NULL',
+                ];
+                continue;
+            }
+            
+            // Update penawaran.no_rental
+            $penawaran->update(['no_rental' => $rental->no_rental]);
+            
+            // Auto-cascade: Update kontrak & invoice yang terkait
+            $kontrak = \App\Models\InvKontrak::where('penawaran_id', $penawaran->id)->first();
+            if ($kontrak) {
+                $kontrak->update(['no_rental' => $rental->no_rental]);
+                
+                // Update invoices
+                \App\Models\Invoice::where('kontrak_id', $kontrak->id)
+                    ->update(['no_rental' => $rental->no_rental]);
+            }
+            
+            $fixed++;
+        } catch (\Exception $e) {
+            $failed++;
+            $failedDetails[] = [
+                'penawaran_id' => $penawaran->id,
+                'no_penawaran' => $penawaran->no_penawaran,
+                'error' => $e->getMessage(),
+            ];
+        }
+    }
+    
+    return response()->json([
+        'message' => '✅ Backfill no_rental untuk Penawaran selesai',
+        'total' => $penawarans->count(),
+        'fixed' => $fixed,
+        'failed' => $failed,
+        'failed_details' => $failedDetails,
+    ], 200, [], JSON_PRETTY_PRINT);
+})->name('fix.penawaran.no_rental');
+
+
+// 🔧 FIX: Recalculate Sisa Tagihan untuk semua Booking (pakai subtotal tanpa PPN/PPH)
+Route::get('/admin/fix-booking-sisa-tagihan', function () {
+    $fixed = 0;
+    $skipped = 0;
+    $details = [];
+    
+    // Ambil semua booking
+    $bookings = \App\Models\Booking::all();
+    
+    foreach ($bookings as $booking) {
+        try {
+            // Hitung invoice payments (subtotal tanpa PPN/PPH)
+            $invoicePaymentBreakdown = $booking->getInvoicePaymentSummary();
+            $totalInvoicePayments = collect($invoicePaymentBreakdown)->sum('total_paid');
+            
+            // Hitung total DP dan Pelunasan langsung
+            $totalDp = ($booking->nominal_dp ?? 0);
+            $totalPelunasan = ($booking->nominal_pelunasan ?? 0);
+            
+            // Hitung total dari rentals
+            $rentals = \App\Models\Rental::where('no_rental', $booking->no_rental)->get();
+            $totalDpRentals = $rentals->sum('nominal_dp');
+            $totalPelunasanRentals = $rentals->sum('nominal_pelunasan');
+            
+            $totalDp += $totalDpRentals;
+            $totalPelunasan += $totalPelunasanRentals;
+            
+            // Recalculate sisa tagihan
+            $totalBiaya = $booking->total_biaya ?? 0;
+            $sisaTagihanBaru = max(0, $totalBiaya - $totalDp - $totalPelunasan - $totalInvoicePayments);
+            
+            $details[] = [
+                'no_rental' => $booking->no_rental,
+                'total_biaya' => $totalBiaya,
+                'total_dp' => $totalDp,
+                'total_pelunasan' => $totalPelunasan,
+                'total_invoice_payments' => $totalInvoicePayments,
+                'sisa_tagihan_baru' => $sisaTagihanBaru,
+                'invoice_count' => count($invoicePaymentBreakdown),
+            ];
+            
+            $fixed++;
+        } catch (\Exception $e) {
+            $skipped++;
+            $details[] = [
+                'no_rental' => $booking->no_rental,
+                'error' => $e->getMessage(),
+            ];
+        }
+    }
+    
+    return response()->json([
+        'message' => '✅ Recalculate Sisa Tagihan selesai',
+        'total' => $bookings->count(),
+        'fixed' => $fixed,
+        'skipped' => $skipped,
+        'details' => $details,
+    ], 200, [], JSON_PRETTY_PRINT);
+})->name('fix.booking.sisa_tagihan');
+
+
+// 🔍 DEBUG: Cek alur data Rental → Penawaran → Kontrak → Invoice → Payment
+Route::get('/admin/debug-payment-flow/{no_rental}', function ($no_rental) {
+    $result = [
+        'no_rental' => $no_rental,
+    ];
+    
+    // 1. Cek Rental
+    $rental = \App\Models\Rental::where('no_rental', $no_rental)->first();
+    $result['rental'] = $rental ? [
+        'id' => $rental->id,
+        'no_rental' => $rental->no_rental,
+        'biaya_dasar' => $rental->biaya_dasar,
+        'total_biaya' => $rental->total_biaya,
+    ] : 'NOT FOUND';
+    
+    // 2. Cek Penawaran
+    $penawaran = \App\Models\InvPenawaran::where('no_rental', $no_rental)->first();
+    $result['penawaran'] = $penawaran ? [
+        'id' => $penawaran->id,
+        'no_penawaran' => $penawaran->no_penawaran,
+        'no_rental' => $penawaran->no_rental,
+    ] : 'NOT FOUND';
+    
+    // 3. Cek Kontrak
+    $kontrak = null;
+    if ($penawaran) {
+        $kontrak = \App\Models\InvKontrak::where('penawaran_id', $penawaran->id)->first();
+    }
+    $result['kontrak'] = $kontrak ? [
+        'id' => $kontrak->id,
+        'no_kontrak' => $kontrak->no_kontrak,
+        'penawaran_id' => $kontrak->penawaran_id,
+        'no_rental' => $kontrak->no_rental ?? 'NULL ❌',
+    ] : 'NOT FOUND';
+    
+    // 4. Cek Invoice
+    $invoices = collect(); // Use Collection instead of array
+    if ($kontrak) {
+        $invoices = \App\Models\Invoice::where('kontrak_id', $kontrak->id)->get();
+    }
+    $result['invoices'] = $invoices->map(function($inv) {
+        return [
+            'id' => $inv->id,
+            'invoice_no' => $inv->invoice_no,
+            'kontrak_id' => $inv->kontrak_id,
+            'no_rental' => $inv->no_rental ?? 'NULL ❌',
+            'total' => $inv->total,
+        ];
+    })->toArray();
+    
+    // 5. Cek Payments
+    $allPayments = [];
+    foreach ($invoices as $invoice) {
+        $payments = \App\Models\InvoicePayment::where('invoice_id', $invoice->id)
+            ->where('status', 'Verified')
+            ->get();
+        
+        foreach ($payments as $payment) {
+            $allPayments[] = [
+                'id' => $payment->id,
+                'invoice_id' => $payment->invoice_id,
+                'invoice_no' => $invoice->invoice_no,
+                'amount' => $payment->amount,
+                'status' => $payment->status,
+                'payment_date' => $payment->payment_date,
+            ];
+        }
+    }
+    $result['payments_verified'] = $allPayments;
+    $result['total_payment'] = collect($allPayments)->sum('amount');
+    
+    // 6. Cek Booking
+    $booking = \App\Models\Booking::where('no_rental', $no_rental)->first();
+    $result['booking'] = $booking ? [
+        'id' => $booking->id,
+        'no_rental' => $booking->no_rental,
+        'total_biaya' => $booking->total_biaya,
+        'nominal_dp' => $booking->nominal_dp,
+        'nominal_pelunasan' => $booking->nominal_pelunasan,
+    ] : 'NOT FOUND';
+    
+    // 7. Test method getInvoicePaymentSummary()
+    if ($booking) {
+        $result['invoice_payment_summary'] = $booking->getInvoicePaymentSummary();
+    }
+    
+    return response()->json($result, 200, [], JSON_PRETTY_PRINT);
+})->name('debug.payment.flow');
+
+
+// 🔧 MIGRATION VIA WEB: Run migration via browser
+Route::get('/admin/run-migration', function () {
+    try {
+        \Illuminate\Support\Facades\Artisan::call('migrate', [
+            '--force' => true,
+        ]);
+        
+        $output = \Illuminate\Support\Facades\Artisan::output();
+        
+        return response()->json([
+            'success' => true,
+            'message' => 'Migration berhasil dijalankan!',
+            'output' => $output,
+        ]);
+    } catch (\Exception $e) {
+        return response()->json([
+            'success' => false,
+            'message' => 'Migration gagal: ' . $e->getMessage(),
+            'trace' => $e->getTraceAsString(),
+        ], 500);
+    }
+})->name('admin.run.migration');
+
+
+// 🔧 FIX: Backfill tipe_rental dan biaya_perkendaraan untuk rental lama
+Route::get('/admin/fix-rental-tipe-biaya', function () {
+    $fixed = 0;
+    $failed = 0;
+    $failedDetails = [];
+    
+    // Ambil rental yang tipe_rental atau biaya_perkendaraan masih NULL
+    $rentals = \App\Models\Rental::where(function($q) {
+        $q->whereNull('tipe_rental')
+          ->orWhereNull('biaya_perkendaraan');
+    })->with('kendaraan')->get();
+    
+    foreach ($rentals as $rental) {
+        try {
+            // 1. Tentukan tipe_rental berdasarkan durasi yang ada
+            $tipeRental = null;
+            $durasi = 0;
+            
+            if ($rental->durasi_hari > 0) {
+                $tipeRental = 'harian';
+                $durasi = $rental->durasi_hari;
+            } elseif ($rental->durasi_bulan > 0) {
+                $tipeRental = 'bulanan';
+                $durasi = $rental->durasi_bulan;
+            } elseif ($rental->durasi_tahun > 0) {
+                $tipeRental = 'tahunan';
+                $durasi = $rental->durasi_tahun;
+            } else {
+                // Fallback: hitung dari tanggal
+                $tanggalMulai = \Carbon\Carbon::parse($rental->tanggal_mulai);
+                $tanggalSelesai = \Carbon\Carbon::parse($rental->tanggal_selesai);
+                $diffInDays = $tanggalSelesai->diffInDays($tanggalMulai);
+                
+                if ($diffInDays < 30) {
+                    $tipeRental = 'harian';
+                    $durasi = $diffInDays;
+                } elseif ($diffInDays < 365) {
+                    $tipeRental = 'bulanan';
+                    $durasi = round($diffInDays / 30);
+                } else {
+                    $tipeRental = 'tahunan';
+                    $durasi = round($diffInDays / 365);
+                }
+            }
+            
+            // 2. Hitung biaya_perkendaraan (rate) dari biaya_dasar / durasi
+            $biayaPerkendaraan = 0;
+            if ($rental->biaya_dasar > 0 && $durasi > 0) {
+                $biayaPerkendaraan = round($rental->biaya_dasar / $durasi);
+            } else if ($rental->kendaraan) {
+                // Fallback: ambil dari data kendaraan
+                $biayaPerkendaraan = match($tipeRental) {
+                    'harian' => $rental->kendaraan->harga_sewa_per_hari ?? 0,
+                    'bulanan' => $rental->kendaraan->harga_sewa_per_jam ?? 0,
+                    'tahunan' => ($rental->kendaraan->harga_sewa_per_jam ?? 0) * 12,
+                    default => 0,
+                };
+            }
+            
+            // 3. Update rental
+            $rental->update([
+                'tipe_rental' => $tipeRental,
+                'biaya_perkendaraan' => $biayaPerkendaraan,
+            ]);
+            
+            $fixed++;
+        } catch (\Exception $e) {
+            $failed++;
+            $failedDetails[] = [
+                'rental_id' => $rental->id,
+                'no_rental' => $rental->no_rental,
+                'error' => $e->getMessage(),
+            ];
+        }
+    }
+    
+    return response()->json([
+        'message' => '✅ Backfill tipe_rental & biaya_perkendaraan selesai',
+        'total' => $rentals->count(),
+        'fixed' => $fixed,
+        'failed' => $failed,
+        'failed_details' => $failedDetails,
+    ], 200, [], JSON_PRETTY_PRINT);
+})->name('fix.rental.tipe.biaya');
+
+
+
+// Route DEBUG: cek invoice payment_invoices
+Route::get('/admin/debug-invoice/{no}', function($no) {
+    $inv = \App\Models\Invoice::where('invoice_no', $no)->first();
+    if (!$inv) return "Invoice $no tidak ditemukan";
+    
+    $paid = $inv->payments()->where('status', 'Verified')->sum('amount');
+    $sisa = $inv->total - $paid;
+    
+    // Cek summary
+    $summary = \App\Models\InvSummary::where('invoice_id', $inv->id)->first();
+    
+    // Cek rental
+    $rental = $inv->rental_id ? \App\Models\Rental::find($inv->rental_id) : null;
+    
+    return "
+        <h2>Invoice: {$inv->invoice_no}</h2>
+        <p>Customer: {$inv->customer_name}</p>
+        <p><strong>Total Invoice (database invoices.total):</strong> Rp " . number_format($inv->total, 0, ',', '.') . "</p>
+        <p><strong>Sudah Dibayar (Verified):</strong> Rp " . number_format($paid, 0, ',', '.') . "</p>
+        <p><strong>Sisa Belum Dibayar:</strong> Rp " . number_format($sisa, 0, ',', '.') . "</p>
+        <hr>
+        <h3>Summary (inv_summaries table):</h3>
+        " . ($summary ? "
+        <p><strong>Total Summary:</strong> " . ($summary->total ? 'Rp ' . number_format($summary->total, 0, ',', '.') : 'NULL') . "</p>
+        <p><strong>Paid Summary:</strong> Rp " . number_format($summary->paid ?? 0, 0, ',', '.') . "</p>
+        <p><strong>Remaining Summary:</strong> Rp " . number_format($summary->remaining ?? 0, 0, ',', '.') . "</p>
+        " : "<p>Tidak ada summary</p>") . "
+        <hr>
+        <h3>Rental Origin:</h3>
+        " . ($rental ? "
+        <p><strong>Rental ID:</strong> {$rental->id}</p>
+        <p><strong>No Rental:</strong> {$rental->no_rental}</p>
+        <p><strong>Customer:</strong> {$rental->customer_name}</p>
+        <p><strong>Total Biaya Rental:</strong> Rp " . number_format($rental->total_biaya ?? 0, 0, ',', '.') . "</p>
+        <p><a href='/admin/rental/{$rental->id}' target='_blank'>Lihat Detail Rental</a></p>
+        " : "<p>Invoice ini tidak terkait dengan rental</p>") . "
+        <hr>
+        <h3>Detail Payments:</h3>
+        <ul>" . 
+        ($inv->payments()->count() > 0 
+            ? $inv->payments()->get()->map(fn($p) => 
+                "<li>Rp " . number_format($p->amount, 0, ',', '.') . " - {$p->status} - {$p->payment_date}</li>"
+            )->join('') 
+            : '<li>Belum ada payment</li>') . 
+        "</ul>
+        <hr>
+        <p><strong>ACTION:</strong> <a href='/admin/fix-invoice-from-rental/INV-202611-0004'>Fix Invoice Total dari Rental</a></p>
+    ";
+})->middleware('auth');
+
+// Route DEBUG: Cek data summary di database
+Route::get('/admin/debug-summary-data/{kontrak_id}', function ($kontrak_id) {
+    $summaries = DB::table('inv_summaries')
+        ->where('kontrak_id', $kontrak_id)
+        ->select('id', 'invoice_id', 'total_amount', 'payment_status')
+        ->get();
+    
+    $total = $summaries->sum('total_amount');
+    
+    return response()->json([
+        'summaries' => $summaries,
+        'total_sum' => $total,
+        'invoice_check' => DB::table('inv_invoices')
+            ->whereIn('id', $summaries->pluck('invoice_id'))
+            ->select('id', 'no_invoice', 'total')
+            ->get()
+    ]);
+})->middleware('auth');
+
+// Route FIX: Perbaiki total_amount di inv_summaries based on invoice actual
+Route::get('/admin/force-fix-summary/{kontrak_id}', function ($kontrak_id) {
+    $updated = DB::update('
+        UPDATE inv_summaries 
+        SET total_amount = (
+            SELECT total 
+            FROM invoices 
+            WHERE invoices.id = inv_summaries.invoice_id
+        )
+        WHERE kontrak_id = ?
+    ', [$kontrak_id]);
+    
+    $summaries = DB::table('inv_summaries')
+        ->where('kontrak_id', $kontrak_id)
+        ->get(['invoice_id', 'total_amount']);
+    
+    $total = $summaries->sum('total_amount');
+    
+    return "✅ Updated {$updated} rows<br>" .
+           "📊 New total: Rp " . number_format($total, 0, ',', '.') . "<br><br>" .
+           "<pre>" . json_encode($summaries, JSON_PRETTY_PRINT) . "</pre>";
+})->middleware('auth');
+
+// Route DEBUG: Cek perhitungan kontrak dari penawaran
+Route::get('/admin/debug-kontrak-calc/{kontrak_no}', function($kontrak_no) {
+    $kontrak = \App\Models\InvKontrak::where('no_kontrak', $kontrak_no)->first();
+    if (!$kontrak) return "Kontrak $kontrak_no tidak ditemukan";
+    
+    $penawaran = $kontrak->penawaran;
+    if (!$penawaran) return "Kontrak tidak punya penawaran";
+    
+    $penawaran->load('items');
+    
+    $html = "<h2>Debug Perhitungan Kontrak: $kontrak_no</h2>";
+    $html .= "<p>Penawaran: {$penawaran->penawaran_no}</p>";
+    $html .= "<hr>";
+    
+    $setting = \App\Models\Setting::first();
+    $ppnPct = (float) ($setting?->ppn_default ?? 0);
+    
+    $html .= "<h3>Items Penawaran:</h3><ul>";
+    $subtotal = 0;
+    
+    foreach ($penawaran->items as $item) {
+        $price = (float) ($item->price ?? 0);
+        $qty = (int) ($item->qty ?? 1);
+        $durasi = (int) ($item->durasi ?? 1);
+        $satuan = strtolower(trim($item->satuan_durasi ?? 'bulan'));
+        
+        // Konversi ke bulan
+        $itemBulan = match ($satuan) {
+            'tahun' => $durasi * 12,
+            'hari' => max(1, (int) round($durasi / 30)),
+            default => $durasi,
+        };
+        
+        $itemTotal = $price * $qty * $itemBulan;
+        $subtotal += $itemTotal;
+        
+        $html .= "<li>";
+        $html .= "<strong>{$item->kendaraan_id}</strong>: ";
+        $html .= "Rp " . number_format($price, 0, ',', '.') . " × {$qty} qty × {$durasi} {$satuan} ({$itemBulan} bulan) = ";
+        $html .= "Rp " . number_format($itemTotal, 0, ',', '.');
+        $html .= "</li>";
+    }
+    
+    $html .= "</ul><hr>";
+    $html .= "<p><strong>Subtotal:</strong> Rp " . number_format($subtotal, 0, ',', '.') . "</p>";
+    $html .= "<p><strong>PPN {$ppnPct}%:</strong> Rp " . number_format(round($subtotal * $ppnPct / 100), 0, ',', '.') . "</p>";
+    $ppnNom = round($subtotal * $ppnPct / 100);
+    $grandTotal = $subtotal + $ppnNom;
+    $html .= "<p><strong>Grand Total (dari penawaran):</strong> Rp " . number_format($grandTotal, 0, ',', '.') . "</p>";
+    
+    $html .= "<hr>";
+    
+    // Bandingkan dengan invoice total
+    $invoices = \App\Models\Invoice::where('kontrak_id', $kontrak->id)->get();
+    $totalInvoices = $invoices->sum('total');
+    $html .= "<p><strong>Total dari Invoice:</strong> Rp " . number_format($totalInvoices, 0, ',', '.') . "</p>";
+    
+    // Bandingkan dengan summary
+    $summary = \App\Models\InvSummary::where('kontrak_id', $kontrak->id)->first();
+    $html .= "<p><strong>Total dari Summary:</strong> Rp " . number_format($summary->total_amount ?? 0, 0, ',', '.') . "</p>";
+    
+    $html .= "<hr>";
+    $html .= "<h3>🔍 KESIMPULAN:</h3>";
+    if ($grandTotal != $totalInvoices) {
+        $html .= "<p class='text-red-600'><strong>❌ DATA PENAWARAN SALAH!</strong></p>";
+        $html .= "<p>Penawaran hitung: Rp " . number_format($grandTotal, 0, ',', '.') . "</p>";
+        $html .= "<p>Invoice sebenarnya: Rp " . number_format($totalInvoices, 0, ',', '.') . "</p>";
+        $html .= "<p>Selisih: Rp " . number_format($totalInvoices - $grandTotal, 0, ',', '.') . "</p>";
+        $html .= "<hr>";
+        $html .= "<p><strong>SOLUSI:</strong> Fix data penawaran item atau ubah controller pakai sum invoice.</p>";
+    } else {
+        $html .= "<p class='text-green-600'><strong>✅ Data penawaran sudah benar!</strong></p>";
+    }
+    
+    return $html;
+})->middleware('auth');
+
+// Route FIX: Recalculate summary untuk kontrak tertentu
+Route::get('/admin/fix-kontrak-summary/{kontrak_no}', function($kontrak_no) {
+    $kontrak = \App\Models\InvKontrak::where('no_kontrak', $kontrak_no)->first();
+    if (!$kontrak) return "Kontrak $kontrak_no tidak ditemukan";
+    
+    // Cari semua invoice dari kontrak ini
+    $invoices = \App\Models\Invoice::where('kontrak_id', $kontrak->id)->get();
+    
+    $totalInvoices = $invoices->sum('total');
+    $totalPaid = 0;
+    
+    $html = "<h2>Kontrak: $kontrak_no</h2>";
+    $html .= "<p>Customer: {$kontrak->pihak_kedua}</p>";
+    $html .= "<h3>Detail Invoice dari Kontrak ini:</h3><ul>";
+    
+    foreach ($invoices as $inv) {
+        $paid = $inv->payments()->where('status', 'Verified')->sum('amount');
+        $totalPaid += $paid;
+        $html .= "<li><strong>{$inv->invoice_no}:</strong> Rp " . number_format($inv->total, 0, ',', '.') . " (Dibayar: Rp " . number_format($paid, 0, ',', '.') . ")</li>";
+    }
+    
+    $html .= "</ul><hr>";
+    $html .= "<p><strong>Total Semua Invoice:</strong> Rp " . number_format($totalInvoices, 0, ',', '.') . "</p>";
+    $html .= "<p><strong>Total Sudah Dibayar:</strong> Rp " . number_format($totalPaid, 0, ',', '.') . "</p>";
+    $html .= "<p><strong>Total Sisa:</strong> Rp " . number_format($totalInvoices - $totalPaid, 0, ',', '.') . "</p>";
+    $html .= "<hr>";
+    
+    // Update summary kontrak
+    $summary = \App\Models\InvSummary::where('kontrak_id', $kontrak->id)->first();
+    if ($summary) {
+        $oldTotal = $summary->total_amount;
+        $summary->total_amount = $totalInvoices;
+        $summary->paid_amount = $totalPaid;
+        $summary->remaining_amount = $totalInvoices - $totalPaid;
+        $summary->payment_status = ($totalPaid >= $totalInvoices) ? 'paid' : (($totalPaid > 0) ? 'partial' : 'pending');
+        $summary->save();
+        
+        $html .= "<h3>✅ Summary Kontrak Berhasil Di-update!</h3>";
+        $html .= "<p><strong>Total Lama:</strong> Rp " . number_format($oldTotal, 0, ',', '.') . "</p>";
+        $html .= "<p><strong>Total Baru:</strong> Rp " . number_format($totalInvoices, 0, ',', '.') . "</p>";
+    } else {
+        \App\Models\InvSummary::create([
+            'kontrak_id' => $kontrak->id,
+            'type' => 'kontrak',
+            'total_amount' => $totalInvoices,
+            'paid_amount' => $totalPaid,
+            'remaining_amount' => $totalInvoices - $totalPaid,
+            'payment_status' => ($totalPaid >= $totalInvoices) ? 'paid' : (($totalPaid > 0) ? 'partial' : 'pending'),
+            'periode_count' => $invoices->count(),
+        ]);
+        $html .= "<h3>✅ Summary Kontrak Baru Berhasil Dibuat!</h3>";
+    }
+    
+    $html .= "<hr><p><a href='/admin/summary'>Lihat Halaman Summary</a></p>";
+    
+    return $html;
+})->middleware('auth');
+
+// Route FIX: Recalculate summary total untuk customer tertentu
+Route::get('/admin/fix-summary-total/{customer}', function($customer) {
+    // Cari semua invoice customer ini
+    $invoices = \App\Models\Invoice::where('customer_name', 'LIKE', "%{$customer}%")->get();
+    
+    if ($invoices->isEmpty()) {
+        return "Tidak ada invoice untuk customer '$customer'";
+    }
+    
+    $totalInvoices = $invoices->sum('total');
+    $totalPaid = 0;
+    
+    $html = "<h2>Customer: $customer</h2>";
+    $html .= "<h3>Detail Invoice:</h3><ul>";
+    
+    foreach ($invoices as $inv) {
+        $paid = $inv->payments()->where('status', 'Verified')->sum('amount');
+        $totalPaid += $paid;
+        $html .= "<li><strong>{$inv->invoice_no}:</strong> Rp " . number_format($inv->total, 0, ',', '.') . " (Dibayar: Rp " . number_format($paid, 0, ',', '.') . ")</li>";
+    }
+    
+    $html .= "</ul><hr>";
+    $html .= "<p><strong>Total Semua Invoice:</strong> Rp " . number_format($totalInvoices, 0, ',', '.') . "</p>";
+    $html .= "<p><strong>Total Sudah Dibayar:</strong> Rp " . number_format($totalPaid, 0, ',', '.') . "</p>";
+    $html .= "<p><strong>Total Sisa:</strong> Rp " . number_format($totalInvoices - $totalPaid, 0, ',', '.') . "</p>";
+    $html .= "<hr>";
+    
+    // Update summary untuk setiap invoice
+    $updated = 0;
+    foreach ($invoices as $inv) {
+        $summary = \App\Models\InvSummary::where('invoice_id', $inv->id)->first();
+        $paid = $inv->payments()->where('status', 'Verified')->sum('amount');
+        
+        if ($summary) {
+            $summary->total_amount = $inv->total;
+            $summary->paid_amount = $paid;
+            $summary->remaining_amount = $inv->total - $paid;
+            $summary->payment_status = ($paid >= $inv->total) ? 'paid' : (($paid > 0) ? 'partial' : 'pending');
+            $summary->save();
+            $updated++;
+        } else {
+            \App\Models\InvSummary::create([
+                'invoice_id' => $inv->id,
+                'type' => 'invoice',
+                'total_amount' => $inv->total,
+                'paid_amount' => $paid,
+                'remaining_amount' => $inv->total - $paid,
+                'payment_status' => ($paid >= $inv->total) ? 'paid' : (($paid > 0) ? 'partial' : 'pending'),
+                'periode_count' => 1,
+            ]);
+            $updated++;
+        }
+    }
+    
+    $html .= "<h3>✅ Berhasil update $updated summary!</h3>";
+    $html .= "<p><a href='/admin/summary'>Lihat Halaman Summary</a></p>";
+    
+    return $html;
+})->middleware('auth');
+
+// Route FIX: Manual update invoice total
+Route::get('/admin/manual-fix-invoice/{no}/{total}', function($no, $total) {
+    $inv = \App\Models\Invoice::where('invoice_no', $no)->first();
+    if (!$inv) return "Invoice $no tidak ditemukan";
+    
+    $oldTotal = $inv->total;
+    $newTotal = (float) $total;
+    
+    if ($newTotal <= 0) {
+        return "Total baru harus lebih besar dari 0";
+    }
+    
+    $inv->total = $newTotal;
+    $inv->save();
+    
+    // Update summary juga (kolom yang benar: total_amount, paid_amount, remaining_amount)
+    $summary = \App\Models\InvSummary::where('invoice_id', $inv->id)->first();
+    if ($summary) {
+        $summary->total_amount = $newTotal;
+        $summary->remaining_amount = $newTotal - ($summary->paid_amount ?? 0);
+        $summary->save();
+    } else {
+        // Buat summary baru jika belum ada
+        \App\Models\InvSummary::create([
+            'invoice_id' => $inv->id,
+            'type' => 'invoice',
+            'total_amount' => $newTotal,
+            'paid_amount' => 0,
+            'remaining_amount' => $newTotal,
+            'payment_status' => 'pending',
+            'periode_count' => 1,
+        ]);
+    }
+    
+    return "
+        <h2>✅ Invoice {$inv->invoice_no} Berhasil Di-update!</h2>
+        <p><strong>Total Lama:</strong> Rp " . number_format($oldTotal, 0, ',', '.') . "</p>
+        <p><strong>Total Baru:</strong> Rp " . number_format($newTotal, 0, ',', '.') . "</p>
+        <p><strong>Selisih:</strong> Rp " . number_format($newTotal - $oldTotal, 0, ',', '.') . "</p>
+        <hr>
+        <p><a href='/admin/debug-invoice/{$no}'>Lihat Detail Invoice</a></p>
+        <p><a href='/admin/payments'>✅ Ke Halaman Payments (coba pilih invoice ini)</a></p>
+    ";
+})->middleware('auth');
+
+// Route FIX: Sync invoice.total dari summary
+Route::get('/admin/fix-invoice-total/{no}', function($no) {
+    $inv = \App\Models\Invoice::where('invoice_no', $no)->first();
+    if (!$inv) return "Invoice $no tidak ditemukan";
+    
+    $summary = \App\Models\InvSummary::where('invoice_id', $inv->id)->first();
+    if (!$summary) return "Summary tidak ditemukan untuk invoice $no";
+    
+    $oldTotal = $inv->total;
+    $newTotal = $summary->total;
+    
+    if (!$newTotal || $newTotal == 0) {
+        return "
+            <h2>❌ Error: Summary total = NULL atau 0</h2>
+            <p>Invoice: {$inv->invoice_no}</p>
+            <p><strong>Invoice Total (database):</strong> Rp " . number_format($oldTotal, 0, ',', '.') . "</p>
+            <p><strong>Summary Total:</strong> " . ($newTotal ? 'Rp ' . number_format($newTotal, 0, ',', '.') : 'NULL/0') . "</p>
+            <hr>
+            <p>Summary perlu di-recalculate dulu. Jalankan: <a href='/admin/recalculate-summaries'>/admin/recalculate-summaries</a></p>
+        ";
+    }
+    
+    $inv->total = $newTotal;
+    $inv->save();
+    
+    return "
+        <h2>✅ Invoice {$inv->invoice_no} Berhasil Di-update!</h2>
+        <p><strong>Total Lama:</strong> Rp " . number_format($oldTotal, 0, ',', '.') . "</p>
+        <p><strong>Total Baru:</strong> Rp " . number_format($newTotal, 0, ',', '.') . "</p>
+        <p><strong>Selisih:</strong> Rp " . number_format($newTotal - $oldTotal, 0, ',', '.') . "</p>
+        <hr>
+        <p><a href='/admin/debug-invoice/{$no}'>Lihat Detail Invoice</a></p>
+        <p><a href='/admin/payments'>Ke Halaman Payments</a></p>
+    ";
+})->middleware('auth');
+
+// Temporary: Recalculate invoice summaries (remove after use)
+Route::get('/admin/recalculate-summaries', function() {
+    $invoices = \App\Models\Invoice::with(['periodes', 'payments'])->get();
+    $count = 0;
+    
+    foreach ($invoices as $invoice) {
+        $totalAmount = (float) $invoice->total;
+        $paidAmount = $invoice->payments()->where('status', 'Verified')->sum('amount');
+        $remainingAmount = max(0, $totalAmount - (float) $paidAmount);
+        
+        if ($remainingAmount <= 0 && $totalAmount > 0) {
+            $paymentStatus = 'paid';
+        } elseif ($paidAmount > 0) {
+            $paymentStatus = 'partial';
+        } else {
+            $paymentStatus = 'unpaid';
+        }
+        
+        $periodeCount = max(1, $invoice->periodes->count());
+        
+        \App\Models\InvSummary::updateOrCreate(
+            ['invoice_id' => $invoice->id],
+            [
+                'penawaran_id'     => $invoice->penawaran_id,
+                'kontrak_id'       => $invoice->kontrak_id,
+                'type'             => $invoice->type,
+                'total_amount'     => $totalAmount,
+                'paid_amount'      => $paidAmount,
+                'remaining_amount' => $remainingAmount,
+                'payment_status'   => $paymentStatus,
+                'periode_count'    => $periodeCount,
+            ]
+        );
+        $count++;
+    }
+    
+    return response()->json([
+        'success' => true,
+        'message' => "✓ Recalculated {$count} invoice summaries. Data reminder sekarang sudah akurat.",
+        'count' => $count
+    ]);
+})->middleware('auth')->name('recalculate.summaries');
+
+
+// 🔍 DEBUG: Cek data rental untuk booking
+Route::get('/admin/check-rental-booking-data/{no_rental}', function($no_rental) {
+    $rentals = \App\Models\Rental::where('no_rental', $no_rental)
+        ->get(['id', 'no_rental', 'biaya_dasar', 'total_biaya_sopir', 'harga_zona', 'status_kunci', 'status_pembookingan', 'ppn', 'pph', 'total_biaya', 'nominal_dp', 'nominal_pelunasan']);
+    
+    $booking = \App\Models\Booking::where('no_rental', $no_rental)->first();
+    
+    $html = "<style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        table { border-collapse: collapse; width: 100%; margin: 20px 0; }
+        th, td { border: 1px solid #ddd; padding: 12px; text-align: left; }
+        th { background-color: #4CAF50; color: white; }
+        tr:nth-child(even) { background-color: #f2f2f2; }
+        .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 20px; border-radius: 10px; margin-bottom: 20px; }
+        .summary { background: #e8f5e9; padding: 15px; border-radius: 8px; margin: 20px 0; }
+        .error { background: #ffebee; padding: 15px; border-radius: 8px; margin: 20px 0; color: #c62828; }
+        .success { background: #e8f5e9; padding: 15px; border-radius: 8px; margin: 20px 0; color: #2e7d32; }
+    </style>";
+    
+    $html .= "<div class='header'><h1>🔍 Data Rental untuk Booking</h1><h2>$no_rental</h2></div>";
+    
+    if ($rentals->isEmpty()) {
+        $html .= "<div class='error'><strong>❌ Tidak ada rental dengan no_rental: $no_rental</strong></div>";
+        return $html;
+    }
+    
+    $html .= "<h2>📋 Data Rentals (Database)</h2>";
+    $html .= "<table>";
+    $html .= "<tr><th>ID</th><th>Biaya Dasar</th><th>Total Biaya Sopir</th><th>Harga Zona</th><th>Status Kunci</th><th>Pembookingan</th><th>PPN</th><th>PPH</th><th>Total Biaya</th><th>DP</th><th>Pelunasan</th><th>Total Benar</th><th>Selisih</th></tr>";
+    
+    $totalBiayaSeharusnya = 0;
+    $totalDp = 0;
+    $totalPelunasan = 0;
+    
+    foreach ($rentals as $r) {
+        $sopir = 0;
+        if ($r->status_kunci === 'dengan_sopir') {
+            $sopir = ($r->status_pembookingan === 'include') 
+                ? ($r->total_biaya_sopir ?? 0) 
+                : ($r->harga_zona ?? 0);
+        }
+        
+        $subtotal = $r->biaya_dasar + $sopir;
+        $ppnNominal = round($subtotal * $r->ppn / 100);
+        $afterPpn = $subtotal + $ppnNominal;
+        $pphNominal = round($afterPpn * $r->pph / 100);
+        $totalBenar = $subtotal + $ppnNominal - $pphNominal;
+        
+        $selisih = $totalBenar - $r->total_biaya;
+        $selisihClass = $selisih != 0 ? "style='background: #ffcdd2; color: #c62828; font-weight: bold;'" : "";
+        
+        $html .= "<tr>";
+        $html .= "<td>#{$r->id}</td>";
+        $html .= "<td>Rp " . number_format($r->biaya_dasar, 0, ',', '.') . "</td>";
+        $html .= "<td>Rp " . number_format($r->total_biaya_sopir ?? 0, 0, ',', '.') . "</td>";
+        $html .= "<td>Rp " . number_format($r->harga_zona ?? 0, 0, ',', '.') . "</td>";
+        $html .= "<td>{$r->status_kunci}</td>";
+        $html .= "<td>{$r->status_pembookingan}</td>";
+        $html .= "<td>{$r->ppn}%</td>";
+        $html .= "<td>{$r->pph}%</td>";
+        $html .= "<td>Rp " . number_format($r->total_biaya, 0, ',', '.') . "</td>";
+        $html .= "<td>Rp " . number_format($r->nominal_dp ?? 0, 0, ',', '.') . "</td>";
+        $html .= "<td>Rp " . number_format($r->nominal_pelunasan ?? 0, 0, ',', '.') . "</td>";
+        $html .= "<td style='background: #c8e6c9;'>Rp " . number_format($totalBenar, 0, ',', '.') . "</td>";
+        $html .= "<td $selisihClass>Rp " . number_format($selisih, 0, ',', '.') . "</td>";
+        $html .= "</tr>";
+        
+        $totalBiayaSeharusnya += $totalBenar;
+        $totalDp += ($r->nominal_dp ?? 0);
+        $totalPelunasan += ($r->nominal_pelunasan ?? 0);
+    }
+    
+    $html .= "</table>";
+    
+    $html .= "<div class='summary'>";
+    $html .= "<h2>📊 RINGKASAN</h2>";
+    $html .= "<p><strong>Total Biaya Seharusnya (dengan PPN/PPH benar):</strong> Rp " . number_format($totalBiayaSeharusnya, 0, ',', '.') . "</p>";
+    $html .= "<p><strong>Total DP:</strong> Rp " . number_format($totalDp, 0, ',', '.') . "</p>";
+    $html .= "<p><strong>Total Pelunasan:</strong> Rp " . number_format($totalPelunasan, 0, ',', '.') . "</p>";
+    $html .= "<p><strong>Sisa Tagihan Seharusnya:</strong> Rp " . number_format($totalBiayaSeharusnya - $totalDp - $totalPelunasan, 0, ',', '.') . "</p>";
+    $html .= "</div>";
+    
+    if ($booking) {
+        $html .= "<h2>📦 Data Booking</h2>";
+        $html .= "<table>";
+        $html .= "<tr><th>Field</th><th>Value</th></tr>";
+        $html .= "<tr><td>Total Biaya (Booking)</td><td>Rp " . number_format($booking->total_biaya ?? 0, 0, ',', '.') . "</td></tr>";
+        $html .= "<tr><td>Nominal DP (Booking)</td><td>Rp " . number_format($booking->nominal_dp ?? 0, 0, ',', '.') . "</td></tr>";
+        $html .= "<tr><td>Nominal Pelunasan (Booking)</td><td>Rp " . number_format($booking->nominal_pelunasan ?? 0, 0, ',', '.') . "</td></tr>";
+        $html .= "<tr><td>Status Pembayaran</td><td>{$booking->status_pembayaran}</td></tr>";
+        $html .= "<tr><td>PPN Persen</td><td>" . ($booking->ppn_persen ?? 'NULL') . "%</td></tr>";
+        $html .= "<tr><td>PPH Persen</td><td>" . ($booking->pph_persen ?? 'NULL') . "%</td></tr>";
+        $html .= "</table>";
+    } else {
+        $html .= "<div class='error'><strong>❌ Tidak ada booking dengan no_rental: $no_rental</strong></div>";
+    }
+    
+    $html .= "<hr><p><a href='/admin/booking/$no_rental' target='_blank' style='background: #2196F3; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; display: inline-block;'>Lihat Detail Booking</a></p>";
+    
+    return $html;
+})->middleware('auth');

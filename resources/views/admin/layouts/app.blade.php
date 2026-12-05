@@ -105,6 +105,11 @@
     </script>
 
     <style>
+        /* Alpine.js x-cloak directive - hide elements until Alpine loads */
+        [x-cloak] {
+            display: none !important;
+        }
+
         body {
             font-size: 14px;
         }
@@ -385,6 +390,9 @@
     })();
     </script>
 
+    {{-- SweetAlert2 --}}
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
     @stack('styles')
 </head>
 
@@ -613,6 +621,15 @@
                                     @endif
                                 </a>
 
+                                @php
+                                    $isKehilanganActive = request()->is('admin/laporan-kehilangan*');
+                                @endphp
+                                <a href="/admin/laporan-kehilangan"
+                                    class="nav-link flex items-center gap-3 px-4 py-2.5 rounded-lg transition-all font-medium
+                                    {{ $isKehilanganActive ? 'bg-sidebar-active text-white' : 'text-sidebar-text hover:bg-sidebar-hover hover:text-white' }}">
+                                    <i class="bi bi-exclamation-triangle-fill w-4 text-center shrink-0"></i> Laporan Kehilangan
+                                </a>
+
                             @endif
 
                             {{-- Pembayaran: tampil untuk semua role di grup Operasi --}}
@@ -630,6 +647,10 @@
                                 <a href="/admin/pelanggan"
                                     class="nav-link flex items-center gap-3 px-4 py-2.5 rounded-lg text-sidebar-text hover:bg-sidebar-hover hover:text-white transition-all font-medium">
                                     <i class="bi bi-people-fill w-4 text-center shrink-0"></i> Pelanggan
+                                </a>
+                                <a href="/admin/sopir"
+                                    class="nav-link flex items-center gap-3 px-4 py-2.5 rounded-lg text-sidebar-text hover:bg-sidebar-hover hover:text-white transition-all font-medium">
+                                    <i class="bi bi-person-badge w-4 text-center shrink-0"></i> Data Sopir
                                 </a>
                                 <a href="/admin/rental"
                                     class="nav-link flex items-center gap-3 px-4 py-2.5 rounded-lg text-sidebar-text hover:bg-sidebar-hover hover:text-white transition-all font-medium">
@@ -662,6 +683,14 @@
                                 <a href="/admin/data-leasing"
                                     class="nav-link flex items-center gap-3 px-4 py-2.5 rounded-lg text-sidebar-text hover:bg-sidebar-hover hover:text-white transition-all font-medium">
                                     <i class="bi bi-bank w-4 text-center shrink-0"></i> Data Leasing
+                                </a>
+                            @endif
+
+                            {{-- Sub: Serah Terima --}}
+                            @if ($role == 'superadmin' || $role == 'keuangan')
+                                <a href="/admin/serahterima"
+                                    class="nav-link flex items-center gap-3 px-4 py-2.5 rounded-lg text-sidebar-text hover:bg-sidebar-hover hover:text-white transition-all font-medium">
+                                    <i class="bi bi-arrow-left-right w-4 text-center shrink-0"></i> Serah Terima
                                 </a>
                             @endif
 
@@ -1208,7 +1237,7 @@
 
                 {{-- Avatar: foto jika ada, inisial jika tidak --}}
                 @if (auth()->user()->foto)
-                    <img src="{{ asset(auth()->user()->foto) }}"
+                    <img src="{{ asset('storage/' . auth()->user()->foto) }}"
                         class="w-8 h-8 rounded-lg object-cover shrink-0 border border-white/20">
                 @else
                     <div
@@ -1305,7 +1334,7 @@
 
                             {{-- Avatar: foto jika ada, inisial jika tidak --}}
                             @if (auth()->user()->foto)
-                                <img src="{{ asset(auth()->user()->foto) }}"
+                                <img src="{{ asset('storage/' . auth()->user()->foto) }}"
                                     class="w-7 h-7 rounded-lg object-cover shrink-0 border border-gray-200">
                             @else
                                 <div

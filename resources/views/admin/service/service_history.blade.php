@@ -32,7 +32,7 @@
     @include('admin.service._nav_tabs', ['activeTab' => 'history'])
 
     {{-- CHART FILTER --}}
-    <x-chart-filter id="serviceHistoryChartFilter" defaultFilter="month" :showCustomRange="true"
+    <x-chart-filter id="serviceHistoryChartFilter" defaultFilter="year" :showCustomRange="true"
         :showCategoryFilter="true" :categories="$categories" />
 
     {{-- CHART CONTAINER --}}
@@ -175,8 +175,17 @@
                                 </span>
                             </td>
                             <td class="px-4 py-4">
-                                <div class="font-semibold text-gray-800 text-sm">{{ $d->kendaraan?->merk ?? '-' }}</div>
-                                <div class="text-xs text-gray-500 font-mono">{{ $d->kendaraan?->nopol ?? '-' }}</div>
+                                <div class="flex items-center gap-1.5">
+                                    <div>
+                                        <div class="font-semibold text-gray-800 text-sm">{{ $d->kendaraan?->merk ?? '-' }}</div>
+                                        <div class="text-xs text-gray-500 font-mono">{{ $d->kendaraan?->nopol ?? '-' }}</div>
+                                    </div>
+                                    @if($d->kendaraan && $d->kendaraan->trashed())
+                                        <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[9px] font-bold bg-red-100 text-red-700 uppercase tracking-wide">
+                                            <i class="fa fa-trash text-[8px]"></i> Dihapus
+                                        </span>
+                                    @endif
+                                </div>
                             </td>
                             <td class="px-4 py-4 text-sm text-gray-600 whitespace-nowrap">
                                 {{ number_format($d->kendaraan->kilometer_sekarang ?? $d->kilometer, 0, ',', '.') }} km
@@ -207,6 +216,13 @@
                                         title="Lihat detail service kendaraan ini">
                                         Detail
                                     </a>
+                                    {{-- Tombol Ceklist Kondisi: muncul jika belum ada ceklist ATAU ada part baru yang di-approve --}}
+                                    @if($d->kendaraan && $d->kendaraan->shouldShowCeklistButton())
+                                        <button type="button" onclick="openCeklistModal({{ $d->kendaraan_id }})"
+                                            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-blue-100 text-blue-600 hover:bg-blue-200 transition-colors">
+                                            <i class="bi bi-clipboard-check-fill text-xs"></i> Ceklist Kondisi
+                                        </button>
+                                    @endif
                                     {{-- Tombol Terpasang di level service: muncul saat status aktif --}}
                                     @php
                                         $bisaTerpasang = $d->status === 'aktif'
@@ -2068,6 +2084,7 @@ document.addEventListener('DOMContentLoaded', function() {
 @endif
 </script>
 
-
+{{-- INCLUDE MODAL CEKLIST KONDISI --}}
+@include('admin.service.ceklist_kondisi._modal_create')
 
 @endsection

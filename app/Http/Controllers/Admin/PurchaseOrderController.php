@@ -512,6 +512,9 @@ class PurchaseOrderController extends Controller
             'masa_berlaku'  => $sourceData['masa_berlaku'] ?? '-',
             'tanggal_bayar' => $sourceData['tanggal_bayar'] ?? '-',
             'biaya'         => $sourceData['biaya'] ?? 0,
+            'nama_bank'     => $sourceData['nama_bank'] ?? '-',
+            'no_rekening'   => $sourceData['no_rekening'] ?? '-',
+            'nama_rekening' => $sourceData['nama_rekening'] ?? '-',
             'lampiran'      => $lampiran,
         ];
     }
@@ -558,8 +561,16 @@ class PurchaseOrderController extends Controller
                     ->filter(fn($k, $i) => !in_array($i, $lockedApprovedIdx))
                     ->all();
             } elseif ($tab === 'Ditolak') {
-                // Tidak ada item_decisions dan tab Ditolak: tidak ada kejadian ditolak, tampilkan kosong
-                $kejadians = [];
+                // FIX: Tab Ditolak + decMap kosong = PO fully rejected
+                // Check PO status: jika "Ditolak", tampilkan semua kejadians
+                $poStatus = $sourceData['po_status'] ?? 'Pending';
+                if ($poStatus === 'Ditolak') {
+                    // PO fully rejected: tampilkan semua items dengan action = 'rejected'
+                    $kejadians = $allKejadians;
+                } else {
+                    // Edge case: tab Ditolak tapi PO tidak berstatus Ditolak dan tidak ada item_decisions
+                    $kejadians = [];
+                }
             } else {
                 $kejadians = $allKejadians;
             }
@@ -612,16 +623,33 @@ class PurchaseOrderController extends Controller
             // Ambil action dari item_decisions
             $decMapForAction = collect($itemDecisions)->keyBy('idx');
             $decEntry = $decMapForAction->get($origIdx);
+            
+            // FIX: Fallback action berdasarkan PO status jika item_decisions kosong
+            $itemAction = $decEntry['action'] ?? null;
+            if ($itemAction === null) {
+                $poStatus = $sourceData['po_status'] ?? 'Pending';
+                if ($poStatus === 'Ditolak' && $tab === 'Ditolak') {
+                    // PO fully rejected: semua items dianggap rejected
+                    $itemAction = 'rejected';
+                } elseif ($poStatus === 'Disetujui' && $tab === 'Disetujui') {
+                    // PO fully approved: semua items dianggap approved
+                    $itemAction = 'approved';
+                } elseif ($poStatus === 'Pending') {
+                    // PO pending: semua items pending
+                    $itemAction = 'pending';
+                }
+            }
 
             $items[] = [
                 'po_number'        => $sourceData['item_po_numbers'][$origIdx] ?? null,
                 'nama_kejadian'    => $kej['nama_kejadian'] ?? '-',
                 'biaya'            => (int) ($kej['biaya'] ?? 0),
-                'tanggal_service'  => $kej['tanggal_service'] ?? null,
+                // FIX: Fallback dari 'tanggal_service' ke 'tanggal' (key asli di source_data)
+                'tanggal_service'  => $kej['tanggal_service'] ?? ($kej['tanggal'] ?? null),
                 'periode_mulai'    => $kej['periode_mulai'] ?? null,
                 'periode_selesai'  => $kej['periode_selesai'] ?? null,
                 'lampiran'         => $lampiran,
-                'action'           => $decEntry['action'] ?? null,
+                'action'           => $itemAction,
                 'catatan_penolakan'=> $decEntry['catatan'] ?? null,
                 'bukti'            => $buktiAdmin && isset($buktiAdmin['path'])
                     ? ['url' => asset($buktiAdmin['path']), 'name' => $buktiAdmin['original_name'] ?? basename($buktiAdmin['path'])]
@@ -749,7 +777,10 @@ class PurchaseOrderController extends Controller
                 'nama_part'        => $part['nama_part'] ?? '-',
                 'category_nama'    => $category ? $category->nama : ($part['nama_category_baru'] ?? '-'),
                 'part_number'      => $part['part_number'] ?? '-',
+                'kondisi'          => $part['kondisi'] ?? '-',
                 'posisi'           => $part['posisi'] ?? '-',
+                'serial_number'    => $part['serial_number'] ?? '-',
+                'tanggal_pasang'   => $part['tanggal_pasang'] ?? $part['tgl_pasang'] ?? null,
                 'biaya'            => $part['biaya'] ?? 0,
                 'keterangan'       => $part['keterangan_limit'] ?? $part['keterangan'] ?? '-',
                 'nama_bank'        => $part['nama_bank'] ?? '-',
@@ -841,8 +872,19 @@ class PurchaseOrderController extends Controller
                     ->values()
                     ->all();
             } elseif ($tab === 'Ditolak') {
-                // Tidak ada item_decisions dan tab Ditolak: tidak ada item ditolak, tampilkan kosong
-                $gpsItems = [];
+                // FIX: Tab Ditolak + decMap kosong = PO fully rejected
+                // Check PO status: jika "Ditolak", tampilkan semua gps items
+                $poStatus = $sourceData['po_status'] ?? 'Pending';
+                if ($poStatus === 'Ditolak') {
+                    // PO fully rejected: tampilkan semua items dengan action = 'rejected'
+                    $gpsItems = collect($allGpsItems)
+                        ->map(fn($g, $i) => array_merge($g, ['_orig_idx' => $i]))
+                        ->values()
+                        ->all();
+                } else {
+                    // Edge case: tab Ditolak tapi PO tidak berstatus Ditolak dan tidak ada item_decisions
+                    $gpsItems = [];
+                }
             } else {
                 $gpsItems = collect($allGpsItems)
                     ->map(fn($g, $i) => array_merge($g, ['_orig_idx' => $i])) // ← INJECT ORIGINAL INDEX
@@ -928,6 +970,9 @@ class PurchaseOrderController extends Controller
                 } elseif ($poStatus === 'Disetujui' && empty($itemDecisions) && empty($lockedApprovedIdx)) {
                     // PO full approved (legacy atau simple approval) → semua item approved
                     $itemAction = 'approved';
+                } elseif ($poStatus === 'Ditolak' && empty($itemDecisions)) {
+                    // FIX: PO fully rejected → semua item rejected
+                    $itemAction = 'rejected';
                 }
                 // else: $itemAction tetap null (edge case, seharusnya tidak terjadi)
             }
@@ -1169,16 +1214,11 @@ class PurchaseOrderController extends Controller
                 'source_data'         => $sourceData,
             ]);
 
-            // Buat Pembayaran otomatis
+            // Buat Pembayaran otomatis (approveWithItems akan buat ServiceHistory draft jika service_part)
             $pembayaran = $this->approvalService->approveWithItems($po, $sourceData, [], $catatan, false);
 
             // Link pembayaran ke PO
             $po->update(['pembayaran_id' => $pembayaran->id]);
-
-            // ── Buat ServiceHistory draft (tidak_aktif) jika tipe service_part ──
-            if ($po->source_type === 'service_part') {
-                $this->createServiceHistoryDraft($pembayaran, $sourceData);
-            }
 
             \DB::commit();
 
@@ -1561,14 +1601,8 @@ class PurchaseOrderController extends Controller
 
         $pembayaran = $this->approvalService->approveWithItems($po, $approvedSourceData, $perItemBukti, $catatan, $hasRejected);
 
-        // ── ServiceIncident dan ServicePart sudah ditangani oleh updateLinkedRecord di approveWithItems ──
-        // Untuk service_incident: updateLinkedRecord membuat record baru (pertama kali) atau
-        // menambah parts ke incident yang sudah ada (partial resubmit berikutnya).
-        // Untuk service_part biasa: buat ServiceHistory draft
-        if ($po->source_type !== 'service_incident') {
-            // Service part biasa: buat ServiceHistory draft
-            $this->createServiceHistoryDraft($pembayaran, $approvedSourceData);
-        }
+        // ServiceHistory draft sudah dibuat dari dalam approveWithItems sebelum updateLinkedRecord
+        // (tidak perlu panggil createServiceHistoryDraft di sini lagi untuk service_part biasa)
 
         \DB::commit();
 
@@ -1761,7 +1795,7 @@ class PurchaseOrderController extends Controller
      * @param \App\Models\Pembayaran $pembayaran  Pembayaran yang baru dibuat dari PO
      * @param array                  $sourceData  source_data PO yang sudah berisi approved parts
      */
-    private function createServiceHistoryDraft(\App\Models\Pembayaran $pembayaran, array $sourceData): void
+    public function createServiceHistoryDraft(\App\Models\Pembayaran $pembayaran, array $sourceData): void
     {
         $kendaraanId    = $sourceData['kendaraan_id'] ?? null;
         $parts          = $sourceData['parts'] ?? [];
@@ -1868,6 +1902,12 @@ class PurchaseOrderController extends Controller
             // Kasus: resubmit round ke-2, part round ke-1 sudah tersimpan — jangan buat ulang.
             $namaPartNorm = strtolower(trim($part['nama_part'] ?? ''));
             if ($namaPartNorm && in_array($namaPartNorm, $existingPartNames)) {
+                \Log::info('ServicePart SKIPPED (duplicate)', [
+                    'nama_part' => $part['nama_part'],
+                    'normalized' => $namaPartNorm,
+                    'existing_names' => $existingPartNames,
+                    'service_history_id' => $serviceHistory->id,
+                ]);
                 continue;
             }
 
@@ -1940,6 +1980,15 @@ class PurchaseOrderController extends Controller
                 'approval_by'        => auth()->id(),
                 'approval_at'        => now(),
                 'persetujuan'        => 'Diajukan ke Pembayaran',
+            ]);
+
+            \Log::info('ServicePart CREATED', [
+                'id' => $newPart->id,
+                'nama_part' => $newPart->nama_part,
+                'service_history_id' => $serviceHistory->id,
+                'pembayaran_id' => $pembayaran->id,
+                'persetujuan' => $newPart->persetujuan,
+                'status' => $newPart->status,
             ]);
 
             // Recalculate keterangan_limit setelah part tersimpan ke DB.
@@ -2160,6 +2209,8 @@ class PurchaseOrderController extends Controller
                     
                     return [
                         // Map part fields ke format yang expected di modal
+                        'id'                => $part['service_part_id'] ?? $part['id'] ?? null, // PENTING: kirim id untuk edit mode detection
+                        'service_part_id'   => $part['service_part_id'] ?? $part['id'] ?? null,
                         'nama_kejadian'     => $part['nama_part'] ?? '-',
                         'nama_part'         => $part['nama_part'] ?? '-',
                         'biaya'             => $part['biaya'] ?? 0,
@@ -2292,22 +2343,26 @@ class PurchaseOrderController extends Controller
             $kendaraan   = $kendaraanId ? \App\Models\Kendaraan::find($kendaraanId) : null;
 
             $base = [
-                'success'       => true,
-                'po_id'         => $po->id,
-                'po_number'     => $po->po_id,
-                'source_type'   => $po->source_type,
-                'catatan'       => $po->catatan_approval,
-                'nopol'         => $kendaraan ? $kendaraan->nopol : '-',
-                'merk'          => $kendaraan ? $kendaraan->merk  : '-',
-                'kendaraan_id'  => $kendaraanId,
+                'success'            => true,
+                'po_id'              => $po->id,
+                'po_number'          => $po->po_id,
+                'source_type'        => $po->source_type,
+                'catatan'            => $po->catatan_approval,
+                'nopol'              => $kendaraan ? $kendaraan->nopol : '-',
+                'merk'               => $kendaraan ? $kendaraan->merk  : '-',
+                'kendaraan_id'       => $kendaraanId,
+                'existing_record_id' => $sourceData['existing_record_id'] ?? $po->id, // Flag untuk detect edit mode
+                'id'                 => $po->id, // Alternatif flag untuk detect edit mode
             ];
 
             if (in_array($po->source_type, ['pajak', 'pajak_perpanjang'])) {
                 return response()->json(array_merge($base, [
-                    'nominal'       => $sourceData['nominal']      ?? '',
-                    'nama_pemilik'  => $sourceData['nama_pemilik'] ?? '',
-                    'nama_bank'     => $sourceData['nama_bank']    ?? '',
-                    'no_rekening'   => $sourceData['no_rekening']  ?? '',
+                    'tanggal_bayar' => $sourceData['tanggal_bayar'] ?? '',
+                    'jatuh_tempo'   => $sourceData['jatuh_tempo']   ?? '',
+                    'nominal'       => $sourceData['nominal']       ?? '',
+                    'nama_pemilik'  => $sourceData['nama_pemilik']  ?? '',
+                    'nama_bank'     => $sourceData['nama_bank']     ?? '',
+                    'no_rekening'   => $sourceData['no_rekening']   ?? '',
                 ]));
             }
 
@@ -2424,6 +2479,57 @@ class PurchaseOrderController extends Controller
                 'can_edit'            => false,
                 'terakhir_diajukan'   => now(),
             ]);
+
+            // ── CASCADE UPDATE: Update tabel induk sesuai source_type ─────────────
+            $existingId = $sourceData['existing_record_id'] ?? null;
+            
+            if ($existingId) {
+                if (in_array($po->source_type, ['pajak', 'pajak_perpanjang'])) {
+                    \App\Models\PajakKendaraan::where('id', $existingId)->update([
+                        'persetujuan'   => 'Pending',
+                        'nominal'       => $sourceData['nominal'] ?? 0,
+                        'tanggal_bayar' => $sourceData['tanggal_bayar'] ?? null,
+                        'jatuh_tempo'   => $sourceData['jatuh_tempo']   ?? null,
+                        'nama_bank'     => $sourceData['nama_bank']     ?? null,
+                        'no_rekening'   => $sourceData['no_rekening']   ?? null,
+                        'nama_pemilik'  => $sourceData['nama_pemilik']  ?? null,
+                    ]);
+                } elseif (in_array($po->source_type, ['asuransi_kendaraan', 'asuransi_kendaraan_perpanjang'])) {
+                    \App\Models\AsuransiKendaraan::where('id', $existingId)->update([
+                        'persetujuan'   => 'Pending',
+                        'biaya'         => $sourceData['biaya'] ?? 0,
+                        'tgl_mulai'     => $sourceData['tgl_mulai']    ?? null,
+                        'tgl_berakhir'  => $sourceData['tgl_berakhir'] ?? null,
+                        'durasi_bulan'  => $sourceData['durasi_bulan'] ?? null,
+                        'nama_bank'     => $sourceData['nama_bank']     ?? null,
+                        'no_rekening'   => $sourceData['no_rekening']   ?? null,
+                        'nama_rekening' => $sourceData['nama_rekening'] ?? null,
+                    ]);
+                } elseif (in_array($po->source_type, ['kir', 'kir_perpanjang'])) {
+                    \App\Models\Kir::where('id', $existingId)->update([
+                        'persetujuan'   => 'Pending',
+                        'biaya'         => $sourceData['biaya'] ?? 0,
+                        'tanggal_bayar' => $sourceData['tanggal_bayar'] ?? null,
+                        'masa_berlaku'  => $sourceData['masa_berlaku']  ?? null,
+                        'no_uji'        => $sourceData['no_uji']        ?? null,
+                        'nama_bank'     => $sourceData['nama_bank']     ?? null,
+                        'no_rekening'   => $sourceData['no_rekening']   ?? null,
+                        'nama_rekening' => $sourceData['nama_rekening'] ?? null,
+                    ]);
+                }
+                
+                \Log::info("PO resubmit: Tabel induk updated", [
+                    'po_id'        => $po->id,
+                    'source_type'  => $po->source_type,
+                    'existing_id'  => $existingId,
+                    'new_amount'   => $totalHarga,
+                ]);
+            } else {
+                \Log::warning("PO resubmit: existing_record_id not found", [
+                    'po_id'       => $po->id,
+                    'source_type' => $po->source_type,
+                ]);
+            }
 
             return response()->json([
                 'success'  => true,

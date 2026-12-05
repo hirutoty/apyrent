@@ -108,10 +108,10 @@
                                           onsubmit="return confirm('Yakin ingin menghapus data ini?')" class="inline">
                                         @csrf
                                         @method('DELETE')
-                                        <button type="submit"
+                                        {{-- <button type="submit"
                                             class="inline-flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-medium bg-red-100 text-red-600 hover:bg-red-200 transition-colors">
                                             <i class="fa fa-trash text-xs"></i> Hapus
-                                        </button>
+                                        </button> --}}
                                     </form>
                                 </div>
                             </td>

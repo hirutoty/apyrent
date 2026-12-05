@@ -14,9 +14,11 @@ class InvoiceRemak extends Model
     protected $fillable = [
         'invoice_id',
         'periode_id',
-        'remaks',
+        'item_name',
+        'description',
         'qty',
         'price',
+        'subtotal',
     ];
 
     public function invoice()

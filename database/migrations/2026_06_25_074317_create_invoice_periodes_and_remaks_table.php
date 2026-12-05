@@ -16,8 +16,10 @@ return new class extends Migration
                   ->references('id')->on('invoices')
                   ->onDelete('cascade');
 
-            $table->date('periode_awal')->nullable();
-            $table->date('periode_akhir')->nullable();
+            $table->string('periode_name')->nullable();     // ✅ Tambahan
+            $table->date('start_date')->nullable();         // ✅ Changed from periode_awal
+            $table->date('end_date')->nullable();           // ✅ Changed from periode_akhir
+            $table->string('status')->default('active');    // ✅ Tambahan
             $table->timestamps();
         });
 
@@ -34,9 +36,11 @@ return new class extends Migration
                   ->references('id')->on('invoice_periodes')
                   ->onDelete('cascade');
 
-            $table->text('remaks')->nullable();          // nama / keterangan item
+            $table->string('item_name')->nullable();         // ✅ Changed from remaks
+            $table->text('description')->nullable();         // ✅ Tambahan
             $table->unsignedInteger('qty')->default(1)->nullable();
             $table->decimal('price', 15, 2)->default(0)->nullable();
+            $table->decimal('subtotal', 15, 2)->default(0)->nullable(); // ✅ Tambahan
             $table->timestamps();
         });
     }

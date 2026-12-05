@@ -16,6 +16,7 @@ class Invoice extends Model
         'penawaran_id',
         'kontrak_id',
         'kendaraan_id',
+        'no_rental', // Link ke rental
         'type',
         'invoice_no',
         'order_no',
@@ -39,6 +40,9 @@ class Invoice extends Model
         'pph',
         'total',
         'last_email_sent_at',
+        'nama_bank_ppn',
+        'no_rekening_ppn',
+        'nama_pemilik_ppn',
     ];
 
     protected $casts = [
@@ -60,6 +64,57 @@ class Invoice extends Model
     public function payments() { return $this->hasMany(InvoicePayment::class, 'invoice_id'); }
     public function agingAr() { return $this->hasOne(AgingAr::class, 'invoice_id'); }
     public function summary() { return $this->hasOne(InvSummary::class, 'invoice_id'); }
+    
+    /**
+     * Relationship: Invoice → Rentals (via no_rental)
+     * Semua rental dalam 1 booking punya no_rental yang sama
+     */
+    public function rentals()
+    {
+        return Rental::where('no_rental', $this->no_rental)->get();
+    }
+    
+    /**
+     * Relationship: Invoice → Booking (via no_rental)
+     */
+    public function booking()
+    {
+        return Booking::where('no_rental', $this->no_rental)->first();
+    }
+
+    /**
+     * Get invoice subtotal (tanpa PPN/PPH) untuk sync ke rental/booking
+     * @return float
+     */
+    public function getSubtotalForRental(): float
+    {
+        // Eager-load periodes beserta remaks-nya jika belum di-load
+        if (! $this->relationLoaded('periodes')) {
+            $this->load('periodes.remaks');
+        } elseif ($this->periodes->isNotEmpty() && ! $this->periodes->first()->relationLoaded('remaks')) {
+            $this->load('periodes.remaks');
+        }
+
+        // Kumpulkan semua remaks dari periodes
+        $remaksFromPeriodes = $this->periodes->flatMap(fn ($periode) => $periode->remaks);
+
+        if ($remaksFromPeriodes->isNotEmpty()) {
+            return $remaksFromPeriodes->sum(fn ($remak) => (float) $remak->qty * (float) $remak->price);
+        }
+
+        // Fallback: gunakan remaks yang langsung terikat ke invoice
+        if (! $this->relationLoaded('remaks')) {
+            $this->load('remaks');
+        }
+
+        if ($this->remaks->isEmpty()) {
+            // Tidak ada remaks — kembalikan total - ppn nominal sebagai fallback
+            $ppnNom = round((float) $this->total * (float) $this->ppn / (100 + (float) $this->ppn));
+            return (float) $this->total - $ppnNom;
+        }
+
+        return $this->remaks->sum(fn ($remak) => (float) $remak->qty * (float) $remak->price);
+    }
 
     /**
      * Hitung total invoice dari remaks (qty * price) + PPN nominal.

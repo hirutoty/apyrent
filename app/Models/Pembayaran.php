@@ -249,4 +249,73 @@ class Pembayaran extends Model
             default => $this->tipe_pembayaran ?? 'Belanja',
         };
     }
+
+    /**
+     * Sync nominal dengan source_data biaya untuk pembayaran perpanjangan dokumen
+     * Digunakan untuk KIR, Pajak, Asuransi, GPS, STNK yang hanya punya 1 item
+     * 
+     * @param float|int $biaya Biaya baru yang akan di-set
+     * @return void
+     */
+    public function syncNominalWithBiaya($biaya): void
+    {
+        // Daftar source_type yang hanya punya 1 item dan perlu sync nominal
+        $singleItemTypes = [
+            'kir',
+            'kir_perpanjang',
+            'pajak',
+            'pajak_perpanjang',
+            'asuransi_kendaraan',
+            'asuransi_kendaraan_perpanjang',
+            'stnk',
+        ];
+
+        if (!in_array($this->source_type, $singleItemTypes)) {
+            return; // Skip jika bukan tipe single-item
+        }
+
+        $sourceData = $this->source_data ?? [];
+        
+        // Update biaya di source_data
+        if (in_array($this->source_type, ['pajak', 'pajak_perpanjang'])) {
+            $sourceData['nominal'] = $biaya; // Pajak pakai field 'nominal'
+        } elseif (in_array($this->source_type, ['asuransi_kendaraan', 'asuransi_kendaraan_perpanjang'])) {
+            $sourceData['premi'] = $biaya;   // Asuransi pakai field 'premi'
+            $sourceData['biaya'] = $biaya;   // Tapi juga simpan di 'biaya' untuk consistency
+        } else {
+            $sourceData['biaya'] = $biaya;   // KIR, STNK, dll pakai 'biaya'
+        }
+
+        // Update kedua field sekaligus
+        $this->source_data = $sourceData;
+        $this->nominal = $biaya;
+    }
+
+    /**
+     * Update source_data dan auto-sync nominal untuk perpanjangan dokumen
+     * 
+     * @param array $newSourceData Array berisi update untuk source_data
+     * @return void
+     */
+    public function updateSourceDataWithSync(array $newSourceData): void
+    {
+        $sourceData = array_merge($this->source_data ?? [], $newSourceData);
+        
+        // Extract biaya from new source data if exists
+        $biaya = null;
+        if (in_array($this->source_type, ['pajak', 'pajak_perpanjang'])) {
+            $biaya = $newSourceData['nominal'] ?? null;
+        } elseif (in_array($this->source_type, ['asuransi_kendaraan', 'asuransi_kendaraan_perpanjang'])) {
+            $biaya = $newSourceData['premi'] ?? $newSourceData['biaya'] ?? null;
+        } else {
+            $biaya = $newSourceData['biaya'] ?? null;
+        }
+
+        $this->source_data = $sourceData;
+        
+        // Sync nominal if biaya is provided
+        if ($biaya !== null) {
+            $this->syncNominalWithBiaya($biaya);
+        }
+    }
 }

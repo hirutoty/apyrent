@@ -569,6 +569,11 @@ class PajakController extends Controller
         // ===========================================================================
         
         try {
+            // ✅ FASE 1 FIX: Strip format rupiah dari nominal sebelum dikirim ke service
+            $request->merge([
+                'nominal' => (int) str_replace([',', '.'], '', $request->nominal)
+            ]);
+            
             $pembayaran = $interceptor->perpanjangViaPembayaran($request, 'pajak', $pajak);
             
             return redirect()

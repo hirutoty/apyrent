@@ -12,6 +12,7 @@ class InvPenawaran extends Model
     protected $table = 'inv_penawarans';
 
     protected $fillable = [
+        'no_rental', // ✅ ADDED for link to rental/booking
         'no_penawaran',
         'tanggal_penawaran',
         'kepada',
@@ -38,6 +39,7 @@ class InvPenawaran extends Model
 
         'status',
         'total',
+        'grand_total',  // price × qty × durasi
         'file_penawaran',
         'file_persyaratan',
         'ketentuan',

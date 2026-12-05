@@ -13,6 +13,7 @@ class InvPenawaranItem extends Model
 
     protected $fillable = [
         'penawaran_id',
+        'rental_id',
         'kendaraan_id',
         'qty',
         'tahun_unit',
@@ -24,6 +25,11 @@ class InvPenawaranItem extends Model
     public function penawaran()
     {
         return $this->belongsTo(InvPenawaran::class, 'penawaran_id');
+    }
+
+    public function rental()
+    {
+        return $this->belongsTo(Rental::class, 'rental_id');
     }
 
     public function kendaraan()

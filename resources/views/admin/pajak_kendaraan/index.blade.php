@@ -252,9 +252,16 @@
                                         </div>
 
                                         <div class="flex flex-col leading-tight">
-                                            <span class="text-sm font-semibold text-gray-800">
-                                                {{ $item->kendaraan->nopol ?? '-' }}
-                                            </span>
+                                            <div class="flex items-center gap-1.5">
+                                                <span class="text-sm font-semibold text-gray-800">
+                                                    {{ $item->kendaraan->nopol ?? '-' }}
+                                                </span>
+                                                @if($item->kendaraan && $item->kendaraan->trashed())
+                                                    <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[9px] font-bold bg-red-100 text-red-700 uppercase tracking-wide">
+                                                        <i class="fa fa-trash text-[8px]"></i> Dihapus
+                                                    </span>
+                                                @endif
+                                            </div>
 
                                             <span class="text-xs text-gray-500">
                                                 {{ $item->kendaraan->merk ?? '-' }}
@@ -347,20 +354,10 @@
                                             $pajakAtts = $item->attachments->map(fn($a) => ['path' => asset($a->file_path), 'name' => $a->file_name])->values()->toArray();
                                         @endphp
                                       
-                                        <div class="mt-1 flex flex-col gap-0.5">
-                                            @foreach ($item->attachments as $att)
-                                                <form action="{{ route('pajak.attachment.destroy', $att->id) }}"
-                                                    method="POST" onsubmit="return confirm('Hapus lampiran ini?')"
-                                                    class="inline">
-                                                    @csrf
-                                                    @method('DELETE')
-                                                    <button type="submit"
-                                                        class="text-red-400 hover:text-red-600 text-[10px]">
-                                                        <i class="fa fa-times"></i> {{ $att->file_name }}
-                                                    </button>
-                                                </form>
-                                            @endforeach
-                                        </div>
+                                      <a href="{{ asset($item->attachments->first()->file_path) }}" target="_blank" class="text-blue-600 underline text-xs hover:text-blue-800 block truncate max-w-[140px]" >
+                                          {{ $item->attachments->first()->file_name }}
+                                      </a>
+                                      
                                     @else
                                         <span class="text-gray-400 text-xs">-</span>
                                     @endif

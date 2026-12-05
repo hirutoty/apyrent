@@ -9,13 +9,11 @@ class Keuangan extends Model
 {
     use HasFactory;
 
-    protected $table = 'keuangans';
+    protected $table = 'keuangans'; // ✅ FIX: Nama tabel sebenarnya di database adalah 'keuangans'
 
     protected $fillable = [
         'tanggal',
         'reference',
-        'source_type',
-        'source_id',
         'user_id',
         'divisi',
         'kategori',
@@ -31,14 +29,13 @@ class Keuangan extends Model
         'tanggal' => 'date',
         'pemasukan' => 'decimal:2',
         'pengeluaran' => 'decimal:2',
-        'saldo' => 'decimal:2',
     ];
 
     /**
-     * RELASI USER
+     * Relationship: Keuangan belongs to User
      */
     public function user()
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(User::class, 'user_id');
     }
 }

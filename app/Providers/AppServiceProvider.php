@@ -41,7 +41,11 @@ class AppServiceProvider extends ServiceProvider
         });
 
         View::composer('*', function ($view) {
-            $setting = Setting::first();
+            try {
+                $setting = Setting::first();
+            } catch (\Exception $e) {
+                $setting = null;
+            }
             View::share('globalSetting', $setting);
         });
     }

@@ -42,7 +42,7 @@ class InvKontrakController extends Controller
 
         // Optimize with selective eager loading - only load what's needed for table display
         $query = InvKontrak::with([
-                'penawaran:id,no_penawaran,customer_name,total',
+                'penawaran:id,no_penawaran,customer_name,total,grand_total',
                 'penawaran.items:id,penawaran_id,kendaraan_id,qty',
                 'penawaran.items.kendaraan:id,merk,nopol,status_kendaraan'
             ])
@@ -175,6 +175,7 @@ class InvKontrakController extends Controller
             'jenis_pelanggan'=> $penawaran->jenis_pelanggan,
             'alamat'         => $penawaran->alamat,
             'total'          => $penawaran->total,
+            'grand_total'    => $penawaran->grand_total,
             'periode'        => $penawaran->periode,
             'items'          => $items,
         ]);
@@ -225,6 +226,9 @@ class InvKontrakController extends Controller
 
         // Hitung durasi & tanggal selesai — pakai durasi terpanjang dari semua item
         $penawaran = InvPenawaran::with('items.kendaraan')->findOrFail($request->penawaran_id);
+        
+        // ✅ AUTO-POPULATE: Ambil no_rental dari Penawaran
+        $no_rental = $penawaran->no_rental;
 
         $toDays = function (int $val, string $sat): int {
             return match ($sat) {
@@ -267,6 +271,7 @@ class InvKontrakController extends Controller
 
         $data = [
             'penawaran_id'          => $request->penawaran_id,
+            'no_rental'             => $no_rental, // ✅ AUTO-POPULATE dari Penawaran
             'no_kontrak'            => $no_kontrak,
             'tanggal_kontrak'       => $request->tanggal_kontrak,
             'perjanjian_pembayaran' => $request->perjanjian_pembayaran,
@@ -388,8 +393,9 @@ class InvKontrakController extends Controller
     {
         $kontrak = InvKontrak::with('penawaran.items.kendaraan')->findOrFail($id);
 
-        if (!in_array($kontrak->status, ['pending', 'approved'])) {
-            return back()->with('error', 'Kontrak dengan status ini tidak dapat di-approve.');
+        // Validasi: hanya kontrak dengan status 'pending' yang bisa di-approve
+        if ($kontrak->status !== 'pending') {
+            return back()->with('error', 'Hanya kontrak dengan status Pending yang dapat di-approve.');
         }
 
         $request->validate([
@@ -422,86 +428,29 @@ class InvKontrakController extends Controller
         }
 
         DB::transaction(function () use ($kontrak, $filename, $attachmentData) {
-            // Gunakan data customer dari kontrak yang sudah disimpan saat create
-            $customerName = $kontrak->customer_name
-                ?? ($kontrak->jenis_pelanggan === 'perusahaan'
-                    ? ($kontrak->perwakilan_pihak_kedua ?? $kontrak->pihak_kedua)
-                    : $kontrak->pihak_kedua);
-
-            // Update file & status kontrak
+            // Update file & status kontrak menjadi active
             $updateData = [
                 'file_kontrak' => 'uploads/kontrak/' . $filename,
-                'status'       => 'approved',
+                'status'       => 'active', // Langsung active setelah upload TTD
             ];
             if (!empty($attachmentData)) {
                 $updateData['file_attachments'] = json_encode($attachmentData);
             }
             $kontrak->update($updateData);
-
-            // Auto-create Rental
-            $penawaran = $kontrak->penawaran;
-            if ($penawaran && $penawaran->items->isNotEmpty()) {
-                $validItems = $penawaran->items->filter(fn($i) => !empty($i->kendaraan_id));
-                if ($validItems->isNotEmpty()) {
-                    $member = Pelanggan::updateOrCreate(
-                        ['nama_pelanggan' => $customerName ?? $penawaran->customer_name ?? $penawaran->kepada],
-                        [
-                            'kontak_pelanggan' => $kontrak->contact_kedua     ?? $penawaran->contact_person ?? null,
-                            'email_pelanggan'  => $kontrak->email_kedua       ?? $penawaran->email_person   ?? null,
-                            'alamat'           => $kontrak->alamat_kedua      ?? $penawaran->alamat         ?? null,
-                            'jenis_pelanggan'  => $kontrak->jenis_pelanggan   ?? $penawaran->jenis_pelanggan ?? 'perorangan',
-                            'no_ktp'           => $kontrak->no_ktp_kedua      ?? null,
-                        ]
-                    );
-
-                    $mulai = $kontrak->perjanjian_pembayaran
-                        ? Carbon::parse($kontrak->perjanjian_pembayaran)->addDay()
-                        : Carbon::parse($kontrak->tanggal_kontrak);
-
-                    foreach ($validItems as $item) {
-                        $durasi = (int) $item->durasi;
-                        $satuan = strtolower(trim($item->satuan_durasi ?? 'bulan'));
-                        if (!in_array($satuan, ['hari', 'bulan', 'tahun'])) $satuan = 'bulan';
-                        if ($durasi <= 0) { $durasi = (int) ($penawaran->periode ?? 1); }
-                        if ($durasi <= 0) $durasi = 1;
-
-                        $selesai = match ($satuan) {
-                            'hari'  => $mulai->copy()->addDays($durasi),
-                            'tahun' => $mulai->copy()->addYears($durasi),
-                            default => $mulai->copy()->addMonths($durasi),
-                        };
-
-                        Rental::create([
-                            'user_id'              => auth()->id() ?? 1,
-                            'kendaraan_id'         => (int) $item->kendaraan_id,
-                            'member_id'            => $member->id,
-                            'tanggal_mulai'        => $mulai,
-                            'tanggal_selesai'      => $selesai,
-                            'durasi_hari'          => $satuan === 'hari'  ? $durasi : null,
-                            'durasi_bulan'         => $satuan === 'bulan' ? $durasi : null,
-                            'durasi_tahun'         => $satuan === 'tahun' ? $durasi : null,
-                            'biaya_dasar'          => ($item->qty ?? 1) * ($item->price ?? 0),
-                            'biaya_tambahan_total' => 0,
-                            'total_biaya'          => ($item->qty ?? 1) * ($item->price ?? 0),
-                            'metode_pembayaran'    => 'transfer',
-                            'jenis_pembayaran'     => 'lunas',
-                            'status_pembayaran'    => 'belum_bayar',
-                            'status'               => 'aktif',
-                        ]);
-
-                        Kendaraan::where('id', (int) $item->kendaraan_id)
-                            ->update(['status_kendaraan' => 'disewa']);
-                    }
-                }
-            }
-
-            $kontrak->update(['status' => 'active']);
+            
+            // Log untuk tracking
+            \Log::info('Kontrak Approved', [
+                'kontrak_id' => $kontrak->id,
+                'no_kontrak' => $kontrak->no_kontrak,
+                'penawaran_id' => $kontrak->penawaran_id,
+                'note' => 'Rental already created from Penawaran approval'
+            ]);
         });
 
         // Clear chart cache
         \Cache::forget('chart_kontrak');
 
-        return back()->with('success', 'Kontrak berhasil di-approve dan status menjadi Active. Rental kendaraan otomatis dibuat.');
+        return back()->with('success', 'Kontrak berhasil di-approve dan status menjadi Active.');
     }
 
     /* ─────────────────────────────────────────────
@@ -523,23 +472,23 @@ class InvKontrakController extends Controller
         DB::transaction(function () use ($kontrak, $semuaLunas) {
             if ($semuaLunas) {
                 $kontrak->update(['status' => 'completed']);
-                // Kembalikan kendaraan ke tersedia
-                if ($kontrak->penawaran) {
-                    foreach ($kontrak->penawaran->items->filter(fn($i) => $i->kendaraan_id) as $item) {
-                        Kendaraan::where('id', $item->kendaraan_id)
-                            ->update(['status_kendaraan' => 'tersedia']);
-                    }
-                }
+                
+                // ✅ REMOVED: Update status kendaraan
+                // Status kendaraan dikelola dari rental status
+                // Tidak perlu update dari kontrak
             } else {
                 $kontrak->update(['status' => 'selesai-belum lunas']);
-                // Tandai kendaraan selesai-belum lunas
-                if ($kontrak->penawaran) {
-                    foreach ($kontrak->penawaran->items->filter(fn($i) => $i->kendaraan_id) as $item) {
-                        Kendaraan::where('id', $item->kendaraan_id)
-                            ->update(['status_kendaraan' => 'selesai-belum lunas']);
-                    }
-                }
+                
+                // ✅ REMOVED: Update status kendaraan
+                // Status kendaraan dikelola dari rental status
             }
+            
+            \Log::info('Kontrak Selesai', [
+                'kontrak_id' => $kontrak->id,
+                'status' => $semuaLunas ? 'completed' : 'selesai-belum lunas',
+                'invoices_paid' => $semuaLunas,
+                'note' => 'Vehicle status managed by Rental module'
+            ]);
         });
 
         // Clear chart cache
