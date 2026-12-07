@@ -58,6 +58,7 @@
                     <tr>
                         <th class="text-left text-xs font-semibold uppercase tracking-wide text-gray-500 px-4 py-3">No</th>
                         <th class="text-left text-xs font-semibold uppercase tracking-wide text-gray-500 px-4 py-3">Tanggal</th>
+                        <th class="text-left text-xs font-semibold uppercase tracking-wide text-gray-500 px-4 py-3">Kendaraan</th>
                         <th class="text-left text-xs font-semibold uppercase tracking-wide text-gray-500 px-4 py-3">Jumlah Laporan</th>
                         <th class="text-left text-xs font-semibold uppercase tracking-wide text-gray-500 px-4 py-3">Saldo</th>
                         <th class="text-left text-xs font-semibold uppercase tracking-wide text-gray-500 px-4 py-3">Pengeluaran</th>
@@ -72,6 +73,16 @@
                             <td class="px-4 py-3 text-sm text-gray-600">
                                 <?php echo e($laporan->tanggal->format('d M Y')); ?>
 
+                            </td>
+                            <td class="px-4 py-3">
+                                <?php if($laporan->kendaraan): ?>
+                                    <div class="text-sm">
+                                        <p class="font-semibold text-gray-800"><?php echo e($laporan->kendaraan->merk ?? '-'); ?></p>
+                                        <p class="text-xs text-gray-500"><?php echo e($laporan->kendaraan->nopol ?? '-'); ?></p>
+                                    </div>
+                                <?php else: ?>
+                                    <span class="text-xs text-gray-400">-</span>
+                                <?php endif; ?>
                             </td>
                             <td class="px-4 py-3">
                                 <p class="text-sm text-gray-800 line-clamp-2"><?php echo e(Str::limit($laporan->jumlah_laporan, 60)); ?></p>
@@ -120,7 +131,7 @@
                         </tr>
                     <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); if ($__empty_1): ?>
                         <tr>
-                            <td colspan="7" class="px-4 py-8 text-center text-gray-500">
+                            <td colspan="8" class="px-4 py-8 text-center text-gray-500">
                                 <i class="fa fa-inbox text-3xl mb-2"></i>
                                 <p class="text-sm">Belum ada laporan booking untuk rental ini</p>
                             </td>

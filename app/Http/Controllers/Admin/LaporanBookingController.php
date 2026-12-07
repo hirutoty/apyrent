@@ -58,6 +58,7 @@ class LaporanBookingController extends Controller
         
         $request->validate([
             'rental_id' => 'required|exists:rentals,id',
+            'kendaraan_id' => 'nullable|exists:kendaraan,id',
             'tanggal' => 'required|date',
             'jumlah_laporan' => 'required|string',
             'dengan_sopir' => 'nullable|boolean',
@@ -110,12 +111,15 @@ class LaporanBookingController extends Controller
                 }
             }
 
-            // Get rental dan ambil kendaraan_id dari rental tersebut
+            // Get rental dan ambil kendaraan_id
+            // Jika ada kendaraan_id di request (mode 'all'), gunakan itu
+            // Jika tidak (mode 'single'), ambil dari rental
             $selectedRental = \App\Models\Rental::findOrFail($request->rental_id);
+            $kendaraanId = $request->input('kendaraan_id') ?? $selectedRental->kendaraan_id;
             
             LaporanBooking::create([
                 'rental_id' => $request->rental_id,
-                'kendaraan_id' => $selectedRental->kendaraan_id, // Ambil dari rental yang dipilih
+                'kendaraan_id' => $kendaraanId,
                 'tanggal' => $request->tanggal,
                 'jumlah_laporan' => $request->jumlah_laporan,
                 'saldo' => $request->saldo,

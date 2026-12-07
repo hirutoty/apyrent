@@ -201,7 +201,7 @@
                 
                 {{-- Tombol Laporan Booking hanya untuk tipe bulanan & tahunan --}}
                 @if(in_array($firstRental->tipe_rental, ['bulanan', 'tahunan']))
-                <a href="{{ route('rental.laporan-booking.all', $firstRental->id) }}" 
+                <a href="{{ route('rental.laporan-booking-all', $firstRental->id) }}" 
                    class="inline-flex items-center gap-2 px-5 py-3 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl transition-all shadow-md hover:shadow-lg">
                     <i class="fa fa-clipboard-list"></i>
                     Laporan Booking Semua Kendaraan
@@ -871,7 +871,7 @@
                                                 Untuk rental bulanan/tahunan, kelola biaya sopir melalui sistem laporan booking.
                                                 Klik tombol di bawah untuk menambah dan melihat laporan.
                                             </p>
-                                            <a href="{{ url('/admin/rental/' . $rental->id . '/laporan-booking') }}" 
+                                            <a href="{{ url('/admin/rental/' . $rental->id . '/laporan-booking/single') }}" 
                                                class="inline-flex items-center gap-3 bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white px-8 py-4 rounded-xl text-base font-bold shadow-lg hover:shadow-xl transition-all">
                                                 <i class="fa fa-clipboard-list text-xl"></i>
                                                 <span>Kelola Laporan Booking</span>

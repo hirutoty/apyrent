@@ -1609,8 +1609,13 @@ class RentalController extends Controller
         $rental = Rental::with(['member', 'kendaraan'])->findOrFail($rentalId);
         
         // Get all rentals with the same no_rental (booking group)
+        // Filter: 
+        // 1. Hanya rental yang aktif/approved (exclude draft & batal)
+        // 2. Hanya rental dengan status_pembookingan = 'include'
         $rentalsInGroup = Rental::with('kendaraan')
             ->where('no_rental', $rental->no_rental)
+            ->whereNotIn('status', ['draft', 'batal'])
+            ->where('status_pembookingan', 'include')
             ->get();
         
         if ($mode === 'all') {
@@ -1622,11 +1627,22 @@ class RentalController extends Controller
                 ->latest()
                 ->paginate(20);
         } else {
-            // MODE: Per Kendaraan - Hanya ambil laporan untuk rental_id ini
+            // MODE: Per Kendaraan - Hanya ambil laporan untuk rental_id DAN kendaraan_id ini
+            // Double filter untuk memastikan hanya 1 kendaraan yang muncul
             $laporanBookings = \App\Models\LaporanBooking::with(['kendaraan', 'rental'])
                 ->where('rental_id', $rentalId)
+                ->where('kendaraan_id', $rental->kendaraan_id)
                 ->latest()
                 ->paginate(20);
+            
+            // DEBUG: Log query dan hasil
+            \Log::info('=== LAPORAN BOOKING MODE SINGLE DEBUG ===');
+            \Log::info('Rental ID yang dicari: ' . $rentalId);
+            \Log::info('Kendaraan ID yang dicari: ' . $rental->kendaraan_id);
+            \Log::info('Total laporan ditemukan: ' . $laporanBookings->total());
+            foreach ($laporanBookings as $lap) {
+                \Log::info("Laporan ID {$lap->id}: rental_id={$lap->rental_id}, kendaraan_id={$lap->kendaraan_id}, kendaraan=" . ($lap->kendaraan ? $lap->kendaraan->merk . ' ' . $lap->kendaraan->nopol : 'NULL'));
+            }
         }
         
         // Prepare data for JavaScript
