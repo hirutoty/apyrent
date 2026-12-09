@@ -884,7 +884,7 @@ Route::middleware(['auth', 'check.status'])->prefix('admin')->group(function () 
   // Shortcut untuk mode 'all' (semua kendaraan)
   Route::get('/rental/{rentalId}/laporan-booking-all', function($rentalId) {
       return app(RentalController::class)->laporanBooking($rentalId, 'all');
-  })->name('rental.laporan-booking-all'); // Changed from .all to -all
+  })->name('rental.laporan-booking.all'); // Changed from .all to -all
   
   Route::get('/rental/{rentalId}/laporan-booking/create', [RentalController::class, 'laporanBookingCreate'])
     ->name('rental.laporan-booking.create');

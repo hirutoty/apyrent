@@ -23,12 +23,9 @@ class BookingController extends Controller
         // Get all rentals with same no_rental (load penawaranItem relationship)
         // ✅ FILTER: Tidak tampilkan rental dengan status 'batal'
         $rentals = Rental::where('no_rental', $no_rental)
-<<<<<<< HEAD
             ->with(['kendaraan', 'member', 'sopir', 'penawaranItem.penawaran', 'pembayaranSopir'])
-=======
             ->where('status', '!=', 'batal')
             ->with(['kendaraan', 'member', 'sopir', 'penawaranItem.penawaran'])
->>>>>>> 8ee7c69ed3ceac8a8241d8ee6dc001f771fbcc11
             ->orderBy('id', 'asc')
             ->get();
 
