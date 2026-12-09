@@ -1193,9 +1193,6 @@ class RentalController extends Controller
             'akomodasi'           => 'nullable|string|max:255',
             'harga_akomodasi'     => 'nullable|integer|min:0',
             'tarif_sopir'         => 'nullable|numeric|min:0',
-            'tujuan_perjalanan'   => 'nullable|in:dalam_kota,luar_kota',
-            'alamat_pengantaran'  => 'nullable|string|max:500',
-            'alamat_penjemputan'  => 'nullable|string|max:500',
             'biaya_bensin'        => 'nullable|numeric|min:0',
             'biaya_toll'          => 'nullable|numeric|min:0',
             'biaya_parkir'        => 'nullable|numeric|min:0',
@@ -1208,7 +1205,6 @@ class RentalController extends Controller
             'akomodasi.max'         => 'Akomodasi maksimal 255 karakter',
             'harga_akomodasi.integer' => 'Harga akomodasi harus berupa angka',
             'tarif_sopir.numeric'   => 'Tarif sopir harus berupa angka',
-            'tujuan_perjalanan.in'  => 'Tujuan perjalanan harus Dalam Kota atau Luar Kota',
             'biaya_bensin.numeric'  => 'Biaya bensin harus berupa angka',
             'biaya_toll.numeric'    => 'Biaya tol harus berupa angka',
             'biaya_parkir.numeric'  => 'Biaya parkir harus berupa angka',
@@ -1297,9 +1293,11 @@ class RentalController extends Controller
             $rental->akomodasi          = $request->akomodasi;
             $rental->harga_akomodasi    = $request->harga_akomodasi ?? 0;
             $rental->tarif_sopir        = $request->tarif_sopir ?? 0;
-            $rental->tujuan_perjalanan  = $request->tujuan_perjalanan;
-            $rental->alamat_pengantaran = $request->alamat_pengantaran;
-            $rental->alamat_penjemputan = $request->alamat_penjemputan;
+            
+            // ❌ REMOVED: Karakteristik sopir tidak di-update di sini (harus update di form edit rental utama)
+            // $rental->tujuan_perjalanan  = $request->tujuan_perjalanan;
+            // $rental->alamat_pengantaran = $request->alamat_pengantaran;
+            // $rental->alamat_penjemputan = $request->alamat_penjemputan;
             
             // Untuk EXCLUDE nonaktif, bensin/tol/parkir/makan di-set 0
             if ($rental->status_pembookingan === 'exclude' && !$rental->biaya_sopir_aktif) {
@@ -1579,9 +1577,29 @@ class RentalController extends Controller
         $pphPersen = floatval($rental->pph ?? 0);
         
         // Hitung sisa tagihan rental (untuk hide tombol saat lunas)
+        // ✅ HIERARCHICAL PAYMENT LOGIC: Cek pembayaran dari rental ATAU booking
         $totalDp = $rental->nominal_dp ?? 0;
         $totalPelunasan = $rental->nominal_pelunasan ?? 0;
-        $sisaTagihan = max(0, $baseAmount - $totalDp - $totalPelunasan - $totalInvoicePayments);
+        
+        // ✅ TAMBAHAN: Cek apakah pembayaran LUNAS langsung dari rental atau booking
+        $isLunasLangsung = false;
+        
+        // Cek lunas dari rental
+        if ($rental->jenis_pembayaran == 'lunas' && $rental->bukti_lunas) {
+            $isLunasLangsung = true;
+        }
+        
+        // Cek lunas dari booking (fallback jika rental tidak ada)
+        if (!$isLunasLangsung && $booking && $booking->jenis_pembayaran == 'lunas' && $booking->bukti_lunas) {
+            $isLunasLangsung = true;
+        }
+        
+        // Hitung sisa tagihan - jika lunas langsung (dari rental ATAU booking), sisa = 0
+        if ($isLunasLangsung) {
+            $sisaTagihan = 0;
+        } else {
+            $sisaTagihan = max(0, $baseAmount - $totalDp - $totalPelunasan - $totalInvoicePayments);
+        }
 
         return view('admin.rental.show', compact(
             'rental', 
@@ -1609,8 +1627,13 @@ class RentalController extends Controller
         $rental = Rental::with(['member', 'kendaraan'])->findOrFail($rentalId);
         
         // Get all rentals with the same no_rental (booking group)
+        // Filter: 
+        // 1. Hanya rental yang aktif/approved (exclude draft & batal)
+        // 2. Hanya rental dengan status_pembookingan = 'include'
         $rentalsInGroup = Rental::with('kendaraan')
             ->where('no_rental', $rental->no_rental)
+            ->whereNotIn('status', ['draft', 'batal'])
+            ->where('status_pembookingan', 'include')
             ->get();
         
         if ($mode === 'all') {
@@ -1622,11 +1645,22 @@ class RentalController extends Controller
                 ->latest()
                 ->paginate(20);
         } else {
-            // MODE: Per Kendaraan - Hanya ambil laporan untuk rental_id ini
+            // MODE: Per Kendaraan - Hanya ambil laporan untuk rental_id DAN kendaraan_id ini
+            // Double filter untuk memastikan hanya 1 kendaraan yang muncul
             $laporanBookings = \App\Models\LaporanBooking::with(['kendaraan', 'rental'])
                 ->where('rental_id', $rentalId)
+                ->where('kendaraan_id', $rental->kendaraan_id)
                 ->latest()
                 ->paginate(20);
+            
+            // DEBUG: Log query dan hasil
+            \Log::info('=== LAPORAN BOOKING MODE SINGLE DEBUG ===');
+            \Log::info('Rental ID yang dicari: ' . $rentalId);
+            \Log::info('Kendaraan ID yang dicari: ' . $rental->kendaraan_id);
+            \Log::info('Total laporan ditemukan: ' . $laporanBookings->total());
+            foreach ($laporanBookings as $lap) {
+                \Log::info("Laporan ID {$lap->id}: rental_id={$lap->rental_id}, kendaraan_id={$lap->kendaraan_id}, kendaraan=" . ($lap->kendaraan ? $lap->kendaraan->merk . ' ' . $lap->kendaraan->nopol : 'NULL'));
+            }
         }
         
         // Prepare data for JavaScript
@@ -2630,31 +2664,37 @@ class RentalController extends Controller
         }
 
         $request->validate([
-            'tf_sopir'          => 'required|numeric|min:0',
-            'bukti_tf_sopir'    => 'required|file|mimes:jpg,jpeg,png,pdf|max:5120',
+            'tf_sopir'            => 'required|numeric|min:0',
+            'bukti_tf_sopir'      => 'required|array|min:1',
+            'bukti_tf_sopir.*'    => 'required|file|mimes:jpg,jpeg,png,pdf|max:5120',
         ], [
-            'tf_sopir.required'       => 'Nominal pembayaran sopir wajib diisi',
-            'tf_sopir.numeric'        => 'Nominal harus berupa angka',
-            'tf_sopir.min'            => 'Nominal minimal 0',
-            'bukti_tf_sopir.required' => 'Bukti transfer sopir wajib diupload',
-            'bukti_tf_sopir.file'     => 'Bukti transfer harus berupa file',
-            'bukti_tf_sopir.mimes'    => 'Format file harus: jpg, jpeg, png, pdf',
-            'bukti_tf_sopir.max'      => 'Ukuran file maksimal 5MB',
+            'tf_sopir.required'           => 'Nominal pembayaran sopir wajib diisi',
+            'tf_sopir.numeric'            => 'Nominal harus berupa angka',
+            'tf_sopir.min'                => 'Nominal minimal 0',
+            'bukti_tf_sopir.required'     => 'Minimal 1 bukti transfer sopir wajib diupload',
+            'bukti_tf_sopir.array'        => 'Bukti transfer harus dalam format array',
+            'bukti_tf_sopir.min'          => 'Minimal upload 1 file bukti transfer',
+            'bukti_tf_sopir.*.required'   => 'Setiap bukti transfer wajib diisi',
+            'bukti_tf_sopir.*.file'       => 'Bukti transfer harus berupa file',
+            'bukti_tf_sopir.*.mimes'      => 'Format file harus: jpg, jpeg, png, pdf',
+            'bukti_tf_sopir.*.max'        => 'Ukuran file maksimal 5MB per file',
         ]);
 
         DB::beginTransaction();
         try {
-            // Upload bukti transfer ke storage/app/public/bukti_pembayaran
-            $buktPath = null;
+            // Upload multiple bukti transfer ke storage/app/public/bukti_pembayaran
+            $buktPaths = [];
             if ($request->hasFile('bukti_tf_sopir')) {
-                $file = $request->file('bukti_tf_sopir');
-                $filename = time() . '_tf_sopir_' . $file->getClientOriginalName();
-                $buktPath = $file->storeAs('bukti_pembayaran', $filename, 'public');
+                foreach ($request->file('bukti_tf_sopir') as $file) {
+                    $filename = time() . '_tf_sopir_' . uniqid() . '_' . $file->getClientOriginalName();
+                    $path = $file->storeAs('bukti_pembayaran', $filename, 'public');
+                    $buktPaths[] = $filename; // Store only filename, not full path
+                }
             }
 
             // Update rental - set status_sopir jadi 'lunas' otomatis
             $rental->tf_sopir = $request->tf_sopir;
-            $rental->bukti_tf_sopir = $buktPath;
+            $rental->bukti_tf_sopir = implode(',', $buktPaths); // Store as comma-separated string
             $rental->status_sopir = 'lunas'; // ✅ AUTO SET ke LUNAS saat simpan (di rentals)
             $rental->save();
 
@@ -2716,7 +2756,8 @@ class RentalController extends Controller
             return back()->with('success', 
                 'Pembayaran sopir berhasil dicatat! ' .
                 'Rp ' . number_format($request->tf_sopir, 0, ',', '.') .
-                ' telah masuk ke cashflow pengeluaran.'
+                ' telah masuk ke cashflow pengeluaran. ' .
+                count($buktPaths) . ' bukti transfer berhasil diupload.'
             );
 
         } catch (\Exception $e) {

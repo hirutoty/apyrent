@@ -21,8 +21,14 @@ class BookingController extends Controller
     public function showBooking($no_rental)
     {
         // Get all rentals with same no_rental (load penawaranItem relationship)
+        // ✅ FILTER: Tidak tampilkan rental dengan status 'batal'
         $rentals = Rental::where('no_rental', $no_rental)
+<<<<<<< HEAD
             ->with(['kendaraan', 'member', 'sopir', 'penawaranItem.penawaran', 'pembayaranSopir'])
+=======
+            ->where('status', '!=', 'batal')
+            ->with(['kendaraan', 'member', 'sopir', 'penawaranItem.penawaran'])
+>>>>>>> 8ee7c69ed3ceac8a8241d8ee6dc001f771fbcc11
             ->orderBy('id', 'asc')
             ->get();
 
@@ -108,12 +114,25 @@ class BookingController extends Controller
         // Jika tidak ada DP Booking, gunakan DP Rental
         $totalDp = $totalDpBooking > 0 ? $totalDpBooking : $totalDpRentals;
         
-        // Pelunasan: Sama logikanya dengan DP
-        $totalPelunasanRentals = $rentals->sum('nominal_pelunasan');
+        // Pelunasan: Hitung dari nominal_pelunasan ATAU total_biaya jika lunas langsung
+        $totalPelunasanRentals = $rentals->sum(function($rental) {
+            // Jika rental bayar lunas langsung, hitung total_biaya sebagai pelunasan
+            if ($rental->jenis_pembayaran == 'lunas' && $rental->bukti_lunas) {
+                return $rental->total_biaya ?? 0;
+            }
+            // Jika bukan lunas langsung, hitung dari nominal_pelunasan
+            return $rental->nominal_pelunasan ?? 0;
+        });
         $totalPelunasanBooking = $booking ? ($booking->nominal_pelunasan ?? 0) : 0;
         
         // Jika ada Pelunasan Booking, JANGAN tambahkan Pelunasan Rental
         $totalPelunasan = $totalPelunasanBooking > 0 ? $totalPelunasanBooking : $totalPelunasanRentals;
+        
+        // ✅ TAMBAHAN: Cek apakah pembayaran LUNAS langsung
+        $isLunasLangsung = false;
+        if ($booking && $booking->jenis_pembayaran == 'lunas' && $booking->bukti_lunas) {
+            $isLunasLangsung = true;
+        }
         
         // ✅ TAMBAHAN: Hitung total payment dari invoice (via method di model Booking)
         $totalInvoicePayments = 0;
@@ -130,8 +149,12 @@ class BookingController extends Controller
         $firstRentalTipe = $firstRental->tipe_rental ?? 'harian';
         $baseAmount = in_array($firstRentalTipe, ['bulanan', 'tahunan']) ? $subtotal : $totalBiaya;
         
-        // Sisa tagihan = Base Amount - DP - Pelunasan - Invoice Payments
-        $sisaTagihan = max(0, $baseAmount - $totalDp - $totalPelunasan - $totalInvoicePayments);
+        // Sisa tagihan - jika lunas langsung, sisa = 0
+        if ($isLunasLangsung) {
+            $sisaTagihan = 0;
+        } else {
+            $sisaTagihan = max(0, $baseAmount - $totalDp - $totalPelunasan - $totalInvoicePayments);
+        }
 
         return view('admin.booking.show_booking', compact(
             'rentals',
@@ -152,6 +175,7 @@ class BookingController extends Controller
             'totalPelunasan',
             'totalPelunasanRentals',
             'totalPelunasanBooking',
+            'isLunasLangsung',
             'totalInvoicePayments',
             'totalInvoicePaymentsDisplay',
             'invoicePaymentBreakdown',
@@ -186,7 +210,9 @@ class BookingController extends Controller
 
         // Jika record baru, ambil data dari rental pertama
         if (!$booking->exists) {
-            $firstRental = Rental::where('no_rental', $no_rental)->first();
+            $firstRental = Rental::where('no_rental', $no_rental)
+                ->where('status', '!=', 'batal')
+                ->first();
             if (!$firstRental) {
                 return back()->with('error', 'Rental tidak ditemukan');
             }
@@ -194,7 +220,9 @@ class BookingController extends Controller
         }
         
         // **HITUNG DAN SIMPAN BREAKDOWN BIAYA KE DATABASE**
-        $rentals = Rental::where('no_rental', $no_rental)->get();
+        $rentals = Rental::where('no_rental', $no_rental)
+            ->where('status', '!=', 'batal')
+            ->get();
         
         // 1. Biaya Kendaraan = sum biaya_dasar
         $booking->biaya_kendaraan = $rentals->sum('biaya_dasar');
@@ -283,8 +311,10 @@ class BookingController extends Controller
             $booking->save();
             
             // **CATAT PEMBAYARAN LUNAS KE CASHFLOW**
-            // Hitung total biaya dari semua rental
-            $rentals = Rental::where('no_rental', $no_rental)->get();
+            // Hitung total biaya dari semua rental (kecuali yang batal)
+            $rentals = Rental::where('no_rental', $no_rental)
+                ->where('status', '!=', 'batal')
+                ->get();
             $totalBiaya = $rentals->sum('total_biaya');
             $this->catatPembayaranKeKeuangan($booking, 'lunas', $totalBiaya);
         }
@@ -395,8 +425,10 @@ class BookingController extends Controller
         // Save
         $booking->save();
         
-        // ✅ AUTO-UPDATE: Cek semua rental, kalau semua lunas, set booking jadi lunas
-        $rentals = \App\Models\Rental::where('no_rental', $booking->no_rental)->get();
+        // ✅ AUTO-UPDATE: Cek semua rental (kecuali batal), kalau semua lunas, set booking jadi lunas
+        $rentals = \App\Models\Rental::where('no_rental', $booking->no_rental)
+            ->where('status', '!=', 'batal')
+            ->get();
         $allRentalsLunas = $rentals->isNotEmpty() && $rentals->every(function($rental) {
             $totalDibayar = ($rental->nominal_dp ?? 0) + ($rental->nominal_pelunasan ?? 0);
             return $totalDibayar >= $rental->total_biaya;
@@ -444,7 +476,9 @@ class BookingController extends Controller
 
         // ✅ HITUNG OTOMATIS: Nominal pelunasan = Total Sisa Tagihan dari semua rental
         // PENTING: Gunakan PPN/PPH dari BOOKING (bukan dari rental) untuk konsistensi
-        $rentals = \App\Models\Rental::where('no_rental', $no_rental)->get();
+        $rentals = \App\Models\Rental::where('no_rental', $no_rental)
+            ->where('status', '!=', 'batal')
+            ->get();
         $nominalPelunasanBooking = 0;
         
         // Ambil PPN/PPH dari booking (yang baru saja diedit user)
@@ -1037,8 +1071,10 @@ class BookingController extends Controller
             'nominal_pelunasan' => $booking->nominal_pelunasan,
         ]);
 
-        // Ambil semua rental yang terkait dengan booking ini
-        $rentals = \App\Models\Rental::where('no_rental', $booking->no_rental)->get();
+        // Ambil semua rental yang terkait dengan booking ini (kecuali yang batal)
+        $rentals = \App\Models\Rental::where('no_rental', $booking->no_rental)
+            ->where('status', '!=', 'batal')
+            ->get();
 
         if ($rentals->isEmpty()) {
             \Log::warning('Tidak ada rental untuk booking ini', ['no_rental' => $booking->no_rental]);
@@ -1107,8 +1143,10 @@ class BookingController extends Controller
 
     private function catatPembayaranKeKeuangan($booking, $jenis, $nominal)
     {
-        // Get all rentals untuk informasi detail
-        $rentals = \App\Models\Rental::where('no_rental', $booking->no_rental)->get();
+        // Get all rentals untuk informasi detail (kecuali yang batal)
+        $rentals = \App\Models\Rental::where('no_rental', $booking->no_rental)
+            ->where('status', '!=', 'batal')
+            ->get();
         $jumlahKendaraan = $rentals->count();
         
         // Buat keterangan detail: Merk Kendaraan (Nopol) dengan/tanpa sopir
