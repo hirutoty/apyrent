@@ -296,7 +296,7 @@ class Booking extends Model
     {
         return Invoice::where('no_rental', $this->no_rental)
             ->with(['payments' => function($q) {
-                $q->where('status', 'Verified');
+                $q->whereIn('status', ['Verified', 'Paid']);
             }, 'kendaraans'])
             ->get();
     }
@@ -316,8 +316,22 @@ class Booking extends Model
         $summary = [];
 
         foreach ($invoices as $invoice) {
-            // Hitung total payment yang verified
-            $totalPaymentGrandTotal = $invoice->payments->where('status', 'Verified')->sum('amount');
+            // Hitung total payment yang verified ATAU paid
+            // ⚠️ PENTING: Reload payments tanpa filter cache
+            $invoice->load(['payments' => function($q) {
+                $q->whereIn('status', ['Verified', 'Paid']);
+            }]);
+            
+            $totalPaymentGrandTotal = $invoice->payments->whereIn('status', ['Verified', 'Paid'])->sum('amount');
+            
+            \Log::info('Invoice Payment Debug', [
+                'invoice_no' => $invoice->invoice_no,
+                'payments_count' => $invoice->payments->count(),
+                'payments' => $invoice->payments->map(function($p) {
+                    return ['id' => $p->id, 'amount' => $p->amount, 'status' => $p->status];
+                })->toArray(),
+                'total' => $totalPaymentGrandTotal
+            ]);
             
             // Hanya tampilkan invoice yang ada paymentnya
             if ($totalPaymentGrandTotal > 0) {
@@ -336,28 +350,34 @@ class Booking extends Model
                 // Apply proporsi yang sama ke subtotal
                 $subtotalPaidForRental = round($subtotalForRental * $paymentPercentage);
                 
-                // Ambil periode PERTAMA dari invoice ini untuk vehicle count
-                $firstPeriode = $invoice->periodes()->orderBy('start_date')->first();
+                // ✅ PERBAIKAN: Hitung vehicle count dari SEMUA periode yang terbayar (bukan hanya periode pertama)
+                // Jika user bayar 2 periode sekaligus, hitung total qty dari semua periode
+                $totalVehicleCount = 0;
                 
-                $vehicleCount = 0;
-                if ($firstPeriode) {
-                    // Hitung total qty dari remaks untuk periode pertama
-                    $vehicleCount = \DB::table('invoice_remaks')
+                // Ambil semua periode dari invoice ini
+                $periodes = $invoice->periodes()->orderBy('start_date')->get();
+                
+                foreach ($periodes as $periode) {
+                    // Hitung qty dari remaks untuk periode ini
+                    $periodeQty = \DB::table('invoice_remaks')
                         ->where('invoice_id', $invoice->id)
-                        ->where('periode_id', $firstPeriode->id)
+                        ->where('periode_id', $periode->id)
                         ->sum('qty');
+                    
+                    $totalVehicleCount += $periodeQty;
                 }
                 
                 // Fallback ke total kendaraan di invoice jika tidak ada remaks
-                if ($vehicleCount == 0) {
-                    $vehicleCount = $invoice->kendaraans->count();
+                if ($totalVehicleCount == 0) {
+                    $totalVehicleCount = $invoice->kendaraans->count();
                 }
                 
                 $summary[] = [
                     'invoice_no' => $invoice->invoice_no ?? 'N/A',
                     'total_paid' => $subtotalPaidForRental, // ✅ Subtotal untuk Rental (tanpa PPN/PPH)
                     'grand_total_paid' => $totalPaymentGrandTotal, // Grand total untuk display/cashflow
-                    'vehicle_count' => $vehicleCount, // Dari remaks qty periode pertama
+                    'vehicle_count' => $totalVehicleCount, // ✅ Total dari SEMUA periode yang terbayar
+                    'periode_count' => $periodes->count(), // Jumlah periode
                     'invoice' => $invoice,
                 ];
             }
@@ -387,7 +407,7 @@ class Booking extends Model
         $total = 0;
 
         foreach ($invoices as $invoice) {
-            $total += $invoice->payments->where('status', 'Verified')->sum('amount');
+            $total += $invoice->payments->whereIn('status', ['Verified', 'Paid'])->sum('amount');
         }
 
         return $total;

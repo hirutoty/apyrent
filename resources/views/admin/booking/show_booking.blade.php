@@ -112,8 +112,12 @@
 @section('content')
     {{-- ✅ DEFINISI PAYMENT STATUS DI AWAL (agar bisa dipakai di semua tempat) --}}
     @php
-        // Hitung total terbayar dari semua sumber
-        $totalTerbayar = ($totalDp ?? 0) + ($totalPelunasan ?? 0) + ($totalInvoicePayments ?? 0);
+        // Hitung total terbayar - jika lunas langsung, otomatis lunas
+        if (isset($isLunasLangsung) && $isLunasLangsung) {
+            $totalTerbayar = $baseAmount ?? 0; // Otomatis lunas
+        } else {
+            $totalTerbayar = ($totalDp ?? 0) + ($totalPelunasan ?? 0) + ($totalInvoicePayments ?? 0);
+        }
         
         // Determine payment status GLOBAL untuk SEMUA rental
         // PATOKAN: Bulanan/Tahunan pakai baseAmount (subtotal), Harian pakai totalBiaya
@@ -510,11 +514,14 @@
                                         {{ ucfirst($rental->status_sopir ?? 'belum') }}
                                     </span>
                                     
-                                    {{-- Link Bukti TF Sopir - Tampil di sebelah badge Lunas --}}
+                                    {{-- Button Tampilkan Bukti Operasional Sopir --}}
                                     @if($rental->status_sopir === 'lunas' && $rental->bukti_tf_sopir)
-                                        <a href="{{ asset('storage/' . $rental->bukti_tf_sopir) }}" target="_blank" class="text-xs text-blue-600 hover:text-blue-800 underline">
-                                            <i class="fa fa-file"></i> {{ basename($rental->bukti_tf_sopir) }}
-                                        </a>
+                                        <button type="button" 
+                                            onclick="openModalBuktiOperasional_{{ $rental->id }}()"
+                                            class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg transition-all">
+                                            <i class="fa fa-file-alt"></i>
+                                            Tampilkan Bukti
+                                        </button>
                                     @endif
                                     
                                     {{-- Tombol Bayar Sopir - HANYA untuk rental harian dengan sopir yang belum lunas --}}
@@ -523,7 +530,7 @@
                                             onclick="openModalBayarSopir_{{ $rental->id }}()"
                                             class="inline-flex items-center gap-2 px-3 py-1.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-bold rounded-lg shadow-md hover:shadow-lg transition-all">
                                             <i class="fa fa-money-bill-wave"></i>
-                                            Bayar Sopir
+                                            Operasional Sopir
                                         </button>
                                     @endif
                                 </div>
@@ -663,6 +670,41 @@
                                                 </div>
                                             @endif
                                         </div>
+
+                                        {{-- Karakteristik Sopir (Readonly Display) --}}
+                                        @if($rental->tujuan_perjalanan || $rental->alamat_pengantaran || $rental->alamat_penjemputan)
+                                            <div class="mt-4 bg-gradient-to-r from-amber-50 to-yellow-50 border border-amber-200 rounded-xl p-4 space-y-3">
+                                                <p class="text-xs font-bold text-amber-700 mb-2 flex items-center gap-2">
+                                                    <i class="fa fa-map-marked-alt text-amber-600"></i> 
+                                                    Informasi Perjalanan
+                                                </p>
+                                                
+                                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                                    @if($rental->tujuan_perjalanan)
+                                                        <div class="bg-white rounded-lg px-4 py-3 border border-amber-100">
+                                                            <p class="text-xs text-gray-500 mb-1">Tujuan Perjalanan</p>
+                                                            <p class="text-sm font-bold text-gray-800">
+                                                                {{ $rental->tujuan_perjalanan === 'dalam_kota' ? 'Dalam Kota' : 'Luar Kota' }}
+                                                            </p>
+                                                        </div>
+                                                    @endif
+                                                    
+                                                    @if($rental->alamat_pengantaran)
+                                                        <div class="bg-white rounded-lg px-4 py-3 border border-amber-100">
+                                                            <p class="text-xs text-gray-500 mb-1">Alamat Pengantaran</p>
+                                                            <p class="text-sm font-bold text-gray-800">{{ $rental->alamat_pengantaran }}</p>
+                                                        </div>
+                                                    @endif
+                                                    
+                                                    @if($rental->alamat_penjemputan)
+                                                        <div class="bg-white rounded-lg px-4 py-3 border border-amber-100">
+                                                            <p class="text-xs text-gray-500 mb-1">Alamat Penjemputan</p>
+                                                            <p class="text-sm font-bold text-gray-800">{{ $rental->alamat_penjemputan }}</p>
+                                                        </div>
+                                                    @endif
+                                                </div>
+                                            </div>
+                                        @endif
 
                                         @if($rental->total_biaya_sopir)
                                             <div class="mt-4 pt-4 border-t-2 border-dashed border-green-200">
@@ -1104,6 +1146,134 @@
                         </div>
                     @endif
 
+                    {{-- ═══════════════════ MODAL BUKTI OPERASIONAL SOPIR ═══════════════════ --}}
+                    @if($rental->status_sopir === 'lunas' && $rental->bukti_tf_sopir)
+                        <div id="modalBuktiOperasional_{{ $rental->id }}" class="fixed inset-0 bg-black bg-opacity-60 z-50 hidden flex items-center justify-center p-4" onclick="if(event.target === this) closeModalBuktiOperasional_{{ $rental->id }}()">
+                            <div class="bg-white rounded-2xl shadow-2xl max-w-3xl w-full max-h-[90vh] overflow-hidden" onclick="event.stopPropagation()">
+                                {{-- Header Modal --}}
+                                <div class="bg-gradient-to-r from-blue-600 to-indigo-600 px-6 py-5 flex items-center justify-between">
+                                    <div class="flex items-center gap-3 text-white">
+                                        <div class="w-12 h-12 bg-white bg-opacity-20 rounded-xl flex items-center justify-center">
+                                            <i class="fa fa-file-invoice text-2xl"></i>
+                                        </div>
+                                        <div>
+                                            <h3 class="text-xl font-bold">Bukti Transfer Operasional Sopir</h3>
+                                            <p class="text-sm opacity-90 mt-0.5">
+                                                <i class="fa fa-car mr-1"></i>{{ $rental->kendaraan->merk ?? '-' }} ({{ $rental->kendaraan->nopol ?? '-' }})
+                                            </p>
+                                        </div>
+                                    </div>
+                                    <button type="button" onclick="closeModalBuktiOperasional_{{ $rental->id }}()" class="text-white hover:bg-white hover:bg-opacity-20 rounded-lg p-2.5 transition-all duration-200">
+                                        <i class="fa fa-times text-2xl"></i>
+                                    </button>
+                                </div>
+
+                                {{-- Body Modal --}}
+                                <div class="overflow-y-auto max-h-[calc(90vh-200px)] p-6">
+                                    @php
+                                        $buktFiles = is_string($rental->bukti_tf_sopir) ? explode(',', $rental->bukti_tf_sopir) : (is_array($rental->bukti_tf_sopir) ? $rental->bukti_tf_sopir : [$rental->bukti_tf_sopir]);
+                                        $buktFiles = array_filter(array_map('trim', $buktFiles));
+                                    @endphp
+                                    
+                                    @if(count($buktFiles) > 0)
+                                        <div class="bg-blue-50 border-2 border-blue-200 rounded-xl p-4 mb-5">
+                                            <div class="flex items-center gap-2 text-blue-800 mb-1">
+                                                <i class="fa fa-info-circle"></i>
+                                                <span class="font-semibold text-sm">Total Dokumen: {{ count($buktFiles) }} file</span>
+                                            </div>
+                                            <p class="text-xs text-blue-600">Klik pada dokumen untuk melihat file dalam tab baru</p>
+                                        </div>
+
+                                        <div class="space-y-3">
+                                            @foreach($buktFiles as $index => $file)
+                                                @php
+                                                    $extension = strtolower(pathinfo($file, PATHINFO_EXTENSION));
+                                                    $isImage = in_array($extension, ['jpg', 'jpeg', 'png', 'gif', 'webp']);
+                                                    $isPdf = $extension === 'pdf';
+                                                @endphp
+                                                
+                                                <a href="{{ asset('storage/bukti_pembayaran/' . $file) }}" 
+                                                   target="_blank" 
+                                                   class="flex items-center gap-4 p-4 bg-gradient-to-r from-gray-50 to-gray-100 hover:from-blue-50 hover:to-indigo-50 border-2 border-gray-200 hover:border-blue-400 rounded-xl transition-all duration-200 group shadow-sm hover:shadow-md">
+                                                    
+                                                    {{-- Number Badge --}}
+                                                    <div class="flex-shrink-0 w-10 h-10 bg-gradient-to-br from-blue-500 to-indigo-600 group-hover:from-blue-600 group-hover:to-indigo-700 rounded-lg flex items-center justify-center shadow-md">
+                                                        <span class="text-white font-bold text-lg">{{ $index + 1 }}</span>
+                                                    </div>
+                                                    
+                                                    {{-- File Icon & Info --}}
+                                                    <div class="flex-1 min-w-0">
+                                                        <div class="flex items-center gap-2 mb-1">
+                                                            @if($isImage)
+                                                                <i class="fa fa-image text-green-600 text-lg"></i>
+                                                                <span class="text-xs font-semibold text-green-700 bg-green-100 px-2 py-0.5 rounded">Gambar</span>
+                                                            @elseif($isPdf)
+                                                                <i class="fa fa-file-pdf text-red-600 text-lg"></i>
+                                                                <span class="text-xs font-semibold text-red-700 bg-red-100 px-2 py-0.5 rounded">PDF</span>
+                                                            @else
+                                                                <i class="fa fa-file text-gray-600 text-lg"></i>
+                                                                <span class="text-xs font-semibold text-gray-700 bg-gray-100 px-2 py-0.5 rounded">File</span>
+                                                            @endif
+                                                        </div>
+                                                        <p class="text-sm font-medium text-gray-800 group-hover:text-blue-700 truncate">
+                                                            {{ basename($file) }}
+                                                        </p>
+                                                        <p class="text-xs text-gray-500 mt-0.5">{{ strtoupper($extension) }} Document</p>
+                                                    </div>
+                                                    
+                                                    {{-- Action Icon --}}
+                                                    <div class="flex-shrink-0">
+                                                        <div class="w-10 h-10 bg-blue-100 group-hover:bg-blue-500 rounded-lg flex items-center justify-center transition-all duration-200">
+                                                            <i class="fa fa-external-link-alt text-blue-600 group-hover:text-white transition-colors duration-200"></i>
+                                                        </div>
+                                                    </div>
+                                                </a>
+                                            @endforeach
+                                        </div>
+                                    @else
+                                        <div class="text-center py-12">
+                                            <i class="fa fa-folder-open text-gray-300 text-6xl mb-4"></i>
+                                            <p class="text-gray-500 font-medium">Tidak ada dokumen</p>
+                                        </div>
+                                    @endif
+                                </div>
+
+                                {{-- Footer Modal --}}
+                                <div class="bg-gradient-to-r from-gray-50 to-gray-100 px-6 py-4 flex justify-between items-center border-t-2 border-gray-200">
+                                    <p class="text-xs text-gray-600">
+                                        <i class="fa fa-shield-alt text-blue-600 mr-1"></i>
+                                        Dokumen ini bersifat rahasia dan hanya untuk keperluan internal
+                                    </p>
+                                    <button type="button" 
+                                        onclick="closeModalBuktiOperasional_{{ $rental->id }}()"
+                                        class="bg-gradient-to-r from-gray-600 to-gray-700 hover:from-gray-700 hover:to-gray-800 text-white px-6 py-2.5 rounded-lg font-bold transition-all duration-200 shadow-md hover:shadow-lg">
+                                        <i class="fa fa-times mr-2"></i>Tutup
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        {{-- JavaScript Modal Bukti Operasional --}}
+                        <script>
+                            function openModalBuktiOperasional_{{ $rental->id }}() {
+                                document.getElementById('modalBuktiOperasional_{{ $rental->id }}').classList.remove('hidden');
+                                document.body.style.overflow = 'hidden';
+                            }
+
+                            function closeModalBuktiOperasional_{{ $rental->id }}() {
+                                document.getElementById('modalBuktiOperasional_{{ $rental->id }}').classList.add('hidden');
+                                document.body.style.overflow = 'auto';
+                            }
+
+                            // Close on ESC key
+                            document.addEventListener('keydown', function(e) {
+                                if (e.key === 'Escape') {
+                                    closeModalBuktiOperasional_{{ $rental->id }}();
+                                }
+                            });
+                        </script>
+                    @endif
+
                     {{-- UPDATE STATUS --}}
                     <div class="section-card">
                         <div class="section-header">
@@ -1470,7 +1640,7 @@
                                         <i class="fa fa-money-bill-wave text-blue-600 text-lg"></i>
                                     </div>
                                     <div>
-                                        <h3 class="text-lg font-bold text-white">Bayar Sopir</h3>
+                                        <h3 class="text-lg font-bold text-white">Operasional Sopir</h3>
                                         <p class="text-xs text-blue-100">{{ $rental->kendaraan->merk ?? '-' }} ({{ $rental->kendaraan->nopol ?? '-' }})</p>
                                     </div>
                                 </div>
@@ -1511,7 +1681,7 @@
                                     {{-- Input TF Sopir (Editable, Default dari total_biaya_sopir) --}}
                                     <div>
                                         <label class="block text-sm font-bold text-gray-700 mb-2">
-                                            <i class="fa fa-money-bill-alt text-green-600"></i> Total Transfer Sopir (Rp)
+                                            <i class="fa fa-money-bill-alt text-green-600"></i> Total Pembayaran (Rp)
                                             <span class="text-red-500">*</span>
                                         </label>
                                         <div class="relative">
@@ -1526,23 +1696,24 @@
                                                 class="w-full border-2 border-gray-300 focus:border-green-500 focus:ring-2 focus:ring-green-200 rounded-xl pl-12 pr-4 py-3 text-sm font-bold bg-white transition-all">
                                         </div>
                                         <p class="text-xs text-gray-500 mt-2">
-                                            <i class="fa fa-info-circle"></i> Default dari total biaya sopir, bisa diedit sesuai kebutuhan
+                                            <i class="fa fa-info-circle"></i> Operasional sopir, Bensin, Zona, Akomodasi, Bensin, Tol Parkir, Uang Makan
                                         </p>
                                     </div>
 
-                                    {{-- Upload Bukti Transfer (File Upload) --}}
+                                    {{-- Upload Bukti Transfer (File Upload - Multiple Files) --}}
                                     <div>
                                         <label class="block text-sm font-bold text-gray-700 mb-2">
                                             <i class="fa fa-file-upload text-indigo-600"></i> Upload Bukti Transfer
                                             <span class="text-red-500">*</span>
                                         </label>
                                         <input type="file" 
-                                            name="bukti_tf_sopir" 
+                                            name="bukti_tf_sopir[]" 
                                             required
+                                            multiple
                                             accept="image/jpeg,image/jpg,image/png,application/pdf"
                                             class="w-full border-2 border-gray-300 hover:border-indigo-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 rounded-xl px-4 py-3 text-sm bg-white transition-all file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100">
                                         <p class="text-xs text-gray-500 mt-2">
-                                            <i class="fa fa-info-circle"></i> Format: JPG, PNG, PDF (Max 5MB)
+                                            <i class="fa fa-info-circle"></i> Format: JPG, PNG, PDF (Max 5MB per file) - Bisa pilih lebih dari 1 file
                                         </p>
                                     </div>
 
@@ -1907,10 +2078,25 @@
                                             {{-- Detail per Invoice --}}
                                             @if(isset($invoicePaymentBreakdown) && count($invoicePaymentBreakdown) > 0)
                                                 @foreach($invoicePaymentBreakdown as $idx => $payment)
+                                                    @php
+                                                        // Hitung periode terbayar berdasarkan proporsi pembayaran
+                                                        $invoice = $payment['invoice'];
+                                                        $totalPeriode = isset($payment['periode_count']) ? $payment['periode_count'] : 1;
+                                                        $grandTotal = $invoice->computeTotal();
+                                                        $paymentPercentage = $grandTotal > 0 ? ($payment['grand_total_paid'] / $grandTotal) : 0;
+                                                        $periodeTerbayar = round($totalPeriode * $paymentPercentage, 1);
+                                                    @endphp
                                                     <div class="flex justify-between items-center pl-4 mt-1">
                                                         <span class="text-xs text-blue-600 flex items-center gap-1">
                                                             <i class="fa fa-file-invoice-dollar"></i>
-                                                            {{ $payment['invoice_no'] }} ({{ $payment['vehicle_count'] }} unit) PPN {{ number_format($ppnPersen, 0) }}%, PPH {{ number_format($pphPersen, 0) }}%
+                                                            {{ $payment['invoice_no'] }} 
+                                                            ({{ $payment['vehicle_count'] }} unit
+                                                            @if($totalPeriode > 1)
+                                                                <span class="text-orange-600 font-semibold">
+                                                                    - {{ $periodeTerbayar }} dari {{ $totalPeriode }} periode
+                                                                </span>
+                                                            @endif
+                                                            ) PPN {{ number_format($ppnPersen, 0) }}%, PPH {{ number_format($pphPersen, 0) }}%
                                                         </span>
                                                         <span class="text-xs font-medium text-blue-600">
                                                             Rp {{ number_format($payment['grand_total_paid'], 0, ',', '.') }}
@@ -1925,6 +2111,7 @@
                                     {{-- ✅ PERBAIKAN: Tampilan berdasarkan sumber Pelunasan (sama seperti DP)
                                         - Jika Pelunasan dari Booking (sudah didistribusikan): tampilkan "Pelunasan dari X Rental"
                                         - Jika Pelunasan dari Rentals: tampilkan "Pelunasan dari X Rental"
+                                        - Hitung juga rental dengan pembayaran LUNAS langsung
                                     --}}
                                     @if($totalPelunasan > 0)
                                         <div class="py-2 border-b border-dashed border-gray-100">
@@ -1934,10 +2121,17 @@
                                             </div>
                                             
                                             {{-- Tampilkan breakdown Pelunasan --}}
+                                            @php
+                                                // Hitung rental yang sudah pelunasan: nominal_pelunasan > 0 ATAU lunas langsung
+                                                $rentalPelunasanCount = $rentals->filter(function($rental) {
+                                                    return ($rental->nominal_pelunasan > 0) || 
+                                                           ($rental->jenis_pembayaran == 'lunas' && $rental->bukti_lunas);
+                                                })->count();
+                                            @endphp
                                             <div class="flex justify-between items-center pl-4 mt-1">
                                                 <span class="text-xs text-gray-500 flex items-center gap-1">
                                                     <i class="fa fa-arrow-turn-down-right"></i>
-                                                    Pelunasan dari {{ $rentals->where('nominal_pelunasan', '>', 0)->count() }} Rental
+                                                    Pelunasan dari {{ $rentalPelunasanCount }} Rental
                                                   
                                                 </span>
                                                 <span class="text-xs font-medium text-gray-600">

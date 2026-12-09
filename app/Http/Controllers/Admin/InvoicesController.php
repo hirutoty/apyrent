@@ -982,11 +982,13 @@ class InvoicesController extends Controller
         }
 
 
-        // Ambil hanya periode PERTAMA dari invoice ini untuk ditampilkan di PDF
-        $periodeUntukPdf = $invoice->periodes->sortBy('periode_awal')->first();
-        if ($periodeUntukPdf) {
-            $invoice->setRelation('periodes', collect([$periodeUntukPdf]));
-        } else {
+        // ✅ FIX: Tampilkan SEMUA periode (bukan hanya periode pertama)
+        // Sortir periodes berdasarkan start_date
+        $allPeriodes = $invoice->periodes->sortBy('start_date');
+        $invoice->setRelation('periodes', $allPeriodes);
+        
+        // Jika tidak ada periode, generate virtual periode dari kendaraans + kontrak
+        if ($allPeriodes->isEmpty()) {
             // Fallback: periodes kosong → generate virtual periode dari kendaraans + kontrak
             $kontrak  = $invoice->kontrak ?? $invoice->kontraks->first();
             $penawaran = $invoice->penawaran ?? $invoice->penawarans->first();

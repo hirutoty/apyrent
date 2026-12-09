@@ -596,7 +596,15 @@
                         ? $subTotalSebelumPajak 
                         : $totalBiayaFinal;
                     
-                    $sisaTagihan = $baseAmountView - ($rental->nominal_dp ?? 0) - ($rental->nominal_pelunasan ?? 0) - ($totalInvoicePayments ?? 0);
+                    // Hitung sisa tagihan - jika lunas langsung (dari rental ATAU booking), sisa = 0
+                    $isLunasRental = $rental->jenis_pembayaran == 'lunas' && $rental->bukti_lunas;
+                    $isLunasBooking = isset($booking) && $booking->jenis_pembayaran == 'lunas' && $booking->bukti_lunas;
+                    
+                    if ($isLunasRental || $isLunasBooking) {
+                        $sisaTagihan = 0;
+                    } else {
+                        $sisaTagihan = $baseAmountView - ($rental->nominal_dp ?? 0) - ($rental->nominal_pelunasan ?? 0) - ($totalInvoicePayments ?? 0);
+                    }
                 ?>
 
                 
@@ -626,16 +634,18 @@
                                         onclick="openModalBayarSopirRental()"
                                         class="inline-flex items-center gap-2 px-3 py-1.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-bold rounded-lg shadow-md hover:shadow-lg transition-all">
                                         <i class="fa fa-money-bill-wave"></i>
-                                        Bayar Sopir
+                                        Operasional Sopir
                                     </button>
                                 <?php endif; ?>
                                 
                                 
                                 <?php if($rental->status_sopir === 'lunas' && $rental->bukti_tf_sopir): ?>
-                                    <a href="<?php echo e(asset('storage/' . $rental->bukti_tf_sopir)); ?>" target="_blank" class="text-xs text-blue-600 hover:text-blue-800 underline">
-                                        <i class="fa fa-file"></i> <?php echo e(basename($rental->bukti_tf_sopir)); ?>
-
-                                    </a>
+                                    <button type="button" 
+                                        onclick="openModalBuktiOperasionalRental()"
+                                        class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg transition-all">
+                                        <i class="fa fa-file-alt"></i>
+                                        Tampilkan Bukti
+                                    </button>
                                 <?php endif; ?>
                             </div>
                         </div>
@@ -862,40 +872,38 @@
                                     <?php echo csrf_field(); ?>
 
                                     
-                                    <div class="bg-gradient-to-r from-amber-50 to-yellow-50 border border-amber-200 rounded-xl p-4 space-y-3">
-                                        <p class="text-xs font-bold text-amber-700 mb-2 flex items-center gap-2">
-                                            <i class="fa fa-map-marked-alt text-amber-600"></i> 
-                                            Karakteristik Sopir
-                                        </p>
-                                        
-                                        
-                                        <div>
-                                            <label class="block text-xs font-bold text-gray-700 mb-2">
-                                                <i class="fa fa-route text-amber-500"></i> Tujuan Perjalanan
-                                            </label>
-                                            <select name="tujuan_perjalanan" class="w-full border-2 border-gray-200 focus:border-amber-400 focus:ring-2 focus:ring-amber-100 rounded-xl px-4 py-2.5 text-sm bg-white transition-all">
-                                                <option value="">-- Pilih Tujuan --</option>
-                                                <option value="dalam_kota" <?php echo e(old('tujuan_perjalanan', $rental->tujuan_perjalanan) === 'dalam_kota' ? 'selected' : ''); ?>>Dalam Kota</option>
-                                                <option value="luar_kota" <?php echo e(old('tujuan_perjalanan', $rental->tujuan_perjalanan) === 'luar_kota' ? 'selected' : ''); ?>>Luar Kota</option>
-                                            </select>
+                                    <?php if($rental->tujuan_perjalanan || $rental->alamat_pengantaran || $rental->alamat_penjemputan): ?>
+                                        <div class="bg-gradient-to-r from-amber-50 to-yellow-50 border border-amber-200 rounded-xl p-4 space-y-3">
+                                            <p class="text-xs font-bold text-amber-700 mb-2 flex items-center gap-2">
+                                                <i class="fa fa-map-marked-alt text-amber-600"></i> 
+                                                Karakteristik Sopir
+                                            </p>
+                                            
+                                            <?php if($rental->tujuan_perjalanan): ?>
+                                                <div class="bg-white rounded-lg px-3 py-2 border border-amber-100">
+                                                    <p class="text-xs text-gray-500 mb-0.5">Tujuan Perjalanan</p>
+                                                    <p class="text-sm font-bold text-gray-800">
+                                                        <?php echo e($rental->tujuan_perjalanan === 'dalam_kota' ? 'Dalam Kota' : 'Luar Kota'); ?>
+
+                                                    </p>
+                                                </div>
+                                            <?php endif; ?>
+                                            
+                                            <?php if($rental->alamat_pengantaran): ?>
+                                                <div class="bg-white rounded-lg px-3 py-2 border border-amber-100">
+                                                    <p class="text-xs text-gray-500 mb-0.5">Alamat Pengantaran</p>
+                                                    <p class="text-sm font-bold text-gray-800"><?php echo e($rental->alamat_pengantaran); ?></p>
+                                                </div>
+                                            <?php endif; ?>
+                                            
+                                            <?php if($rental->alamat_penjemputan): ?>
+                                                <div class="bg-white rounded-lg px-3 py-2 border border-amber-100">
+                                                    <p class="text-xs text-gray-500 mb-0.5">Alamat Penjemputan</p>
+                                                    <p class="text-sm font-bold text-gray-800"><?php echo e($rental->alamat_penjemputan); ?></p>
+                                                </div>
+                                            <?php endif; ?>
                                         </div>
-                                        
-                                        
-                                        <div>
-                                            <label class="block text-xs font-bold text-gray-700 mb-2">
-                                                <i class="fa fa-map-marker-alt text-green-500"></i> Alamat Pengantaran
-                                            </label>
-                                            <textarea name="alamat_pengantaran" rows="2" placeholder="Alamat tujuan pengantaran..." class="w-full border-2 border-gray-200 focus:border-amber-400 focus:ring-2 focus:ring-amber-100 rounded-xl px-4 py-2.5 text-sm bg-white transition-all"><?php echo e(old('alamat_pengantaran', $rental->alamat_pengantaran)); ?></textarea>
-                                        </div>
-                                        
-                                        
-                                        <div>
-                                            <label class="block text-xs font-bold text-gray-700 mb-2">
-                                                <i class="fa fa-map-pin text-blue-500"></i> Alamat Penjemputan
-                                            </label>
-                                            <textarea name="alamat_penjemputan" rows="2" placeholder="Alamat awal penjemputan..." class="w-full border-2 border-gray-200 focus:border-amber-400 focus:ring-2 focus:ring-amber-100 rounded-xl px-4 py-2.5 text-sm bg-white transition-all"><?php echo e(old('alamat_penjemputan', $rental->alamat_penjemputan)); ?></textarea>
-                                        </div>
-                                    </div>
+                                    <?php endif; ?>
 
                                     
                                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -1311,40 +1319,38 @@
                                         <?php echo csrf_field(); ?>
 
                                         
-                                        <div class="bg-gradient-to-r from-amber-50 to-yellow-50 border border-amber-200 rounded-xl p-4 space-y-3">
-                                            <p class="text-xs font-bold text-amber-700 mb-2 flex items-center gap-2">
-                                                <i class="fa fa-map-marked-alt text-amber-600"></i> 
-                                                Karakteristik Sopir
-                                            </p>
-                                            
-                                            
-                                            <div>
-                                                <label class="block text-xs font-bold text-gray-700 mb-2">
-                                                    <i class="fa fa-route text-amber-500"></i> Tujuan Perjalanan
-                                                </label>
-                                                <select name="tujuan_perjalanan" class="w-full border-2 border-gray-200 focus:border-amber-400 focus:ring-2 focus:ring-amber-100 rounded-xl px-4 py-2.5 text-sm bg-white transition-all">
-                                                    <option value="">-- Pilih Tujuan --</option>
-                                                    <option value="dalam_kota">Dalam Kota</option>
-                                                    <option value="luar_kota">Luar Kota</option>
-                                                </select>
+                                        <?php if($rental->tujuan_perjalanan || $rental->alamat_pengantaran || $rental->alamat_penjemputan): ?>
+                                            <div class="bg-gradient-to-r from-amber-50 to-yellow-50 border border-amber-200 rounded-xl p-4 space-y-3">
+                                                <p class="text-xs font-bold text-amber-700 mb-2 flex items-center gap-2">
+                                                    <i class="fa fa-map-marked-alt text-amber-600"></i> 
+                                                    Informasi Perjalanan
+                                                </p>
+                                                
+                                                <?php if($rental->tujuan_perjalanan): ?>
+                                                    <div class="bg-white rounded-lg px-3 py-2 border border-amber-100">
+                                                        <p class="text-xs text-gray-500 mb-0.5">Tujuan Perjalanan</p>
+                                                        <p class="text-sm font-bold text-gray-800">
+                                                            <?php echo e($rental->tujuan_perjalanan === 'dalam_kota' ? 'Dalam Kota' : 'Luar Kota'); ?>
+
+                                                        </p>
+                                                    </div>
+                                                <?php endif; ?>
+                                                
+                                                <?php if($rental->alamat_pengantaran): ?>
+                                                    <div class="bg-white rounded-lg px-3 py-2 border border-amber-100">
+                                                        <p class="text-xs text-gray-500 mb-0.5">Alamat Pengantaran</p>
+                                                        <p class="text-sm font-bold text-gray-800"><?php echo e($rental->alamat_pengantaran); ?></p>
+                                                    </div>
+                                                <?php endif; ?>
+                                                
+                                                <?php if($rental->alamat_penjemputan): ?>
+                                                    <div class="bg-white rounded-lg px-3 py-2 border border-amber-100">
+                                                        <p class="text-xs text-gray-500 mb-0.5">Alamat Penjemputan</p>
+                                                        <p class="text-sm font-bold text-gray-800"><?php echo e($rental->alamat_penjemputan); ?></p>
+                                                    </div>
+                                                <?php endif; ?>
                                             </div>
-                                            
-                                            
-                                            <div>
-                                                <label class="block text-xs font-bold text-gray-700 mb-2">
-                                                    <i class="fa fa-map-marker-alt text-green-500"></i> Alamat Pengantaran
-                                                </label>
-                                                <textarea name="alamat_pengantaran" rows="2" placeholder="Alamat tujuan pengantaran..." class="w-full border-2 border-gray-200 focus:border-amber-400 focus:ring-2 focus:ring-amber-100 rounded-xl px-4 py-2.5 text-sm bg-white transition-all"></textarea>
-                                            </div>
-                                            
-                                            
-                                            <div>
-                                                <label class="block text-xs font-bold text-gray-700 mb-2">
-                                                    <i class="fa fa-map-pin text-blue-500"></i> Alamat Penjemputan
-                                                </label>
-                                                <textarea name="alamat_penjemputan" rows="2" placeholder="Alamat awal penjemputan..." class="w-full border-2 border-gray-200 focus:border-amber-400 focus:ring-2 focus:ring-amber-100 rounded-xl px-4 py-2.5 text-sm bg-white transition-all"></textarea>
-                                            </div>
-                                        </div>
+                                        <?php endif; ?>
 
                                         
                                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -1472,7 +1478,7 @@
                         ?>
 
                         <?php if($hasLampiranSopir): ?>
-                            <div class="border-t border-gray-100 px-6 py-4 bg-gray-50">
+                            <div class="border-t border-gray-100 px-6 py-4 bg-gray-50 hidden">
                                 <p class="text-xs font-bold text-gray-700 mb-3 flex items-center gap-2">
                                     <i class="fa fa-paperclip text-teal-500"></i> 
                                     Lampiran Bukti (<?php echo e(count($lampiranSopirArray)); ?> file)
@@ -1521,6 +1527,142 @@
                         
                     </div>
                 <?php endif; ?> 
+
+                
+                <?php if($rental->status_sopir === 'lunas' && $rental->bukti_tf_sopir): ?>
+                    <div id="modalBuktiOperasionalRental" class="fixed inset-0 bg-black bg-opacity-60 hidden z-50 flex items-center justify-center p-4">
+                        <div class="bg-white rounded-2xl shadow-2xl max-w-3xl w-full max-h-[90vh] overflow-hidden">
+                            
+                            <div class="bg-gradient-to-r from-blue-600 to-indigo-600 px-6 py-5 flex items-center justify-between">
+                                <div class="flex items-center gap-3 text-white">
+                                    <div class="w-12 h-12 bg-white bg-opacity-20 rounded-xl flex items-center justify-center">
+                                        <i class="fa fa-file-invoice text-2xl"></i>
+                                    </div>
+                                    <div>
+                                        <h3 class="text-xl font-bold">Bukti Transfer Operasional Sopir</h3>
+                                        <p class="text-sm opacity-90 mt-0.5">
+                                            <i class="fa fa-car mr-1"></i><?php echo e($rental->kendaraan->no_pol ?? 'N/A'); ?>
+
+                                        </p>
+                                    </div>
+                                </div>
+                                <button onclick="closeModalBuktiOperasionalRental()" class="text-white hover:bg-white hover:bg-opacity-20 rounded-lg p-2.5 transition-all duration-200">
+                                    <i class="fa fa-times text-2xl"></i>
+                                </button>
+                            </div>
+
+                            
+                            <div class="overflow-y-auto max-h-[calc(90vh-200px)] p-6">
+                                <?php
+                                    $buktFiles = is_array($rental->bukti_tf_sopir) 
+                                        ? $rental->bukti_tf_sopir 
+                                        : explode(',', $rental->bukti_tf_sopir);
+                                    $buktFiles = array_filter(array_map('trim', $buktFiles));
+                                ?>
+                                
+                                <?php if(count($buktFiles) > 0): ?>
+                                    <div class="bg-blue-50 border-2 border-blue-200 rounded-xl p-4 mb-5">
+                                        <div class="flex items-center gap-2 text-blue-800 mb-1">
+                                            <i class="fa fa-info-circle"></i>
+                                            <span class="font-semibold text-sm">Total Dokumen: <?php echo e(count($buktFiles)); ?> file</span>
+                                        </div>
+                                        <p class="text-xs text-blue-600">Klik pada dokumen untuk melihat file dalam tab baru</p>
+                                    </div>
+
+                                    <div class="space-y-3">
+                                        <?php $__currentLoopData = $buktFiles; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $index => $file): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
+                                            <?php
+                                                $extension = strtolower(pathinfo($file, PATHINFO_EXTENSION));
+                                                $isImage = in_array($extension, ['jpg', 'jpeg', 'png', 'gif', 'webp']);
+                                                $isPdf = $extension === 'pdf';
+                                            ?>
+                                            
+                                            <a href="<?php echo e(asset('storage/bukti_pembayaran/' . $file)); ?>" 
+                                               target="_blank" 
+                                               class="flex items-center gap-4 p-4 bg-gradient-to-r from-gray-50 to-gray-100 hover:from-blue-50 hover:to-indigo-50 border-2 border-gray-200 hover:border-blue-400 rounded-xl transition-all duration-200 group shadow-sm hover:shadow-md">
+                                                
+                                                
+                                                <div class="flex-shrink-0 w-10 h-10 bg-gradient-to-br from-blue-500 to-indigo-600 group-hover:from-blue-600 group-hover:to-indigo-700 rounded-lg flex items-center justify-center shadow-md">
+                                                    <span class="text-white font-bold text-lg"><?php echo e($index + 1); ?></span>
+                                                </div>
+                                                
+                                                
+                                                <div class="flex-1 min-w-0">
+                                                    <div class="flex items-center gap-2 mb-1">
+                                                        <?php if($isImage): ?>
+                                                            <i class="fa fa-image text-green-600 text-lg"></i>
+                                                            <span class="text-xs font-semibold text-green-700 bg-green-100 px-2 py-0.5 rounded">Gambar</span>
+                                                        <?php elseif($isPdf): ?>
+                                                            <i class="fa fa-file-pdf text-red-600 text-lg"></i>
+                                                            <span class="text-xs font-semibold text-red-700 bg-red-100 px-2 py-0.5 rounded">PDF</span>
+                                                        <?php else: ?>
+                                                            <i class="fa fa-file text-gray-600 text-lg"></i>
+                                                            <span class="text-xs font-semibold text-gray-700 bg-gray-100 px-2 py-0.5 rounded">File</span>
+                                                        <?php endif; ?>
+                                                    </div>
+                                                    <p class="text-sm font-medium text-gray-800 group-hover:text-blue-700 truncate">
+                                                        <?php echo e(basename($file)); ?>
+
+                                                    </p>
+                                                    <p class="text-xs text-gray-500 mt-0.5"><?php echo e(strtoupper($extension)); ?> Document</p>
+                                                </div>
+                                                
+                                                
+                                                <div class="flex-shrink-0">
+                                                    <div class="w-10 h-10 bg-blue-100 group-hover:bg-blue-500 rounded-lg flex items-center justify-center transition-all duration-200">
+                                                        <i class="fa fa-external-link-alt text-blue-600 group-hover:text-white transition-colors duration-200"></i>
+                                                    </div>
+                                                </div>
+                                            </a>
+                                        <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
+                                    </div>
+                                <?php else: ?>
+                                    <div class="text-center py-12">
+                                        <i class="fa fa-folder-open text-gray-300 text-6xl mb-4"></i>
+                                        <p class="text-gray-500 font-medium">Tidak ada dokumen</p>
+                                    </div>
+                                <?php endif; ?>
+                            </div>
+
+                            
+                            <div class="bg-gradient-to-r from-gray-50 to-gray-100 px-6 py-4 flex justify-between items-center border-t-2 border-gray-200">
+                                <p class="text-xs text-gray-600">
+                                    <i class="fa fa-shield-alt text-blue-600 mr-1"></i>
+                                    Dokumen ini bersifat rahasia dan hanya untuk keperluan internal
+                                </p>
+                                <button onclick="closeModalBuktiOperasionalRental()" class="bg-gradient-to-r from-gray-600 to-gray-700 hover:from-gray-700 hover:to-gray-800 text-white px-6 py-2.5 rounded-lg font-bold transition-all duration-200 shadow-md hover:shadow-lg">
+                                    <i class="fa fa-times mr-2"></i>Tutup
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <script>
+                        function openModalBuktiOperasionalRental() {
+                            document.getElementById('modalBuktiOperasionalRental').classList.remove('hidden');
+                            document.body.style.overflow = 'hidden';
+                        }
+
+                        function closeModalBuktiOperasionalRental() {
+                            document.getElementById('modalBuktiOperasionalRental').classList.add('hidden');
+                            document.body.style.overflow = 'auto';
+                        }
+
+                        // Close modal when clicking outside
+                        document.getElementById('modalBuktiOperasionalRental')?.addEventListener('click', function(e) {
+                            if (e.target === this) {
+                                closeModalBuktiOperasionalRental();
+                            }
+                        });
+
+                        // Close modal with ESC key
+                        document.addEventListener('keydown', function(e) {
+                            if (e.key === 'Escape') {
+                                closeModalBuktiOperasionalRental();
+                            }
+                        });
+                    </script>
+                <?php endif; ?>
 
                 
                 <div class="section-card">
@@ -1920,7 +2062,15 @@
                                         <?php endif; ?>
                                     </span>
                                     <?php
-                                        $totalTerbayar = ($rental->nominal_dp ?? 0) + ($rental->nominal_pelunasan ?? 0) + ($totalInvoicePayments ?? 0);
+                                        // Hitung total terbayar - jika lunas langsung (dari rental ATAU booking), pakai total biaya
+                                        $isLunasRental = $rental->jenis_pembayaran == 'lunas' && $rental->bukti_lunas;
+                                        $isLunasBooking = isset($booking) && $booking->jenis_pembayaran == 'lunas' && $booking->bukti_lunas;
+                                        
+                                        if ($isLunasRental || $isLunasBooking) {
+                                            $totalTerbayar = $totalBiayaFinal;
+                                        } else {
+                                            $totalTerbayar = ($rental->nominal_dp ?? 0) + ($rental->nominal_pelunasan ?? 0) + ($totalInvoicePayments ?? 0);
+                                        }
                                         $isLunas = $totalTerbayar >= $totalBiayaFinal;
                                     ?>
                                     <?php if($isLunas): ?>
@@ -2979,26 +3129,14 @@
 
                             
                             <?php if($rental->status == 'booking'): ?>
-                                <?php
-                                    // Untuk bulanan/tahunan ATAU dari penawaran, langsung bisa aktif tanpa validasi
-                                    // Untuk harian (non-penawaran), perlu validasi metode & jenis pembayaran
-                                    $canActivate = !$isTipeHarian || $bypassDokumen || ($rental->metode_pembayaran && $rental->jenis_pembayaran);
-                                ?>
                                 
-                                <?php if($canActivate): ?>
-                                    <form action="<?php echo e(route('rental.updateStatus', $rental->id)); ?>" method="POST">
-                                        <?php echo csrf_field(); ?>
-                                        <input type="hidden" name="status" value="aktif">
-                                        <button type="submit" class="btn-modern w-full inline-flex items-center justify-center gap-2 bg-green-600 hover:bg-green-700 text-white text-sm py-2.5 shadow-sm">
-                                            <i class="bi bi-check-circle"></i> Aktifkan Rental
-                                        </button>
-                                    </form>
-                                <?php else: ?>
-                                    <div class="flex items-start gap-3 bg-yellow-50 border border-yellow-200 text-yellow-700 px-4 py-3 rounded-xl">
-                                        <i class="fa fa-exclamation-triangle mt-0.5 flex-shrink-0"></i>
-                                        <p class="text-xs">Lengkapi data pembayaran terlebih dahulu sebelum mengaktifkan rental.</p>
-                                    </div>
-                                <?php endif; ?>
+                                <form action="<?php echo e(route('rental.updateStatus', $rental->id)); ?>" method="POST">
+                                    <?php echo csrf_field(); ?>
+                                    <input type="hidden" name="status" value="aktif">
+                                    <button type="submit" class="btn-modern w-full inline-flex items-center justify-center gap-2 bg-green-600 hover:bg-green-700 text-white text-sm py-2.5 shadow-sm">
+                                        <i class="bi bi-check-circle"></i> Aktifkan Rental
+                                    </button>
+                                </form>
                             <?php endif; ?>
 
                             
@@ -3099,47 +3237,51 @@
     
     <?php if($rental->status_kunci === 'dengan_sopir' && $rental->tipe_rental === 'harian' && $rental->status_sopir !== 'lunas' && $rental->total_biaya_sopir > 0): ?>
         
-        <div id="modalBayarSopirRental" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden flex items-center justify-center p-4" onclick="if(event.target === this) closeModalBayarSopirRental()">
-            <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto" onclick="event.stopPropagation()">
+        <div id="modalBayarSopirRental" class="fixed inset-0 bg-black bg-opacity-60 z-50 hidden flex items-center justify-center p-4" onclick="if(event.target === this) closeModalBayarSopirRental()">
+            <div class="bg-white rounded-2xl shadow-2xl max-w-3xl w-full max-h-[90vh] overflow-hidden" onclick="event.stopPropagation()">
                 
-                <div class="sticky top-0 bg-gradient-to-r from-blue-600 to-indigo-600 px-6 py-4 border-b border-blue-700 flex items-center justify-between rounded-t-2xl">
-                    <div class="flex items-center gap-3">
-                        <div class="w-10 h-10 bg-white rounded-full flex items-center justify-center">
-                            <i class="fa fa-money-bill-wave text-blue-600 text-lg"></i>
+                <div class="bg-gradient-to-r from-green-600 to-emerald-600 px-6 py-5 flex items-center justify-between">
+                    <div class="flex items-center gap-3 text-white">
+                        <div class="w-12 h-12 bg-white bg-opacity-20 rounded-xl flex items-center justify-center">
+                            <i class="fa fa-money-bill-wave text-2xl"></i>
                         </div>
                         <div>
-                            <h3 class="text-lg font-bold text-white">Bayar Sopir</h3>
-                            <p class="text-xs text-blue-100"><?php echo e($rental->kendaraan->merk ?? '-'); ?> (<?php echo e($rental->kendaraan->nopol ?? '-'); ?>)</p>
+                            <h3 class="text-xl font-bold">Bayar Operasional Sopir</h3>
+                            <p class="text-sm opacity-90 mt-0.5">
+                                <i class="fa fa-car mr-1"></i><?php echo e($rental->kendaraan->merk ?? '-'); ?> (<?php echo e($rental->kendaraan->nopol ?? '-'); ?>)
+                            </p>
                         </div>
                     </div>
-                    <button type="button" onclick="closeModalBayarSopirRental()" class="text-white hover:bg-white hover:bg-opacity-20 rounded-lg p-2 transition-all">
-                        <i class="fa fa-times text-xl"></i>
+                    <button type="button" onclick="closeModalBayarSopirRental()" class="text-white hover:bg-white hover:bg-opacity-20 rounded-lg p-2.5 transition-all duration-200">
+                        <i class="fa fa-times text-2xl"></i>
                     </button>
                 </div>
 
                 
-                <div class="p-6">
-                    <form action="<?php echo e(route('rental.bayarSopir', $rental->id)); ?>" method="POST" enctype="multipart/form-data" class="space-y-5">
+                <div class="overflow-y-auto max-h-[calc(90vh-200px)] p-6">
+                    <form action="<?php echo e(route('rental.bayarSopir', $rental->id)); ?>" method="POST" enctype="multipart/form-data" class="space-y-5" id="formBayarSopir">
                         <?php echo csrf_field(); ?>
 
                         
                         <?php if($rental->sopir): ?>
-                            <div class="bg-gradient-to-r from-blue-50 to-indigo-50 border-2 border-blue-200 rounded-xl p-4">
-                                <p class="text-xs font-bold text-blue-700 mb-3 flex items-center gap-2">
-                                    <i class="fa fa-user-circle text-blue-600"></i>
-                                    Informasi Sopir
-                                </p>
+                            <div class="bg-gradient-to-r from-blue-50 to-indigo-50 border-2 border-blue-200 rounded-xl p-5">
+                                <div class="flex items-center gap-2 mb-4">
+                                    <div class="w-10 h-10 bg-blue-500 rounded-lg flex items-center justify-center">
+                                        <i class="fa fa-user-circle text-white text-xl"></i>
+                                    </div>
+                                    <span class="text-sm font-bold text-blue-800">Informasi Sopir</span>
+                                </div>
                                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                    <div class="bg-white rounded-lg px-3 py-2 border border-blue-100">
-                                        <p class="text-xs text-gray-500 mb-0.5">Nama Sopir</p>
+                                    <div class="bg-white rounded-lg px-4 py-3 border border-blue-100 shadow-sm">
+                                        <p class="text-xs text-gray-500 mb-1">Nama Sopir</p>
                                         <p class="text-sm font-bold text-gray-800"><?php echo e($rental->sopir->nama); ?></p>
                                     </div>
-                                    <div class="bg-white rounded-lg px-3 py-2 border border-blue-100">
-                                        <p class="text-xs text-gray-500 mb-0.5">Nama Bank</p>
+                                    <div class="bg-white rounded-lg px-4 py-3 border border-blue-100 shadow-sm">
+                                        <p class="text-xs text-gray-500 mb-1">Nama Bank</p>
                                         <p class="text-sm font-bold text-gray-800"><?php echo e($rental->sopir->nama_bank ?? '-'); ?></p>
                                     </div>
-                                    <div class="bg-white rounded-lg px-3 py-2 border border-blue-100 sm:col-span-2">
-                                        <p class="text-xs text-gray-500 mb-0.5">No. Rekening</p>
+                                    <div class="bg-white rounded-lg px-4 py-3 border border-blue-100 shadow-sm sm:col-span-2">
+                                        <p class="text-xs text-gray-500 mb-1">No. Rekening</p>
                                         <p class="text-sm font-bold text-gray-800"><?php echo e($rental->sopir->no_rekening ?? '-'); ?></p>
                                     </div>
                                 </div>
@@ -3147,55 +3289,64 @@
                         <?php endif; ?>
 
                         
-                        <div>
-                            <label class="block text-sm font-bold text-gray-700 mb-2">
-                                <i class="fa fa-money-bill-alt text-green-600"></i> Total Transfer Sopir (Rp)
+                        <div class="bg-gradient-to-r from-green-50 to-emerald-50 border-2 border-green-200 rounded-xl p-5">
+                            <label class="flex items-center gap-2 text-sm font-bold text-green-800 mb-3">
+                                <div class="w-8 h-8 bg-green-500 rounded-lg flex items-center justify-center">
+                                    <i class="fa fa-money-bill-alt text-white"></i>
+                                </div>
+                                Total Pembayaran
                                 <span class="text-red-500">*</span>
                             </label>
                             <div class="relative">
-                                <span class="absolute left-4 top-1/2 -translate-y-1/2 text-sm text-gray-500 font-semibold">Rp</span>
+                                <span class="absolute left-4 top-1/2 -translate-y-1/2 text-base font-bold text-gray-600">Rp</span>
                                 <input type="number" 
                                     name="tf_sopir" 
                                     value="<?php echo e($rental->total_biaya_sopir); ?>" 
                                     required
                                     min="0"
                                     step="1000"
-                                    placeholder="Masukkan nominal transfer"
-                                    class="w-full border-2 border-gray-300 focus:border-green-500 focus:ring-2 focus:ring-green-200 rounded-xl pl-12 pr-4 py-3 text-sm font-bold bg-white transition-all">
+                                    placeholder="0"
+                                    class="w-full border-2 border-green-300 focus:border-green-500 focus:ring-2 focus:ring-green-200 rounded-xl pl-14 pr-4 py-3.5 text-base font-bold bg-white transition-all shadow-sm">
                             </div>
-                            <p class="text-xs text-gray-500 mt-2">
-                                <i class="fa fa-info-circle"></i> Default dari total biaya sopir, bisa diedit sesuai kebutuhan
+                            <p class="text-xs text-green-700 mt-2 flex items-start gap-1.5">
+                                <i class="fa fa-info-circle mt-0.5"></i>
+                                <span>Mencakup: Tarif Sopir, Zona, Akomodasi, Bensin, Tol, Parkir, dan Uang Makan</span>
                             </p>
                         </div>
 
                         
-                        <div>
-                            <label class="block text-sm font-bold text-gray-700 mb-2">
-                                <i class="fa fa-file-upload text-indigo-600"></i> Upload Bukti Transfer
+                        <div class="bg-gradient-to-r from-indigo-50 to-purple-50 border-2 border-indigo-200 rounded-xl p-5">
+                            <label class="flex items-center gap-2 text-sm font-bold text-indigo-800 mb-3">
+                                <div class="w-8 h-8 bg-indigo-500 rounded-lg flex items-center justify-center">
+                                    <i class="fa fa-file-upload text-white"></i>
+                                </div>
+                                Upload Bukti Transfer
                                 <span class="text-red-500">*</span>
                             </label>
                             <input type="file" 
-                                name="bukti_tf_sopir" 
+                                name="bukti_tf_sopir[]" 
                                 required
+                                multiple
                                 accept="image/jpeg,image/jpg,image/png,application/pdf"
-                                class="w-full border-2 border-gray-300 hover:border-indigo-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 rounded-xl px-4 py-3 text-sm bg-white transition-all file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100">
-                            <p class="text-xs text-gray-500 mt-2">
-                                <i class="fa fa-info-circle"></i> Format: JPG, PNG, PDF (Max 5MB)
+                                class="w-full border-2 border-indigo-300 hover:border-indigo-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 rounded-xl px-4 py-3 text-sm bg-white transition-all shadow-sm file:mr-4 file:py-2.5 file:px-5 file:rounded-lg file:border-0 file:text-sm file:font-bold file:bg-indigo-500 file:text-white hover:file:bg-indigo-600 file:transition-all">
+                            <p class="text-xs text-indigo-700 mt-2 flex items-start gap-1.5">
+                                <i class="fa fa-info-circle mt-0.5"></i>
+                                <span>Format: JPG, PNG, PDF | Max 5MB per file | Bisa pilih lebih dari 1 file</span>
                             </p>
                         </div>
-
-                        
-                        <div class="flex gap-3 pt-4">
-                            <button type="submit" class="flex-1 inline-flex items-center justify-center gap-2 bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-white text-sm font-bold py-3.5 rounded-xl shadow-lg hover:shadow-xl transition-all">
-                                <i class="fa fa-check-circle text-lg"></i>
-                                Kirim Pembayaran
-                            </button>
-                            <button type="button" onclick="closeModalBayarSopirRental()" class="flex-1 inline-flex items-center justify-center gap-2 bg-gray-500 hover:bg-gray-600 text-white text-sm font-bold py-3.5 rounded-xl shadow-lg hover:shadow-xl transition-all">
-                                <i class="fa fa-times text-lg"></i>
-                                Batal
-                            </button>
-                        </div>
                     </form>
+                </div>
+
+                
+                <div class="bg-gradient-to-r from-gray-50 to-gray-100 px-6 py-4 flex gap-3 border-t-2 border-gray-200">
+                    <button type="submit" form="formBayarSopir" class="flex-1 inline-flex items-center justify-center gap-2 bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-white text-sm font-bold py-3 rounded-lg shadow-md hover:shadow-lg transition-all">
+                        <i class="fa fa-check-circle text-lg"></i>
+                        Kirim Pembayaran
+                    </button>
+                    <button type="button" onclick="closeModalBayarSopirRental()" class="flex-1 inline-flex items-center justify-center gap-2 bg-gradient-to-r from-gray-600 to-gray-700 hover:from-gray-700 hover:to-gray-800 text-white text-sm font-bold py-3 rounded-lg shadow-md hover:shadow-lg transition-all">
+                        <i class="fa fa-times text-lg"></i>
+                        Batal
+                    </button>
                 </div>
             </div>
         </div>
@@ -3204,12 +3355,12 @@
         <script>
             function openModalBayarSopirRental() {
                 document.getElementById('modalBayarSopirRental').classList.remove('hidden');
-                document.body.style.overflow = 'hidden'; // Prevent body scroll
+                document.body.style.overflow = 'hidden';
             }
 
             function closeModalBayarSopirRental() {
                 document.getElementById('modalBayarSopirRental').classList.add('hidden');
-                document.body.style.overflow = 'auto'; // Restore body scroll
+                document.body.style.overflow = 'auto';
             }
 
             // Close modal on ESC key
