@@ -819,11 +819,11 @@
             </td>
             <td class="border p-2">
                 <input type="number" name="qty[]" value="1" min="1"
-                    class="qty w-full border rounded p-2 bg-gray-50" readonly>
+                    class="qty w-full border rounded p-2" oninput="hitungTotal()">
             </td>
             <td class="border p-2">
                 <input type="number" name="tahun_unit[]" value="" placeholder="—" min="1900" max="2100"
-                    class="tahun-unit w-full border rounded p-2 bg-gray-50" readonly>
+                    class="tahun-unit w-full border rounded p-2">
             </td>
             <td class="border p-2">
                 <input type="number" name="price[]" value="0"
@@ -832,7 +832,7 @@
             </td>
             <td class="border p-2">
                 <input type="number" name="durasi[]" value="1" min="1"
-                    class="durasi w-full border rounded p-2 bg-gray-50" readonly
+                    class="durasi w-full border rounded p-2"
                     oninput="onTambahDurasiChange(this)">
             </td>
             <td class="border p-2">
@@ -1221,9 +1221,10 @@
                 kendaraanSelect.value = rental.kendaraan_id;
                 console.log('Kendaraan set:', rental.kendaraan_id);
                 
-                // ✅ VISUAL ONLY: Disable select tapi tetap kirim value via CSS pointer-events
-                kendaraanSelect.classList.add('bg-gray-50', 'cursor-not-allowed', 'pointer-events-none');
-                kendaraanSelect.style.pointerEvents = 'none';
+                // ✅ FIX: Set qty from rental.qty (from backend grouping)
+                const qtyInput = newRow.querySelector('.qty');
+                qtyInput.value = rental.qty || 1;
+                console.log('Qty set:', rental.qty || 1);
                 
                 // ✅ AMBIL TAHUN DARI DATA KENDARAAN (bukan dari rental)
                 const kend = kendaraanOptions.find(k => String(k.id) === String(rental.kendaraan_id));
@@ -1255,10 +1256,6 @@
                 }
                 
                 console.log('Durasi set:', durasiInput.value, satuanSelect.value);
-                
-                // ✅ VISUAL ONLY: Disable satuan select tapi tetap kirim value
-                satuanSelect.classList.add('cursor-not-allowed', 'pointer-events-none');
-                satuanSelect.style.pointerEvents = 'none';
                 
                 // ✅ NEW: Set harga dari rental.biaya_perkendaraan (editable)
                 const priceInput = newRow.querySelector('.price');
@@ -1763,11 +1760,14 @@
             Object.keys(groupedRentals).forEach(noRental => {
                 const rentals = groupedRentals[noRental];
                 const firstRental = rentals[0];
-                const jumlahKendaraan = rentals.length;
+                
+                // ✅ FIX: Use qty from rental object (from backend grouping), not rentals.length
+                // Backend already groups vehicles and sets correct qty
+                const totalQty = rentals.reduce((sum, rental) => sum + (rental.qty || 1), 0);
                 
                 const option = document.createElement('option');
                 option.value = noRental;
-                option.textContent = `${noRental} - ${firstRental.member_name} (${jumlahKendaraan} kendaraan)`;
+                option.textContent = `${noRental} - ${firstRental.member_name} (${totalQty} kendaraan)`;
                 select.appendChild(option);
             });
         }

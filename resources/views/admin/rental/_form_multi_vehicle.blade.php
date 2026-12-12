@@ -216,8 +216,82 @@
 
         {{-- Form fields --}}
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {{-- Kendaraan --}}
-            <div class="md:col-span-2">
+            {{-- ✅ NEW: Checkbox Toggle Manual Input --}}
+            <div class="md:col-span-2 bg-amber-50 border border-amber-200 rounded-lg p-3 mb-2">
+                <label class="inline-flex items-center cursor-pointer">
+                    <input type="checkbox" class="checkbox-manual-kendaraan w-4 h-4 text-blue-600 rounded mr-2" onchange="toggleManualKendaraanInput(this)">
+                    <span class="text-xs font-semibold text-amber-800">
+                        <i class="fa fa-plus-circle text-amber-600"></i> Belum ada kendaraan? Input kendaraan manual
+                    </span>
+                </label>
+            </div>
+
+            {{-- ✅ NEW: Manual Input Section (Hidden by default) --}}
+            <div class="manual-kendaraan-section hidden md:col-span-2 bg-gradient-to-r from-green-50 to-emerald-50 border-2 border-green-300 rounded-xl p-4 space-y-3">
+                <div class="flex items-center gap-2 mb-2">
+                    <div class="w-10 h-10 bg-green-500 rounded-lg flex items-center justify-center">
+                        <i class="fa fa-car text-white text-lg"></i>
+                    </div>
+                    <div>
+                        <p class="text-sm font-bold text-green-800">Input Kendaraan Baru</p>
+                        <p class="text-xs text-green-600">Kendaraan akan otomatis ditambahkan ke stok</p>
+                    </div>
+                </div>
+
+                {{-- Hidden flag untuk backend --}}
+                <input type="hidden" name="is_manual_kendaraan[]" class="is-manual-flag" value="0">
+
+                <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                    {{-- Merk --}}
+                    <div>
+                        <label class="text-xs font-bold text-gray-700 mb-1 block">
+                            Merk Kendaraan <span class="text-red-500">*</span>
+                        </label>
+                        <input type="text" name="manual_merk[]" class="manual-merk-input w-full border-2 border-green-300 focus:border-green-500 focus:ring-2 focus:ring-green-200 rounded-lg px-3 py-2 text-sm" placeholder="Contoh: Avanza, Xenia" disabled>
+                    </div>
+
+                    {{-- Jenis Kendaraan --}}
+                    <div>
+                        <label class="text-xs font-bold text-gray-700 mb-1 block">
+                            Jenis Kendaraan <span class="text-red-500">*</span>
+                        </label>
+                        <select name="manual_jenis_id[]" class="manual-jenis-input w-full border-2 border-green-300 focus:border-green-500 focus:ring-2 focus:ring-green-200 rounded-lg px-3 py-2 text-sm" disabled>
+                            <option value="">-- Pilih Jenis --</option>
+                            @foreach($jenis as $j)
+                                <option value="{{ $j->id }}">{{ $j->nama_jenis }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    {{-- Tahun --}}
+                    <div>
+                        <label class="text-xs font-bold text-gray-700 mb-1 block">
+                            Tahun <span class="text-red-500">*</span>
+                        </label>
+                        <input type="number" name="manual_tahun[]" class="manual-tahun-input w-full border-2 border-green-300 focus:border-green-500 focus:ring-2 focus:ring-green-200 rounded-lg px-3 py-2 text-sm" placeholder="Contoh: 2024" min="1901" max="2155" disabled>
+                    </div>
+
+                    {{-- User ID (Readonly) --}}
+                    <div>
+                        <label class="text-xs font-bold text-gray-700 mb-1 block">
+                            User ID <span class="text-gray-400 text-xs">(otomatis)</span>
+                        </label>
+                        <div class="relative">
+                            <input type="text" value="{{ auth()->user()->name ?? 'User' }}" class="w-full border-2 border-gray-300 bg-gray-100 rounded-lg px-3 py-2 text-sm font-semibold text-gray-600" readonly>
+                            <div class="absolute right-3 top-1/2 -translate-y-1/2">
+                                <i class="fa fa-lock text-gray-400"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <p class="text-xs text-green-700 bg-green-100 rounded px-3 py-2 border border-green-300">
+                    <i class="fa fa-info-circle"></i> <strong>Catatan:</strong> Kendaraan akan otomatis dibuat dengan status "Tersedia" dan data minimal. Anda bisa melengkapi data kendaraan nanti di menu Master Kendaraan.
+                </p>
+            </div>
+
+            {{-- Kendaraan Existing (Hidden saat manual mode active) --}}
+            <div class="kendaraan-existing-section md:col-span-2">
                 <label class="text-xs font-semibold text-gray-600 mb-1 block">
                     Pilih Kendaraan <span class="text-red-500">*</span>
                 </label>
@@ -897,6 +971,7 @@ function setupDatePickerForKendaraan(kendaraanSelect) {
 function hitungTotalItem(element) {
     const item = element.closest('.kendaraan-item');
     const select = item.querySelector('.kendaraan-select');
+    const isManualMode = item.querySelector('.is-manual-flag')?.value === '1';
     const tipe = item.querySelector('.tipe-rental').value;
     const durasi = parseInt(item.querySelector('.durasi').value) || 0;
     const biayaPerKendaraan = parseInt(item.querySelector('.biaya-perkendaraan').value) || 0;
@@ -909,11 +984,23 @@ function hitungTotalItem(element) {
     
     const biayaDasarInput = item.querySelector('.biaya-dasar-input');
     
-    if (!select.value || !durasi || !biayaPerKendaraan) {
-        biayaDasarInput.value = 0;
-        item.querySelector('.formula-biaya').textContent = 'Menunggu input...';
-        updateGrandTotal();
-        return;
+    // ✅ FIX: Validasi berbeda untuk manual mode vs existing mode
+    if (isManualMode) {
+        // Manual mode: hanya butuh durasi & biaya per kendaraan
+        if (!durasi || !biayaPerKendaraan) {
+            biayaDasarInput.value = 0;
+            item.querySelector('.formula-biaya').textContent = 'Menunggu input biaya & durasi...';
+            updateGrandTotal();
+            return;
+        }
+    } else {
+        // Existing mode: harus pilih kendaraan dulu
+        if (!select.value || !durasi || !biayaPerKendaraan) {
+            biayaDasarInput.value = 0;
+            item.querySelector('.formula-biaya').textContent = 'Menunggu input...';
+            updateGrandTotal();
+            return;
+        }
     }
     
     // ✅ NEW FORMULA: biaya_dasar = biaya_perkendaraan × durasi
@@ -921,10 +1008,8 @@ function hitungTotalItem(element) {
     let tipeName = tipe === 'harian' ? 'hari' : (tipe === 'bulanan' ? 'bulan' : 'tahun');
     const formula = `Rp ${biayaPerKendaraan.toLocaleString('id-ID')} × ${durasi} ${tipeName} = Rp ${biayaDasar.toLocaleString('id-ID')}`;
     
-    // Only auto-fill if field is readonly (not in edit mode)
-    if (biayaDasarInput.readOnly) {
-        biayaDasarInput.value = biayaDasar;
-    }
+    // Always update biaya dasar (karena di manual mode, biaya_dasar readonly = true)
+    biayaDasarInput.value = biayaDasar;
     
     item.querySelector('.formula-biaya').textContent = formula;
     
@@ -1021,6 +1106,11 @@ function updateGrandTotal() {
 document.addEventListener('input', function(e) {
     if (e.target.classList.contains('biaya-dasar-input')) {
         updateGrandTotal();
+    }
+    
+    // ✅ NEW: Auto-calculate saat user input biaya kendaraan atau durasi (untuk manual mode)
+    if (e.target.classList.contains('biaya-perkendaraan') || e.target.classList.contains('durasi')) {
+        hitungTotalItem(e.target);
     }
 });
 
@@ -1156,6 +1246,88 @@ function selectSopir(id, nama, phone, element) {
     item.querySelector('.sopir-search').value = nama;
     item.querySelector('.sopir-phone').value = phone;
     item.querySelector('.sopir-result').classList.add('hidden');
+}
+
+// ✅ NEW: Toggle Manual Kendaraan Input
+function toggleManualKendaraanInput(checkbox) {
+    const item = checkbox.closest('.kendaraan-item');
+    const manualSection = item.querySelector('.manual-kendaraan-section');
+    const existingSection = item.querySelector('.kendaraan-existing-section');
+    const isManualFlag = item.querySelector('.is-manual-flag');
+    
+    // Manual inputs
+    const manualMerkInput = item.querySelector('.manual-merk-input');
+    const manualJenisInput = item.querySelector('.manual-jenis-input');
+    const manualTahunInput = item.querySelector('.manual-tahun-input');
+    
+    // Existing kendaraan select
+    const kendaraanSelect = item.querySelector('.kendaraan-select');
+    
+    if (checkbox.checked) {
+        // MODE: Manual Input
+        manualSection.classList.remove('hidden');
+        existingSection.classList.add('hidden');
+        
+        // Enable manual inputs + set required
+        manualMerkInput.disabled = false;
+        manualMerkInput.required = true;
+        manualJenisInput.disabled = false;
+        manualJenisInput.required = true;
+        manualTahunInput.disabled = false;
+        manualTahunInput.required = true;
+        
+        // Disable existing select + remove required
+        kendaraanSelect.disabled = true;
+        kendaraanSelect.required = false;
+        kendaraanSelect.value = ''; // Clear selection
+        
+        // Set flag = 1 (manual mode)
+        isManualFlag.value = '1';
+        
+        // Reset harga kendaraan ke 0 (user bisa edit manual nanti)
+        const biayaPerKendaraanInput = item.querySelector('.biaya-perkendaraan');
+        biayaPerKendaraanInput.value = 0;
+        biayaPerKendaraanInput.readOnly = false; // Allow manual edit
+        
+        // Update info
+        const rateInfo = item.querySelector('.rate-info');
+        rateInfo.textContent = 'Input manual - isi biaya sesuai kebutuhan';
+        
+    } else {
+        // MODE: Existing Kendaraan
+        manualSection.classList.add('hidden');
+        existingSection.classList.remove('hidden');
+        
+        // Disable manual inputs + remove required
+        manualMerkInput.disabled = true;
+        manualMerkInput.required = false;
+        manualMerkInput.value = ''; // Clear input
+        manualJenisInput.disabled = true;
+        manualJenisInput.required = false;
+        manualJenisInput.value = ''; // Clear input
+        manualTahunInput.disabled = true;
+        manualTahunInput.required = false;
+        manualTahunInput.value = ''; // Clear input
+        
+        // Enable existing select + set required
+        kendaraanSelect.disabled = false;
+        kendaraanSelect.required = true;
+        
+        // Set flag = 0 (existing mode)
+        isManualFlag.value = '0';
+        
+        // Reset biaya ke readonly
+        const biayaPerKendaraanInput = item.querySelector('.biaya-perkendaraan');
+        biayaPerKendaraanInput.value = 0;
+        biayaPerKendaraanInput.readOnly = true;
+        
+        // Update info
+        const rateInfo = item.querySelector('.rate-info');
+        rateInfo.textContent = 'Pilih kendaraan untuk auto-fill biaya';
+    }
+    
+    // Recalculate total
+    hitungTotalItem(checkbox);
 }
 
 </script>

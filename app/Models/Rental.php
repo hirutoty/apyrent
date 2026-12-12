@@ -126,7 +126,7 @@ class Rental extends Model
 
     public function member()
     {
-        return $this->belongsTo(Pelanggan::class);
+        return $this->belongsTo(Pelanggan::class, 'member_id');
     }
 
     public function biayaTambahans()
@@ -315,7 +315,7 @@ class Rental extends Model
     {
         return Invoice::where('no_rental', $this->no_rental)
             ->with(['payments' => function($q) {
-                $q->where('status', 'Verified');
+                $q->whereIn('status', ['Verified', 'Paid']);
             }, 'kendaraans'])
             ->get();
     }
@@ -372,8 +372,29 @@ class Rental extends Model
                 break; // Sudah cukup sesuai durasi
             }
             
-            $totalPaid = $invoice->payments->where('status', 'Verified')->sum('amount');
+            // ⚠️ PENTING: Reload payments tanpa filter cache
+            $invoice->load(['payments' => function($q) {
+                $q->whereIn('status', ['Verified', 'Paid']);
+            }]);
+            
+            $totalPaid = $invoice->payments->whereIn('status', ['Verified', 'Paid'])->sum('amount');
+            
+            \Log::info('Rental Invoice Payment Debug', [
+                'rental_id' => $this->id,
+                'invoice_no' => $invoice->invoice_no,
+                'payments_count' => $invoice->payments->count(),
+                'total_paid' => $totalPaid,
+            ]);
+            
             if ($totalPaid > 0) {
+                // Hitung berapa periode yang ada di invoice ini (untuk semua kendaraan)
+                $periodeCount = $invoice->periodes()->count();
+                
+                // Fallback ke 1 periode jika tidak ada periodes
+                if ($periodeCount == 0) {
+                    $periodeCount = 1;
+                }
+                
                 // Ambil periode PERTAMA dari invoice ini (periode awal)
                 $firstPeriode = $invoice->periodes()->orderBy('start_date')->first();
                 
@@ -391,9 +412,18 @@ class Rental extends Model
                     $vehicleCount = $invoice->kendaraans->count();
                 }
                 
-                // ✅ FIX: Payment untuk kendaraan ini = biaya_perkendaraan dari rental ini
+                // ✅ FIX: Payment untuk kendaraan ini = biaya_perkendaraan × jumlah periode
                 // Hitung subtotal (untuk pengurangan sisa tagihan) dan grand total (untuk display)
-                $subtotalForThisVehicle = $this->biaya_perkendaraan ?? 0;
+                $subtotalForThisVehicle = ($this->biaya_perkendaraan ?? 0) * $periodeCount;
+                
+                \Log::info('Rental Payment Calculation', [
+                    'rental_id' => $this->id,
+                    'invoice_no' => $invoice->invoice_no,
+                    'biaya_perkendaraan' => $this->biaya_perkendaraan,
+                    'periode_count' => $periodeCount,
+                    'subtotal_for_vehicle' => $subtotalForThisVehicle,
+                    'vehicle_count' => $vehicleCount,
+                ]);
                 
                 // Hitung proporsi PPN/PPH untuk kendaraan ini berdasarkan invoice
                 $invoiceSubtotal = $invoice->getSubtotalForRental();
@@ -445,7 +475,7 @@ class Rental extends Model
         $total = 0;
 
         foreach ($invoices as $invoice) {
-            $totalPaid = $invoice->payments->where('status', 'Verified')->sum('amount');
+            $totalPaid = $invoice->payments->whereIn('status', ['Verified', 'Paid'])->sum('amount');
             $vehicleCount = $invoice->kendaraans->count();
             
             if ($vehicleCount > 0) {

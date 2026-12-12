@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\PembayaranSopir;
 use App\Models\Sopir;
 use App\Models\Rental;
+use App\Models\Keuangan;
+use App\Models\Bukubesar;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -45,7 +47,7 @@ class PembayaranSopirController extends Controller
             'bukti_transfer' => 'required|file|mimes:jpg,jpeg,png,pdf|max:5120',
         ]);
 
-        $rental = Rental::findOrFail($rentalId);
+        $rental = Rental::with(['kendaraan', 'sopir'])->findOrFail($rentalId);
         $sopir = Sopir::findOrFail($request->sopir_id);
 
         DB::beginTransaction();
@@ -76,6 +78,54 @@ class PembayaranSopirController extends Controller
             // Update status_sopir rental menjadi lunas
             $rental->status_sopir = 'lunas';
             $rental->save();
+
+            // ===================================================================
+            // CATAT CASHFLOW: Keuangan (Pengeluaran) & Bukubesar (Beban)
+            // ===================================================================
+            $kodeJurnal = 'SOPIR-' . $rental->id;
+            
+            // Cek duplikasi
+            if (!Keuangan::where('reference', $kodeJurnal)->exists()) {
+                // Build keterangan: #NamaSopir, NoRental, MerkMobil
+                $keterangan = '#' . $sopir->nama . ', ' . $rental->no_rental . ', ' . optional($rental->kendaraan)->merk;
+                
+                // 1. Keuangan: Pengeluaran
+                $lastSaldo = (float) DB::table('keuangans')
+                    ->lockForUpdate()
+                    ->orderBy('id', 'desc')
+                    ->value('saldo') ?? 0;
+                
+                Keuangan::create([
+                    'tanggal'     => now()->toDateString(),
+                    'reference'   => $kodeJurnal,
+                    'user_id'     => auth()->id(),
+                    'divisi'      => 'Keuangan',
+                    'kategori'    => 'Pengeluaran',
+                    'metode'      => 'Transfer',
+                    'keterangan'  => $keterangan,
+                    'pemasukan'   => 0,
+                    'pengeluaran' => $request->jumlah_bayar,
+                    'saldo'       => $lastSaldo - $request->jumlah_bayar,
+                    'sumber'      => 'auto',
+                ]);
+
+                // 2. Buku Besar: Beban (Debit)
+                $saldoBB = (float) DB::table('bukubesars')
+                    ->lockForUpdate()
+                    ->orderBy('id', 'desc')
+                    ->value('saldo') ?? 0;
+                
+                Bukubesar::create([
+                    'kode_jurnal' => $kodeJurnal,
+                    'transaksi'   => $keterangan,
+                    'kategori'    => 'Beban',
+                    'tanggal'     => now()->toDateString(),
+                    'debit'       => $request->jumlah_bayar,
+                    'kredit'      => 0,
+                    'saldo'       => $saldoBB - $request->jumlah_bayar,
+                    'keterangan'  => 'Pembayaran sopir rental',
+                ]);
+            }
 
             DB::commit();
 

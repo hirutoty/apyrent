@@ -40,6 +40,19 @@
     .inv-table tfoot td { font-weight: bold; }
     /* Baris data: kolom Remaks, QTY, Car Rent/Month tanpa border bawah */
     .inv-table tbody tr td.no-border-bottom { border-bottom: none; }
+    /* Hilangkan border horizontal antara baris periode dan kurangi spacing */
+    .inv-table tbody tr.periode-row td { 
+      border-top: none; 
+      border-bottom: none;
+      padding: 3px 6px;
+      height: auto;
+      vertical-align: middle;
+    }
+    /* Periode pertama tetap ada border atas dari header */
+    .inv-table tbody tr.periode-row:first-child td { border-top: 1px solid #000; }
+    /* Border kiri dan kanan tetap ada */
+    .inv-table tbody tr.periode-row td:first-child { border-left: 1px solid #000; }
+    .inv-table tbody tr.periode-row td:last-child { border-right: 1px solid #000; }
     /* Min-height baris data supaya lebih panjang ke bawah */
     .inv-table tbody tr { min-height: 80px; }
     .inv-table tbody tr td { height: 80px; vertical-align: top; padding-top: 8px; }
@@ -71,11 +84,8 @@
 <div class="paper">
 
   {{-- ============ HEADER ============ --}}
-  <div style="position:relative; margin-bottom:8px; min-height:90px;">
-    @if(!empty($logoSrc))
-      <img src="{{ $logoSrc }}" style="position:absolute; top:0; left:0; height:110px; max-width:300px; z-index:0; opacity:1;" alt="Logo">
-    @endif
-    <div style="position:relative; z-index:1; text-align:center; padding-top:4px;">
+  <div style="position:relative; margin-bottom:8px;">
+    <div style="text-align:center; padding-top:4px;">
       <div style="font-size:18pt; font-weight:bold; letter-spacing:3px; border-bottom:2.5px solid #000; display:inline-block; padding-bottom:3px;">INVOICE</div>
       <div style="font-size:11pt; margin-top:5px;">No. {{ $invoice->invoice_no }}</div>
     </div>
@@ -110,17 +120,15 @@
       </tr>
     </thead>
     <tbody>
-    @forelse($invoice->periodes as $periode)
-
+    @forelse($invoice->periodes as $periodeIndex => $periode)
         @php
             $remakList = $periode->remaks;
         @endphp
 
-        <tr>
+        <tr class="periode-row">
             {{-- PERIODE --}}
             <td class="c" style="font-size:9.5pt;">
                 {{ \Carbon\Carbon::parse($periode->start_date)->translatedFormat('d F Y') }}
-
                 @if($periode->end_date && $periode->end_date != $periode->start_date)
                     s/d<br>
                     {{ \Carbon\Carbon::parse($periode->end_date)->translatedFormat('d F Y') }}
@@ -129,63 +137,13 @@
 
             {{-- REMAKS --}}
             <td class="l">
-                {{-- DEBUG: ALWAYS SHOW - Moved outside conditional --}}
-                <span style="color:#ff0000;font-size:10pt;font-weight:bold;">
-                    [DEBUG: Rental {{ isset($rental) ? 'FOUND ID='.$rental->id : 'NOT FOUND' }}]
-                </span>
-                @if(isset($rental) && $rental)
-                    <br><span style="color:#ff0000;font-size:9pt;">
-                        Driver={{ $rental->nama_driver ?? 'NULL' }}, BiayaDriver={{ $rental->biaya_driver ?? 0 }}
-                    </span>
-                    <br><span style="color:#ff0000;font-size:9pt;">
-                        Zona={{ $rental->harga_zona ?? 0 }}, Bensin={{ $rental->biaya_bensin ?? 0 }}, Tol={{ $rental->biaya_toll ?? 0 }}
-                    </span>
-                @endif
-                <br><br>
-                
                 @if($remakList->isEmpty())
-                    <span style="color:#888;font-style:italic;">
-                        Belum ada remaks
-                    </span>
+                    <span style="color:#888;font-style:italic;">Belum ada remaks</span>
                 @else
                     @foreach($remakList as $item)
-                        @php
-                            // Parse remaks untuk format 2 baris: Sewa Mobil [Merk]\nNopol [Nopol]
-                            $remarksText = $item->remaks;
-                            if (preg_match('/^(.+?)\s+([A-Z\s]+\d+\s+[A-Z]+)$/i', $remarksText, $matches)) {
-                                // Format: "Merk Nopol" → "Sewa Mobil Merk\nNopol Nopol"
-                                $merk = trim($matches[1]);
-                                $nopol = trim($matches[2]);
-                                $remarksText = "Sewa Mobil {$merk}\nNopol {$nopol}";
-                            }
-                        @endphp
-                        {!! nl2br(e($remarksText)) !!}
-                        @if(!$loop->last)
-                            <br>
-                        @endif
+                        {{ $item->item_name ?? $item->remaks ?? '-' }}
+                        @if(!$loop->last)<br><br>@endif
                     @endforeach
-                    
-                    {{-- Tambahkan biaya sopir jika ada rental data --}}
-                    @if(isset($rental) && $rental && ($rental->nama_driver || ($rental->biaya_driver ?? 0) > 0))
-                        @if(($rental->harga_zona ?? 0) > 0)
-                            <br>Biaya Zona
-                        @endif
-                        @if(($rental->harga_akomodasi ?? 0) > 0)
-                            <br>Biaya Akomodasi
-                        @endif
-                        @if(($rental->uang_makan ?? 0) > 0)
-                            <br>Biaya Uang Makan
-                        @endif
-                        @if(($rental->biaya_bensin ?? 0) > 0)
-                            <br>Biaya Bensin
-                        @endif
-                        @if(($rental->biaya_toll ?? 0) > 0)
-                            <br>Biaya Tol
-                        @endif
-                        @if(($rental->biaya_parkir ?? 0) > 0)
-                            <br>Biaya Parkir
-                        @endif
-                    @endif
                 @endif
             </td>
 
@@ -196,30 +154,8 @@
                 @else
                     @foreach($remakList as $item)
                         {{ $item->qty ?? 1 }}
-                        @if(!$loop->last)<br>@endif
+                        @if(!$loop->last)<br><br>@endif
                     @endforeach
-                    
-                    {{-- QTY untuk biaya sopir --}}
-                    @if(isset($rental) && $rental && ($rental->nama_driver || ($rental->biaya_driver ?? 0) > 0))
-                        @if(($rental->harga_zona ?? 0) > 0)
-                            <br>1
-                        @endif
-                        @if(($rental->harga_akomodasi ?? 0) > 0)
-                            <br>1
-                        @endif
-                        @if(($rental->uang_makan ?? 0) > 0)
-                            <br>1
-                        @endif
-                        @if(($rental->biaya_bensin ?? 0) > 0)
-                            <br>1
-                        @endif
-                        @if(($rental->biaya_toll ?? 0) > 0)
-                            <br>1
-                        @endif
-                        @if(($rental->biaya_parkir ?? 0) > 0)
-                            <br>1
-                        @endif
-                    @endif
                 @endif
             </td>
 
@@ -230,74 +166,25 @@
                 @else
                     @foreach($remakList as $item)
                         Rp&nbsp;{{ number_format($item->price ?? 0, 0, ',', '.') }}
-                        @if(!$loop->last)<br>@endif
+                        @if(!$loop->last)<br><br>@endif
                     @endforeach
-                    
-                    {{-- Price untuk biaya sopir (tampilkan harga aktual) --}}
-                    @if(isset($rental) && $rental && ($rental->nama_driver || ($rental->biaya_driver ?? 0) > 0))
-                        @if(($rental->harga_zona ?? 0) > 0)
-                            <br>Rp&nbsp;{{ number_format($rental->harga_zona, 0, ',', '.') }}
-                        @endif
-                        @if(($rental->harga_akomodasi ?? 0) > 0)
-                            <br>Rp&nbsp;{{ number_format($rental->harga_akomodasi, 0, ',', '.') }}
-                        @endif
-                        @if(($rental->uang_makan ?? 0) > 0)
-                            <br>Rp&nbsp;{{ number_format($rental->uang_makan, 0, ',', '.') }}
-                        @endif
-                        @if(($rental->biaya_bensin ?? 0) > 0)
-                            <br>Rp&nbsp;{{ number_format($rental->biaya_bensin, 0, ',', '.') }}
-                        @endif
-                        @if(($rental->biaya_toll ?? 0) > 0)
-                            <br>Rp&nbsp;{{ number_format($rental->biaya_toll, 0, ',', '.') }}
-                        @endif
-                        @if(($rental->biaya_parkir ?? 0) > 0)
-                            <br>Rp&nbsp;{{ number_format($rental->biaya_parkir, 0, ',', '.') }}
-                        @endif
-                    @endif
                 @endif
             </td>
 
-            {{-- SUB TOTAL (qty × price) --}}
+            {{-- SUB TOTAL (qty × price atau subtotal langsung) --}}
             <td class="r">
                 @if($remakList->isEmpty())
                     -
                 @else
                     @foreach($remakList as $item)
                         @php
-                            $itemTotal = ($item->qty ?? 1) * ($item->price ?? 0);
+                            // Gunakan subtotal jika ada, kalau tidak hitung dari qty × price
+                            $itemTotal = $item->subtotal ?? (($item->qty ?? 1) * ($item->price ?? 0));
                             $subTotal += $itemTotal;
                         @endphp
                         Rp&nbsp;{{ number_format($itemTotal, 0, ',', '.') }}
-                        @if(!$loop->last)<br>@endif
+                        @if(!$loop->last)<br><br>@endif
                     @endforeach
-                    
-                    {{-- Sub Total untuk biaya sopir --}}
-                    @if(isset($rental) && $rental && ($rental->nama_driver || ($rental->biaya_driver ?? 0) > 0))
-                        @if(($rental->harga_zona ?? 0) > 0)
-                            @php $subTotal += $rental->harga_zona; @endphp
-                            <br>Rp&nbsp;{{ number_format($rental->harga_zona, 0, ',', '.') }}
-                        @endif
-                        @if(($rental->harga_akomodasi ?? 0) > 0)
-                            @php $subTotal += $rental->harga_akomodasi; @endphp
-                            <br>Rp&nbsp;{{ number_format($rental->harga_akomodasi, 0, ',', '.') }}
-                        @endif
-                        @if(($rental->uang_makan ?? 0) > 0)
-                            @php $subTotal += $rental->uang_makan; @endphp
-                            <br>Rp&nbsp;{{ number_format($rental->uang_makan, 0, ',', '.') }}
-                        @endif
-                        @if(($rental->biaya_bensin ?? 0) > 0)
-                            @php $subTotal += $rental->biaya_bensin; @endphp
-                            <br>Rp&nbsp;{{ number_format($rental->biaya_bensin, 0, ',', '.') }}
-                        @endif
-                        @if(($rental->biaya_toll ?? 0) > 0)
-                            @php $subTotal += $rental->biaya_toll; @endphp
-                            <br>Rp&nbsp;{{ number_format($rental->biaya_toll, 0, ',', '.') }}
-                        @endif
-                        @if(($rental->biaya_parkir ?? 0) > 0)
-                            @php $subTotal += $rental->biaya_parkir; @endphp
-                            <br>Rp&nbsp;{{ number_format($rental->biaya_parkir, 0, ',', '.') }}
-                        @endif
-                    @endif
                 @endif
             </td>
         </tr>
@@ -386,10 +273,6 @@
         <div style="font-size:11pt; margin-bottom:6px;">{{ $setting?->nama_perusahaan ?? '' }}</div>
         <div style="font-style:italic; font-size:11pt;">Prepared By,</div>
         <div class="sign-spacer left">
-        <img style="position: absolute; opacity: 40%;" src="{{ $logoSrc }}" alt="TTD Direktur">
-          @if(!empty($ttdStaffSrc))
-            <img src="{{ $ttdStaffSrc }}" alt="TTD Staff">
-          @endif
         </div>
         <div class="" style="text-align:left;">{{ $invoice->name_staff }}</div>
         <div class="sign-pos" style="text-align:left;">{{ $invoice->staff }}</div>
@@ -399,9 +282,6 @@
         <div style="font-size:11pt; margin-bottom:6px;">&nbsp;</div>
         <div style="font-style:italic; font-size:11pt;">Approved By,</div>
         <div class="sign-spacer" style="text-align:right;">
-          @if(!empty($ttdDirekturSrc))
-            <img src="{{ $ttdDirekturSrc }}" alt="TTD Direktur">
-          @endif
         </div>
         <div class="" style="text-align:right;">{{ $invoice->name_direktur }}</div>
         <div class="sign-pos" style="text-align:right;">{{ $invoice->direktur }}</div>

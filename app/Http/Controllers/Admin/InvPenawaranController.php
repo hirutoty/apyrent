@@ -168,7 +168,9 @@ class InvPenawaranController
             'kendaraan_id'      => 'required|array|min:1',
             'kendaraan_id.*'    => 'required|exists:kendaraan,id|distinct',
             'rental_id'         => 'required|array|min:1', // ✅ WAJIB ADA
-            'rental_id.*'       => 'required|exists:rentals,id', // ✅ SETIAP ITEM WAJIB
+            'rental_id.*'       => 'nullable|string', // ✅ Bisa array JSON string untuk grouped
+            'rental_ids'        => 'nullable|array', // ✅ NEW: Array of arrays untuk grouped items
+            'rental_ids.*'      => 'nullable|array',
             'qty'               => 'required|array|min:1',
             'qty.*'             => 'required|numeric|min:1',
             'price'             => 'required|array|min:1',
@@ -244,9 +246,33 @@ class InvPenawaranController
             ]);
 
             foreach ($request->kendaraan_id as $i => $kendaraan) {
+                // ✅ NEW: Handle grouped rental_ids (bisa single atau array)
+                $rentalIdsForItem = [];
+                
+                // Cek apakah ada rental_ids (array of arrays dari frontend)
+                if (isset($request->rental_ids) && isset($request->rental_ids[$i])) {
+                    $rentalIdsForItem = is_array($request->rental_ids[$i]) 
+                        ? $request->rental_ids[$i] 
+                        : json_decode($request->rental_ids[$i], true) ?? [];
+                } 
+                // Fallback ke rental_id biasa (single)
+                elseif (isset($request->rental_id[$i])) {
+                    $singleId = $request->rental_id[$i];
+                    // Jika rental_id adalah JSON array string
+                    if (is_string($singleId) && str_starts_with($singleId, '[')) {
+                        $rentalIdsForItem = json_decode($singleId, true) ?? [$singleId];
+                    } else {
+                        $rentalIdsForItem = [$singleId];
+                    }
+                }
+                
+                // Ambil rental_id pertama sebagai primary
+                $primaryRentalId = count($rentalIdsForItem) > 0 ? $rentalIdsForItem[0] : null;
+                
+                // Create penawaran item dengan rental_id pertama
                 InvPenawaranItem::create([
                     'penawaran_id'  => $penawaran->id,
-                    'rental_id'     => $request->rental_id[$i] ?? null,
+                    'rental_id'     => $primaryRentalId,
                     'kendaraan_id'  => $kendaraan,
                     'qty'           => $request->qty[$i],
                     'tahun_unit'    => $request->tahun_unit[$i] ?? null,
@@ -255,10 +281,12 @@ class InvPenawaranController
                     'satuan_durasi' => $request->satuan_durasi[$i] ?? null,
                 ]);
                 
-                // ✅ NEW: Update biaya_perkendaraan di rental jika ada perubahan harga
-                if (isset($request->rental_id[$i]) && $request->rental_id[$i]) {
-                    $rental = \App\Models\Rental::find($request->rental_id[$i]);
-                    if ($rental) {
+                // ✅ NEW: Update biaya_perkendaraan di SEMUA rental yang di-group
+                if (count($rentalIdsForItem) > 0) {
+                    foreach ($rentalIdsForItem as $rentalId) {
+                        $rental = \App\Models\Rental::find($rentalId);
+                        if (!$rental) continue;
+                        
                         // Update biaya_perkendaraan
                         $rental->biaya_perkendaraan = $request->price[$i];
                         
@@ -738,95 +766,104 @@ class InvPenawaranController
                 return back()->with('error', 'Item penawaran kosong');
             }
 
-            // 1. Ambil rental_id yang MASIH ADA di penawaran items (approved)
-            // FIX: Gunakan collection items yang sudah di-load, bukan query builder
-            $approvedRentalIds = $penawaran->items
-                ->whereNotNull('rental_id')
-                ->pluck('rental_id')
-                ->unique()
-                ->toArray();
-
-            \Log::info('APPROVE: Approved Rental IDs', ['ids' => $approvedRentalIds]);
-
-            // ✅ SAFETY CHECK: Jika tidak ada rental_id, tampilkan pesan error yang jelas
-            if (count($approvedRentalIds) === 0) {
+            // ✅ FIX: Ambil no_rental dari penawaran, lalu approve rental sesuai TOTAL QTY di penawaran items
+            $noRental = $penawaran->no_rental;
+            
+            \Log::info('APPROVE: Starting approval for no_rental', ['no_rental' => $noRental]);
+            
+            // ✅ SAFETY CHECK: no_rental harus ada
+            if (!$noRental) {
                 throw new \Exception(
                     'Penawaran ini tidak terhubung dengan Rental Booking. ' .
                     'Penawaran harus dibuat dari Rental Booking yang sudah ada. ' .
                     'Silakan buat Rental Booking terlebih dahulu, lalu buat penawaran baru dari menu Rental.'
                 );
             }
-
-            // 2. Update rental booking → aktif (yang approved)
+            
+            // ✅ NEW: Hitung TOTAL QTY dari semua penawaran items (untuk support edit qty)
+            // Misal: 2 kendaraan awalnya, user edit jadi 1, maka totalQty = 1
+            $totalQty = $penawaran->items->sum('qty');
+            
+            \Log::info('APPROVE: Total qty from penawaran items', ['total_qty' => $totalQty]);
+            
+            // ✅ Ambil SEMUA rental dengan no_rental yang sama, ordered by id ASC (FIFO)
+            $allRentalsWithNoRental = \App\Models\Rental::where('no_rental', $noRental)
+                ->where('status', 'booking') // Hanya rental yang masih booking
+                ->orderBy('id', 'asc') // FIFO: rental pertama di-approve duluan
+                ->get();
+            
+            if ($allRentalsWithNoRental->isEmpty()) {
+                throw new \Exception('Tidak ada rental booking yang bisa di-approve untuk No Rental: ' . $noRental);
+            }
+            
+            // ✅ Approve rental sebanyak totalQty (FIFO)
+            $approvedRentals = $allRentalsWithNoRental->take($totalQty);
+            $approvedRentalIds = $approvedRentals->pluck('id')->toArray();
+            
+            // ✅ Sisanya di-cancel
+            $cancelledRentals = $allRentalsWithNoRental->skip($totalQty);
+            $cancelledRentalIds = $cancelledRentals->pluck('id')->toArray();
+            
+            \Log::info('APPROVE: Rental distribution', [
+                'total_rentals' => $allRentalsWithNoRental->count(),
+                'total_qty' => $totalQty,
+                'approved_count' => count($approvedRentalIds),
+                'approved_ids' => $approvedRentalIds,
+                'cancelled_count' => count($cancelledRentalIds),
+                'cancelled_ids' => $cancelledRentalIds,
+            ]);
+            
+            // 2. Set id_penawaran di tabel bookings (hanya untuk rental yang approved)
+            $bookingsToUpdate = \App\Models\Booking::whereIn('rental_id', $approvedRentalIds)->get();
+            
+            foreach ($bookingsToUpdate as $booking) {
+                $booking->id_penawaran = $penawaran->id;
+                $booking->timestamps = false; // Disable auto-timestamp
+                $booking->save();
+                $booking->timestamps = true;
+            }
+            
+            \Log::info('APPROVE: Updated bookings with id_penawaran', [
+                'count' => $bookingsToUpdate->count(),
+                'id_penawaran' => $penawaran->id
+            ]);
+            
+            // 3. Update rental yang APPROVED → aktif
             if (count($approvedRentalIds) > 0) {
-                // Ambil no_rental dari salah satu approved rental
-                $sampleRental = \App\Models\Rental::find($approvedRentalIds[0]);
+                $updatedCount = \App\Models\Rental::whereIn('id', $approvedRentalIds)
+                    ->update(['status' => 'aktif']);
                 
-                if ($sampleRental) {
-                    $noRental = $sampleRental->no_rental;
-                    \Log::info('APPROVE: No Rental', ['no_rental' => $noRental]);
-                    
-                    // ✅ NEW: Set id_penawaran di tabel bookings (bypass timestamps issue)
-                    $booking = \App\Models\Booking::where('no_rental', $noRental)->first();
-                    
-                    if ($booking) {
-                        $booking->id_penawaran = $penawaran->id;
-                        $booking->timestamps = false; // ✅ Disable auto-timestamp to prevent bug
-                        $booking->save();
-                        $booking->timestamps = true;  // Re-enable for future operations
-                        
-                        \Log::info('APPROVE: Updated booking with id_penawaran', [
-                            'booking_id' => $booking->id,
-                            'id_penawaran' => $penawaran->id
-                        ]);
-                    } else {
-                        \Log::warning('APPROVE: No booking found for no_rental', ['no_rental' => $noRental]);
-                    }
-                    
-                    // 3. Update rental yang APPROVED → aktif
-                    $updatedCount = \App\Models\Rental::whereIn('id', $approvedRentalIds)
-                        ->update(['status' => 'aktif']);
-                    
-                    \Log::info('APPROVE: Updated rentals to aktif', ['count' => $updatedCount, 'ids' => $approvedRentalIds]);
-                    
-                    // 4. Update kendaraan yang approved → disewa
-                    $approvedKendaraanIds = \App\Models\Rental::whereIn('id', $approvedRentalIds)
-                        ->pluck('kendaraan_id')
-                        ->toArray();
-                    
-                    $updatedKendaraan = Kendaraan::whereIn('id', $approvedKendaraanIds)
-                        ->update(['status_kendaraan' => 'disewa']);
-                    
-                    \Log::info('APPROVE: Updated kendaraan to disewa', ['count' => $updatedKendaraan, 'ids' => $approvedKendaraanIds]);
-                    
-                    // 5. Cari rental yang TIDAK approved (dihapus dari penawaran) → batal
-                    $cancelledRentals = \App\Models\Rental::where('no_rental', $noRental)
-                        ->whereNotIn('id', $approvedRentalIds)
-                        ->get();
-                    
-                    $cancelledCount = $cancelledRentals->count();
-                    
-                    if ($cancelledCount > 0) {
-                        // ✅ UPDATE: Ambil kendaraan_id yang dibatalkan
-                        $cancelledKendaraanIds = $cancelledRentals->pluck('kendaraan_id')->toArray();
-                        
-                        // Update status rental → batal
-                        \App\Models\Rental::where('no_rental', $noRental)
-                            ->whereNotIn('id', $approvedRentalIds)
-                            ->update(['status' => 'batal']);
-                        
-                        // ✅ NEW: Kembalikan status kendaraan → tersedia
-                        $freedKendaraan = Kendaraan::whereIn('id', $cancelledKendaraanIds)
-                            ->update(['status_kendaraan' => 'tersedia']);
-                        
-                        \Log::info('APPROVE: Cancelled rentals & freed kendaraan', [
-                            'cancelled_count' => $cancelledCount,
-                            'cancelled_rental_ids' => $cancelledRentals->pluck('id')->toArray(),
-                            'freed_kendaraan_count' => $freedKendaraan,
-                            'freed_kendaraan_ids' => $cancelledKendaraanIds,
-                        ]);
-                    }
-                }
+                \Log::info('APPROVE: Updated rentals to aktif', ['count' => $updatedCount, 'ids' => $approvedRentalIds]);
+                
+                // 4. Update kendaraan yang approved → disewa
+                $approvedKendaraanIds = \App\Models\Rental::whereIn('id', $approvedRentalIds)
+                    ->pluck('kendaraan_id')
+                    ->toArray();
+                
+                $updatedKendaraan = Kendaraan::whereIn('id', $approvedKendaraanIds)
+                    ->update(['status_kendaraan' => 'disewa']);
+                
+                \Log::info('APPROVE: Updated kendaraan to disewa', ['count' => $updatedKendaraan, 'ids' => $approvedKendaraanIds]);
+            }
+            
+            // 5. Cancel rental yang TIDAK approved (jika user edit qty jadi lebih kecil)
+            if (count($cancelledRentalIds) > 0) {
+                // Update status rental → batal
+                \App\Models\Rental::whereIn('id', $cancelledRentalIds)
+                    ->update(['status' => 'batal']);
+                
+                // Kembalikan status kendaraan → tersedia
+                $cancelledKendaraanIds = $cancelledRentals->pluck('kendaraan_id')->toArray();
+                
+                $freedKendaraan = Kendaraan::whereIn('id', $cancelledKendaraanIds)
+                    ->update(['status_kendaraan' => 'tersedia']);
+                
+                \Log::info('APPROVE: Cancelled rentals & freed kendaraan', [
+                    'cancelled_count' => count($cancelledRentalIds),
+                    'cancelled_rental_ids' => $cancelledRentalIds,
+                    'freed_kendaraan_count' => $freedKendaraan,
+                    'freed_kendaraan_ids' => $cancelledKendaraanIds,
+                ]);
             }
 
             // 6. Simpan file yang sudah ditandatangani
@@ -848,10 +885,14 @@ class InvPenawaranController
             \Cache::forget('chart_penawaran');
 
             // ✅ Pesan success dengan informasi lengkap
-            $message = 'Penawaran berhasil di-approve. Rental terkait telah diaktifkan.';
+            $message = 'Penawaran berhasil di-approve.';
             
-            if (isset($cancelledCount) && $cancelledCount > 0) {
-                $message .= " ($cancelledCount rental dibatalkan karena dihapus dari penawaran)";
+            if (count($approvedRentalIds) > 0) {
+                $message .= " {$updatedCount} rental diaktifkan.";
+            }
+            
+            if (count($cancelledRentalIds) > 0) {
+                $message .= " {$cancelledCount} rental dibatalkan (qty dikurangi dari penawaran).";
             }
 
             return back()->with('success', $message);
@@ -980,6 +1021,7 @@ class InvPenawaranController
      * Get rental bookings untuk dropdown di form penawaran
      * Group by no_rental untuk avoid duplikat
      * ✅ FILTER: Hanya tampilkan rental dengan tipe_rental = 'bulanan' atau 'tahunan'
+     * ✅ AUTO-GROUP: Kendaraan dengan merk sama + nopol NULL → dijadikan 1 item dengan qty
      */
     public function getRentalBookings()
     {
@@ -990,25 +1032,124 @@ class InvPenawaranController
             ->get()
             ->groupBy('no_rental') // Group by no_rental
             ->map(function ($group) {
-                // Return array of rentals untuk setiap no_rental
-                return $group->map(function ($rental) {
-                    return [
-                        'id' => $rental->id,
-                        'no_rental' => $rental->no_rental,
-                        'kendaraan_id' => $rental->kendaraan_id,
-                        'tipe_rental' => $rental->tipe_rental, // ✅ ADDED
-                        'member_name' => $rental->member->nama_pelanggan ?? '',
-                        'tanggal_mulai' => $rental->tanggal_mulai ? \Carbon\Carbon::parse($rental->tanggal_mulai)->format('d M Y') : '',
-                        'tanggal_selesai' => $rental->tanggal_selesai ? \Carbon\Carbon::parse($rental->tanggal_selesai)->format('d M Y') : '',
-                        'durasi_hari' => $rental->durasi_hari ?? 0,
-                        'durasi_bulan' => $rental->durasi_bulan ?? 0,
-                        'durasi_tahun' => $rental->durasi_tahun ?? 0,
-                        'biaya_dasar' => $rental->biaya_dasar,
-                        'biaya_perkendaraan' => $rental->biaya_perkendaraan ?? 0, // ✅ ADDED
-                        'total_biaya' => $rental->total_biaya,
-                    ];
-                })->values()->toArray();
+                // ✅ NEW: Group kendaraan dengan merk sama + nopol NULL
+                $grouped = [];
+                $processed = [];
+                
+                foreach ($group as $rental) {
+                    if (in_array($rental->id, $processed)) {
+                        continue; // Skip jika sudah diproses
+                    }
+                    
+                    $kendaraan = $rental->kendaraan;
+                    $merk = $kendaraan->merk ?? '';
+                    $nopol = $kendaraan->nopol;
+                    
+                    // ✅ Jika nopol NULL dan merk ada, cari kendaraan serupa di group yang sama
+                    if (is_null($nopol) && !empty($merk)) {
+                        \Log::info('DEBUG GROUPING', [
+                            'current_rental_id' => $rental->id,
+                            'merk' => $merk,
+                            'nopol' => $nopol,
+                            'processed_ids' => $processed,
+                            'total_in_group' => $group->count()
+                        ]);
+                        
+                        // Cari semua rental dengan merk sama + nopol NULL di group ini
+                        $similarRentals = $group->filter(function($r) use ($merk) {
+                            return $r->kendaraan 
+                                && $r->kendaraan->merk === $merk 
+                                && is_null($r->kendaraan->nopol);
+                        });
+                        
+                        \Log::info('AFTER FIRST FILTER', [
+                            'similar_count' => $similarRentals->count(),
+                            'similar_ids' => $similarRentals->pluck('id')->toArray()
+                        ]);
+                        
+                        // Filter out yang sudah diproses
+                        $similarRentals = $similarRentals->filter(function($r) use ($processed) {
+                            return !in_array($r->id, $processed);
+                        });
+                        
+                        \Log::info('AFTER SECOND FILTER', [
+                            'final_count' => $similarRentals->count(),
+                            'final_ids' => $similarRentals->pluck('id')->toArray()
+                        ]);
+                        
+                        $qty = $similarRentals->count();
+                        $rentalIds = $similarRentals->pluck('id')->toArray();
+                        
+                        // Skip jika tidak ada rental (sudah semua diproses)
+                        if ($qty === 0) {
+                            \Log::info('SKIP: qty = 0');
+                            continue;
+                        }
+                        
+                        // Ambil data dari rental pertama sebagai representative
+                        $firstRental = $similarRentals->first();
+                        
+                        $grouped[] = [
+                            'id' => $firstRental->id,
+                            'rental_ids' => $rentalIds, // ✅ Array of rental IDs yang di-group
+                            'no_rental' => $firstRental->no_rental,
+                            'kendaraan_id' => $firstRental->kendaraan_id,
+                            'tipe_rental' => $firstRental->tipe_rental,
+                            'member_name' => $firstRental->member->nama_pelanggan ?? '',
+                            'tanggal_mulai' => $firstRental->tanggal_mulai ? \Carbon\Carbon::parse($firstRental->tanggal_mulai)->format('d M Y') : '',
+                            'tanggal_selesai' => $firstRental->tanggal_selesai ? \Carbon\Carbon::parse($firstRental->tanggal_selesai)->format('d M Y') : '',
+                            'durasi_hari' => $firstRental->durasi_hari ?? 0,
+                            'durasi_bulan' => $firstRental->durasi_bulan ?? 0,
+                            'durasi_tahun' => $firstRental->durasi_tahun ?? 0,
+                            'biaya_dasar' => $firstRental->biaya_dasar,
+                            'biaya_perkendaraan' => $firstRental->biaya_perkendaraan ?? 0,
+                            'total_biaya' => $firstRental->total_biaya,
+                            'qty' => $qty, // ✅ Jumlah unit dengan merk sama
+                            'is_grouped' => true, // ✅ Flag untuk frontend
+                            'display_name' => $merk . ' (' . $qty . ' unit)', // ✅ Display name
+                        ];
+                        
+                        \Log::info('GROUPED ITEM CREATED', [
+                            'qty' => $qty,
+                            'rental_ids' => $rentalIds,
+                            'display_name' => $merk . ' (' . $qty . ' unit)'
+                        ]);
+                        
+                        // Mark semua rental ini sebagai sudah diproses
+                        $processed = array_merge($processed, $rentalIds);
+                        
+                    } else {
+                        // Kendaraan dengan nopol (tidak di-group)
+                        $grouped[] = [
+                            'id' => $rental->id,
+                            'rental_ids' => [$rental->id], // ✅ Single rental
+                            'no_rental' => $rental->no_rental,
+                            'kendaraan_id' => $rental->kendaraan_id,
+                            'tipe_rental' => $rental->tipe_rental,
+                            'member_name' => $rental->member->nama_pelanggan ?? '',
+                            'tanggal_mulai' => $rental->tanggal_mulai ? \Carbon\Carbon::parse($rental->tanggal_mulai)->format('d M Y') : '',
+                            'tanggal_selesai' => $rental->tanggal_selesai ? \Carbon\Carbon::parse($rental->tanggal_selesai)->format('d M Y') : '',
+                            'durasi_hari' => $rental->durasi_hari ?? 0,
+                            'durasi_bulan' => $rental->durasi_bulan ?? 0,
+                            'durasi_tahun' => $rental->durasi_tahun ?? 0,
+                            'biaya_dasar' => $rental->biaya_dasar,
+                            'biaya_perkendaraan' => $rental->biaya_perkendaraan ?? 0,
+                            'total_biaya' => $rental->total_biaya,
+                            'qty' => 1, // ✅ Single unit
+                            'is_grouped' => false,
+                            'display_name' => ($kendaraan->merk ?? '') . ' - ' . ($nopol ?? 'No Plat'),
+                        ];
+                        
+                        $processed[] = $rental->id;
+                    }
+                }
+                
+                return $grouped;
             });
+
+        \Log::info('FINAL RESPONSE', [
+            'total_groups' => $rentals->count(),
+        ]);
 
         return response()->json([
             'success' => true,

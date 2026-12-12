@@ -27,8 +27,12 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('laporan_bookings', function (Blueprint $table) {
-            $table->dropForeign(['kendaraan_id']);
-            $table->dropColumn('kendaraan_id');
+            // Cek apakah kolom ada sebelum drop foreign key
+            if (Schema::hasColumn('laporan_bookings', 'kendaraan_id')) {
+                // Drop foreign key dengan nama yang benar
+                $table->dropForeign(['kendaraan_id']);
+                $table->dropColumn('kendaraan_id');
+            }
         });
     }
 };
