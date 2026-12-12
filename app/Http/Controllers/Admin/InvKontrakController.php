@@ -438,6 +438,26 @@ class InvKontrakController extends Controller
             }
             $kontrak->update($updateData);
             
+            // ✅ AUTO-UPDATE serahterima_kontrak yang punya no_rental sama
+            if ($kontrak->no_rental) {
+                // Cari rental berdasarkan no_rental
+                $rentals = \App\Models\Rental::where('no_rental', $kontrak->no_rental)->pluck('id');
+                
+                if ($rentals->isNotEmpty()) {
+                    // Update semua serahterima_kontrak yang terkait dengan rental tersebut
+                    \App\Models\SerahterimaKontrak::whereIn('id_rental', $rentals)
+                        ->whereNull('idkontrak') // Hanya yang belum punya kontrak
+                        ->update(['idkontrak' => $kontrak->id]);
+                    
+                    \Log::info('Auto-linked SerahterimaKontrak', [
+                        'kontrak_id' => $kontrak->id,
+                        'no_kontrak' => $kontrak->no_kontrak,
+                        'no_rental' => $kontrak->no_rental,
+                        'rental_ids' => $rentals->toArray(),
+                    ]);
+                }
+            }
+            
             // Log untuk tracking
             \Log::info('Kontrak Approved', [
                 'kontrak_id' => $kontrak->id,

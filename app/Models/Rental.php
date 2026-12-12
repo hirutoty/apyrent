@@ -126,7 +126,7 @@ class Rental extends Model
 
     public function member()
     {
-        return $this->belongsTo(Pelanggan::class);
+        return $this->belongsTo(Pelanggan::class, 'member_id');
     }
 
     public function biayaTambahans()

@@ -943,16 +943,24 @@ Route::middleware(['auth', 'check.status'])->prefix('admin')->group(function () 
   // Booking routes
   Route::post('serahterima/booking', [App\Http\Controllers\Admin\SerahterimaController::class, 'storeBooking'])
     ->name('serahterima.booking.store');
+  Route::post('serahterima/booking/multiple', [App\Http\Controllers\Admin\SerahterimaController::class, 'storeMultipleBooking'])
+    ->name('serahterima.booking.store.multiple');
   Route::put('serahterima/booking/{id}', [App\Http\Controllers\Admin\SerahterimaController::class, 'updateBooking'])
     ->name('serahterima.booking.update');
+  Route::put('serahterima/booking/{id}/update-masuk', [App\Http\Controllers\Admin\SerahterimaController::class, 'updateMasukBooking'])
+    ->name('serahterima.booking.update.masuk');
   Route::delete('serahterima/booking/{id}', [App\Http\Controllers\Admin\SerahterimaController::class, 'destroyBooking'])
     ->name('serahterima.booking.destroy');
   
   // Kontrak routes
   Route::post('serahterima/kontrak', [App\Http\Controllers\Admin\SerahterimaController::class, 'storeKontrak'])
     ->name('serahterima.kontrak.store');
+  Route::post('serahterima/kontrak/multiple', [App\Http\Controllers\Admin\SerahterimaController::class, 'storeMultipleKontrak'])
+    ->name('serahterima.kontrak.store.multiple');
   Route::put('serahterima/kontrak/{id}', [App\Http\Controllers\Admin\SerahterimaController::class, 'updateKontrak'])
     ->name('serahterima.kontrak.update');
+  Route::put('serahterima/kontrak/{id}/update-masuk', [App\Http\Controllers\Admin\SerahterimaController::class, 'updateMasukKontrak'])
+    ->name('serahterima.kontrak.update.masuk');
   Route::delete('serahterima/kontrak/{id}', [App\Http\Controllers\Admin\SerahterimaController::class, 'destroyKontrak'])
     ->name('serahterima.kontrak.destroy');
 

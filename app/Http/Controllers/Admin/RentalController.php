@@ -205,6 +205,7 @@ class RentalController extends Controller
             'members'          => Pelanggan::all(),
             'pelangganJson'    => Pelanggan::select('id', 'nama_pelanggan', 'kontak_pelanggan', 'email_pelanggan', 'jenis_pelanggan', 'alamat')->get(),
             'kendaraans'       => Kendaraan::all(),
+            'jenis'            => \App\Models\Jenis::all(), // ✅ NEW: Data jenis untuk dropdown manual input
             'sopirs'           => \App\Models\Sopir::where('status_aktif', 'free')->select('id', 'nama', 'no_telepon', 'alamat', 'nama_bank', 'no_rekening')->get(),
             'bookedDates'      => $bookedDates,
             'setting'          => $setting,
@@ -243,9 +244,19 @@ class RentalController extends Controller
             'alamat_pelanggan'    => 'nullable|string',
             'jenis_pelanggan'     => 'required|in:perorangan,perusahaan',
             
-            // Validation
-            'kendaraan_id'        => 'required|array|min:1',
-            'kendaraan_id.*'      => 'required|exists:kendaraan,id|distinct',
+            // ✅ NEW: Manual Kendaraan Input
+            'is_manual_kendaraan'   => 'nullable|array',
+            'is_manual_kendaraan.*' => 'nullable|in:0,1',
+            'manual_merk'           => 'nullable|array',
+            'manual_merk.*'         => 'required_if:is_manual_kendaraan.*,1|string|max:255',
+            'manual_jenis_id'       => 'nullable|array',
+            'manual_jenis_id.*'     => 'required_if:is_manual_kendaraan.*,1|exists:jenis,id',
+            'manual_tahun'          => 'nullable|array',
+            'manual_tahun.*'        => 'required_if:is_manual_kendaraan.*,1|integer|min:1901|max:2155',
+            
+            // ✅ FIX: kendaraan_id sekarang nullable (bisa kosong untuk manual mode)
+            'kendaraan_id'        => 'nullable|array',
+            'kendaraan_id.*'      => 'nullable|distinct',
             'tanggal_mulai'       => 'required|array|min:1',
             'tanggal_mulai.*'     => 'required|date',
             'tanggal_selesai'     => 'required|array|min:1',
@@ -313,9 +324,7 @@ class RentalController extends Controller
             'alamat_penjemputan'  => 'nullable|array',
             'alamat_penjemputan.*' => 'nullable|string',
         ], [
-            'kendaraan_id.required'      => 'Minimal 1 kendaraan harus dipilih',
-            'kendaraan_id.*.required'    => 'Kendaraan wajib dipilih',
-            'kendaraan_id.*.exists'      => 'Kendaraan tidak ditemukan',
+            // ✅ REMOVED: 'kendaraan_id.required' message (tidak lagi wajib karena ada manual mode)
             'kendaraan_id.*.distinct'    => 'Tidak boleh memilih kendaraan yang sama',
             'tanggal_mulai.*.required'   => 'Tanggal mulai wajib diisi',
             'tanggal_selesai.*.required' => 'Tanggal selesai wajib diisi',
@@ -331,6 +340,24 @@ class RentalController extends Controller
             'pph_persen_global.numeric'  => 'PPH harus berupa angka',
             'pph_persen_global.max'      => 'PPH maksimal 100%',
         ]);
+
+        // ✅ NEW: Custom validation - minimal ada 1 kendaraan (existing atau manual)
+        $totalKendaraan = count($request->kendaraan_id ?? []);
+        $hasAtLeastOne = false;
+        
+        foreach (range(0, $totalKendaraan - 1) as $index) {
+            $isManual = isset($request->is_manual_kendaraan[$index]) && $request->is_manual_kendaraan[$index] == '1';
+            $hasExisting = isset($request->kendaraan_id[$index]) && !empty($request->kendaraan_id[$index]);
+            
+            if ($isManual || $hasExisting) {
+                $hasAtLeastOne = true;
+                break;
+            }
+        }
+        
+        if (!$hasAtLeastOne) {
+            return back()->withErrors(['kendaraan_id' => 'Minimal harus ada 1 kendaraan (pilih dari dropdown atau input manual)'])->withInput();
+        }
 
         // Validasi manual REMOVED - sudah ditangani Laravel validation
 
@@ -393,14 +420,53 @@ class RentalController extends Controller
             $pphPctGlobal = isset($request->pph_persen_global) ? (float) $request->pph_persen_global : 0;
 
             // PASS 1: Loop pertama untuk hitung subtotal dan simpan data sementara
-            foreach ($request->kendaraan_id as $index => $kendaraanId) {
+            $totalItems = count($request->tanggal_mulai ?? []); // ✅ FIX: Loop berdasarkan tanggal_mulai, bukan kendaraan_id
+            
+            for ($index = 0; $index < $totalItems; $index++) {
+                // ✅ NEW: Cek apakah mode manual untuk item ini
+                $isManualMode = isset($request->is_manual_kendaraan[$index]) && $request->is_manual_kendaraan[$index] == '1';
+                
+                // ✅ NEW: Jika manual mode, create kendaraan baru dulu
+                if ($isManualMode) {
+                    $kendaraan = Kendaraan::create([
+                        'user_id' => auth()->id() ?? 1,
+                        'jenis_id' => $request->manual_jenis_id[$index],
+                        'merk' => $request->manual_merk[$index],
+                        'tahun_perakitan' => $request->manual_tahun[$index] ?? null,
+                        'tahun_pembuatan' => $request->manual_tahun[$index] ?? null, // ✅ Set sama untuk kedua field
+                        'nopol' => null, // ✅ NULL - bisa diisi manual nanti di master kendaraan
+                        'nama_pemilik' => auth()->user()->name ?? 'System', // Auto-fill from auth
+                        'harga_sewa_per_hari' => 0, // Default, bisa diubah nanti
+                        'harga_sewa_per_jam' => 0, // Default, bisa diubah nanti
+                        'status_kendaraan' => 'tersedia',
+                    ]);
+                    
+                    // Update kendaraanId untuk proses selanjutnya
+                    $kendaraanId = $kendaraan->id;
+                    
+                    \Log::info('✅ Manual Kendaraan Created', [
+                        'kendaraan_id' => $kendaraan->id,
+                        'merk' => $kendaraan->merk,
+                        'jenis_id' => $kendaraan->jenis_id,
+                        'tahun' => $kendaraan->tahun_perakitan,
+                        'nopol' => $kendaraan->nopol,
+                    ]);
+                } else {
+                    // Existing mode: ambil dari request
+                    $kendaraanId = $request->kendaraan_id[$index] ?? null;
+                    
+                    if (!$kendaraanId) {
+                        throw new \Exception('Kendaraan tidak valid pada item #' . ($index + 1));
+                    }
+                    
+                    // Fetch kendaraan data first (existing mode)
+                    $kendaraan = Kendaraan::findOrFail($kendaraanId);
+                }
+                
                 $tanggalMulai = \Carbon\Carbon::parse($request->tanggal_mulai[$index]);
                 $tanggalSelesai = \Carbon\Carbon::parse($request->tanggal_selesai[$index]);
                 $tipeRental = $request->tipe_rental[$index];
                 $durasi = (int) $request->durasi[$index];
-
-                // Fetch kendaraan data first
-                $kendaraan = Kendaraan::findOrFail($kendaraanId);
 
                 // Validasi: Cek bentrok tanggal
                 $bentrok = Rental::where('kendaraan_id', $kendaraanId)
@@ -1329,6 +1395,68 @@ class RentalController extends Controller
             // ❌ REMOVED: Jangan auto-set status_sopir jadi lunas, harus edit manual
 
             $rental->save();
+
+            // ✅ PENTING: Recalculate Booking setelah biaya sopir diupdate
+            $booking = Booking::where('no_rental', $rental->no_rental)->first();
+            if ($booking) {
+                // Ambil semua rentals dalam booking yang sama untuk recalculate
+                $allRentals = Rental::where('no_rental', $rental->no_rental)
+                    ->where('status', '!=', 'batal')
+                    ->get();
+                
+                // 1. Biaya Kendaraan = sum biaya_dasar
+                $booking->biaya_kendaraan = $allRentals->sum('biaya_dasar');
+                
+                // 2. Biaya Driver = sum total_biaya_sopir
+                $booking->biaya_driver = $allRentals->sum(function($r) {
+                    $biayaSopir = 0;
+                    if ($r->status_kunci === 'dengan_sopir' && $r->total_biaya_sopir) {
+                        if ($r->status_pembookingan === 'include') {
+                            $biayaSopir = $r->total_biaya_sopir ?? 0;
+                        } else {
+                            // EXCLUDE: Hanya zona masuk ke total
+                            $biayaSopir = ($r->harga_zona ?? 0);
+                        }
+                    }
+                    return $biayaSopir;
+                });
+                
+                // 3. Ambil PPN dan PPH dari rental pertama
+                $firstRental = $allRentals->first();
+                $booking->ppn_persen = floatval($firstRental->ppn ?? 0);
+                $booking->pph_persen = floatval($firstRental->pph ?? 0);
+                
+                // 4. Hitung Subtotal sebelum pajak
+                $booking->subtotal = $booking->biaya_kendaraan + $booking->biaya_driver;
+                
+                // 5. Hitung PPN dan PPH nominal
+                $booking->ppn_nominal = round($booking->subtotal * $booking->ppn_persen / 100);
+                $afterPpn = $booking->subtotal + $booking->ppn_nominal;
+                $booking->pph_nominal = round($afterPpn * $booking->pph_persen / 100);
+                
+                // 6. Total Biaya Akhir
+                $booking->total_biaya = $afterPpn - $booking->pph_nominal;
+                
+                // 7. Hitung Sisa Tagihan
+                $dpBooking = $booking->nominal_dp ?? 0;
+                $dpRentals = $allRentals->sum('nominal_dp');
+                $totalDp = $dpBooking > 0 ? $dpBooking : $dpRentals;
+                
+                $pelunasanBooking = $booking->nominal_pelunasan ?? 0;
+                $pelunasanRentals = $allRentals->sum('nominal_pelunasan');
+                $totalPelunasan = $pelunasanBooking > 0 ? $pelunasanBooking : $pelunasanRentals;
+                
+                $booking->sisa_tagihan = max(0, $booking->total_biaya - $totalDp - $totalPelunasan);
+                
+                $booking->save();
+                
+                \Log::info('✅ Booking Recalculated after Biaya Sopir Update', [
+                    'booking_id' => $booking->id,
+                    'biaya_driver' => $booking->biaya_driver,
+                    'subtotal' => $booking->subtotal,
+                    'total_biaya' => $booking->total_biaya,
+                ]);
+            }
 
             DB::commit();
             
