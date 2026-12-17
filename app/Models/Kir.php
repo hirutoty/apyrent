@@ -12,6 +12,7 @@ class Kir extends Model
     protected $table = 'kir';
 
     protected $fillable = [
+        'purchase_order_id',
         'kendaraan_id',
         'no_ktp',
         'nama_ktp',
@@ -27,8 +28,8 @@ class Kir extends Model
         'pembayaran_id',
         'persetujuan',
         'status',
-        'status_aktif',        // ← Tambah: untuk tracking aktif/nonaktif/expired
-        'tanggal_approval',    // ← Tambah: tanggal saat pembayaran disetujui
+        'status_aktif',
+        'tanggal_approval',
         'nama_bank',
         'no_rekening',
         'nama_rekening',
@@ -56,3 +57,13 @@ class Kir extends Model
     }
 
 }
+
+    public function purchaseOrder()
+    {
+        return $this->belongsTo(\App\Models\PurchaseOrder::class, 'purchase_order_id');
+    }
+
+    public function pembayaran()
+    {
+        return $this->belongsTo(\App\Models\Pembayaran::class, 'pembayaran_id');
+    }

@@ -81,6 +81,12 @@ class KirController extends Controller
             });
         }
 
+        // Filter persetujuan
+        if ($request->filled('persetujuan')) {
+            $query->where('persetujuan', $request->persetujuan);
+        }
+        }
+
         // Filter status_aktif (aktif / nonaktif / expired)
         if ($request->filled('status_aktif') && in_array($request->status_aktif, ['aktif', 'nonaktif', 'expired'])) {
             $query->where('status_aktif', $request->status_aktif);
@@ -315,47 +321,46 @@ class KirController extends Controller
             // NEW FLOW: Kirim ke Purchase Order (bukan langsung Pembayaran)
             // ===========================================================================
 
-            // Step 1: Simpan record KIR dengan persetujuan=Pending
+            // Step 1: Intercept & prepare data
+            $interceptedData = $interceptor->intercept($request, 'kir');
+
+            // Step 2: Create Purchase Order - SPLIT (single item jadi 1 PO)
+            $purchaseOrders = $interceptor->saveToPurchaseOrderSplit($interceptedData, 'kir');
+            $po = $purchaseOrders[0]; // KIR always single item, so only 1 PO
+
+            // Step 3: Create KIR record IMMEDIATELY with status "Menunggu Approve PO"
             $kir = Kir::create([
-                'pembayaran_id' => null,
-                'kendaraan_id'  => $request->kendaraan_id,
-                'no_ktp'        => $request->no_ktp,
-                'nama_ktp'      => $request->nama_ktp,
-                'lokasi_uji'    => $request->lokasi_uji,
-                'penguji'       => $request->penguji,
-                'status_uji'    => $request->status_uji,
-                'no_uji'        => $request->no_uji,
-                'masa_berlaku'  => $request->masa_berlaku,
-                'biaya'         => $request->biaya,
-                'tanggal_bayar' => $request->tanggal_bayar,
-                'tanggal_buat'  => $request->tanggal_bayar ?? now()->toDateString(),
-                'status'        => 'tidak_aktif',      // status untuk jenis uji tetap ada
-                'status_aktif'  => 'tidak_aktif',      // ← status aktif: belum aktif sampai pembayaran disetujui
-                'persetujuan'   => 'Pending',
-                'tanggal_approval' => null,            // ← tanggal approval: diisi saat pembayaran disetujui
-                'nama_rekening' => $request->nama_rekening,
-                'nama_bank'     => $request->nama_bank,
-                'no_rekening'   => $request->no_rekening,
+                'purchase_order_id' => $po->id,
+                'pembayaran_id'     => null,
+                'kendaraan_id'      => $request->kendaraan_id,
+                'no_ktp'            => $request->no_ktp,
+                'nama_ktp'          => $request->nama_ktp,
+                'lokasi_uji'        => $request->lokasi_uji,
+                'penguji'           => $request->penguji,
+                'status_uji'        => $request->status_uji,
+                'no_uji'            => $request->no_uji,
+                'masa_berlaku'      => $request->masa_berlaku,
+                'biaya'             => $request->biaya,
+                'tanggal_bayar'     => null, // Will be filled after payment approved
+                'tanggal_buat'      => now()->toDateString(),
+                'status'            => 'tidak_aktif',
+                'status_aktif'      => 'tidak_aktif',      // Will be aktif after payment approved
+                'persetujuan'       => 'Menunggu Approve PO', // NEW STATUS
+                'tanggal_approval'  => null,
+                'nama_rekening'     => $request->nama_rekening,
+                'nama_bank'         => $request->nama_bank,
+                'no_rekening'       => $request->no_rekening,
             ]);
 
-            // Step 2: Simpan attachment langsung ke DB
+            // Step 4: Save attachments to DB
             if ($request->hasFile('bukti_attachment')) {
                 $this->simpanAttachments($request->file('bukti_attachment'), $kir->id);
             }
 
-            // Step 3: Intercept & buat Purchase Order
-            $interceptedData = $interceptor->intercept($request, 'kir');
-
-            // Sematkan existing_record_id agar PO approval bisa update record yang sudah ada
-            $interceptedData['source_data']['existing_record_id'] = $kir->id;
-
-            $po = $interceptor->saveToPurchaseOrder($interceptedData, 'kir');
-
-            // Step 4: Update source_data PO — sertakan existing_record_id dan lampiran dari DB
+            // Step 5: Inject attachments to PO source_data for display
             $sourceData = $po->source_data;
-            $sourceData['existing_record_id'] = $kir->id;
-
-            // Inject lampiran ke temp_files agar tampil di PO detail tanpa harus fallback ke DB
+            $sourceData['existing_record_id'] = $kir->id; // Keep for backward compat
+            
             $dbAttachments = \App\Models\Attachment::where('relation_type', 'kir')
                 ->where('relation_id', $kir->id)
                 ->get();
@@ -368,12 +373,17 @@ class KirController extends Controller
                     'extension'     => $att->file_type,
                 ])->toArray();
             }
-
-            $po->update(['source_data' => $sourceData]);
+            
+            // Step 6: Update PO with linked_record reference (bi-directional)
+            $po->update([
+                'source_data'        => $sourceData,
+                'linked_record_id'   => $kir->id,
+                'linked_record_type' => 'kir',
+            ]);
 
             return redirect()
                 ->route('kir.index')
-                ->with('success', 'Data KIR berhasil dikirim. Menunggu approval dari Superadmin.');
+                ->with('success', 'Data KIR berhasil dibuat. Status: Menunggu Approve PO dari Superadmin.');
 
         } catch (\Exception $e) {
             \Log::error('Error store KIR: ' . $e->getMessage());

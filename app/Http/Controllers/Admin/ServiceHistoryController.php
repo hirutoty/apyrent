@@ -497,16 +497,89 @@ class ServiceHistoryController extends Controller
                 // Step 1: Intercept data dari form
                 $interceptedData = $interceptor->intercept($request, 'service_part');
                 
-                // Step 2: Save ke Purchase Order
-                $po = $interceptor->saveToPurchaseOrder($interceptedData, 'service_part');
+                // Step 2: Save ke Purchase Order - SPLIT per item (1 part = 1 PO)
+                $purchaseOrders = $interceptor->saveToPurchaseOrderSplit($interceptedData, 'service_part');
                 
-                // Step 3: Upload temporary files
-                $uploadedFiles = $interceptor->uploadTemporaryFiles($request, $po->id, 'purchase_order');
+                // Step 3: Upload temporary files ke first PO storage
+                $firstPO = $purchaseOrders[0];
+                $uploadedFiles = $interceptor->uploadTemporaryFiles($request, $firstPO->id, 'purchase_order');
                 
-                // Step 4: Update source_data dengan file info
-                $sourceData = $po->source_data;
-                $sourceData['temp_files'] = $uploadedFiles;
-                $po->update(['source_data' => $sourceData]);
+                // Step 4: Create ServicePart records IMMEDIATELY with status "Menunggu Approve PO"
+                $createdParts = [];
+                
+                foreach ($purchaseOrders as $index => $po) {
+                    // Update source_data dengan file info
+                    $sourceData = $po->source_data;
+                    $sourceData['temp_files'] = $uploadedFiles;
+                    
+                    // Extract single part from source_data
+                    $partData = $sourceData['parts'][0] ?? null;
+                    
+                    if (!$partData) {
+                        throw new \Exception("Part data tidak ditemukan di PO {$po->po_id}");
+                    }
+                    
+                    // Determine status_pengeluaran based on limit rules
+                    $statusPengeluaran = 'stabil'; // default
+                    if (!empty($partData['category_id'])) {
+                        $limitRule = \App\Models\ServiceCategoryLimit::where('kendaraan_id', $request->kendaraan_id)
+                            ->where('category_id', $partData['category_id'])
+                            ->first();
+                        
+                        if ($limitRule && $limitRule->limit_price) {
+                            $kumulatifData = $this->getKumulatifBiayaKategori(
+                                $request->kendaraan_id,
+                                $partData['category_id'],
+                                $limitRule->limit_nilai ?? 1,
+                                $limitRule->limit_satuan ?? 'bulan',
+                                $limitRule->limit_price,
+                                $partData['tgl_pasang'] ?? now()->toDateString(),
+                                $limitRule->reset_at?->toDateString()
+                            );
+                            
+                            if ($kumulatifData) {
+                                $totalDenganItemBaru = $kumulatifData['total_dalam_periode'] + (int)($partData['biaya'] ?? 0);
+                                $statusPengeluaran = ($totalDenganItemBaru > $limitRule->limit_price) ? 'overservice' : 'stabil';
+                            }
+                        }
+                    }
+                    
+                    // Create ServicePart record immediately
+                    $servicePart = \App\Models\ServicePart::create([
+                        'purchase_order_id'   => $po->id,
+                        'kendaraan_id'        => $request->kendaraan_id,
+                        'nama_part'           => $partData['nama_part'],
+                        'category_id'         => $partData['category_id'] ?? null,
+                        'part_number'         => $partData['part_number'] ?? null,
+                        'serial_number'       => $partData['serial_number'] ?? null,
+                        'posisi'              => $partData['posisi'] ?? null,
+                        'tgl_pasang'          => $partData['tgl_pasang'] ?? now()->toDateString(),
+                        'kilometer_pasang'    => $partData['kilometer_pasang'] ?? $request->kilometer,
+                        'kondisi'             => $partData['kondisi'] ?? 'Perlu Ganti',
+                        'status'              => 'tidak_aktif', // Will be Terpasang after payment approved
+                        'interval_nilai'      => $partData['interval_nilai'] ?? 1,
+                        'interval_satuan'     => $partData['interval_satuan'] ?? 'bulan',
+                        'biaya'               => $partData['biaya'] ?? 0,
+                        'keterangan_limit'    => $partData['keterangan_limit'] ?? null,
+                        'supplier_id'         => $partData['supplier_id'] ?? $request->supplier_id ?? null,
+                        'persetujuan'         => 'Menunggu Approve PO', // NEW STATUS
+                        'status_pengeluaran'  => $statusPengeluaran,
+                        'nama_rekening'       => $partData['nama_rekening'] ?? null,
+                        'nama_bank'           => $partData['nama_bank'] ?? null,
+                        'no_rekening'         => $partData['no_rekening'] ?? null,
+                        'replace_part_id'     => $partData['replace_part_id'] ?? null,
+                    ]);
+                    
+                    $createdParts[] = $servicePart;
+                    
+                    // Update PO with linked_record reference (bi-directional)
+                    $sourceData['linked_service_part_id'] = $servicePart->id; // Keep in source_data for backward compat
+                    $po->update([
+                        'source_data'        => $sourceData,
+                        'linked_record_id'   => $servicePart->id,
+                        'linked_record_type' => 'service_part',
+                    ]);
+                }
 
                 // Step 5: Update kilometer_sekarang kendaraan jika kilometer baru lebih besar
                 $kendaraanForKm = \App\Models\Kendaraan::find($request->kendaraan_id);
@@ -516,9 +589,13 @@ class ServiceHistoryController extends Controller
                     ]);
                 }
 
+                $partCount = count($createdParts);
+                $poCount = count($purchaseOrders);
+                
                 return redirect()
                     ->route('service-history.index')
-                    ->with('success', 'Pengajuan service part berhasil dikirim. Menunggu approval dari Superadmin.');
+                    ->with('success', "Berhasil membuat {$partCount} Service Part dan {$poCount} Purchase Order. Status: Menunggu Approve PO dari Superadmin.");
+
                     
             } catch (\Exception $e) {
                 \Log::error('Error intercepting service part submission: ' . $e->getMessage());

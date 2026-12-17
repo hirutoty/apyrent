@@ -451,17 +451,7 @@
                                                         </td>
                                                         {{-- Persetujuan --}}
                                                         <td class="px-3 py-2">
-                                                            @if ($part->persetujuan === 'Disetujui')
-                                                                <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200"><i class="fa fa-check text-[9px]"></i> Disetujui</span>
-                                                            @elseif ($part->persetujuan === 'Diajukan ke Pembayaran')
-                                                                <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200"><i class="fa fa-paper-plane text-[9px]"></i> Diajukan ke Pembayaran</span>
-                                                            @elseif ($part->persetujuan === 'Ditolak Pembayaran')
-                                                                <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs font-semibold bg-orange-50 text-orange-700 border border-orange-200"><i class="fa fa-ban text-[9px]"></i> Ditolak Pembayaran</span>
-                                                            @elseif ($part->persetujuan === 'Ditolak')
-                                                                <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs font-semibold bg-red-50 text-red-700 border border-red-200"><i class="fa fa-times text-[9px]"></i> Ditolak</span>
-                                                            @else
-                                                                <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs font-semibold bg-yellow-50 text-yellow-700 border border-yellow-200"><i class="fa fa-clock text-[9px]"></i> Pending</span>
-                                                            @endif
+                                                            <x-status-badge :status="$part->persetujuan ?? 'Pending'" size="sm" />
                                                         </td>
                                                         {{-- Tanggal Approval --}}
                                                         <td class="px-3 py-2">

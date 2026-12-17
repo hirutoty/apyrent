@@ -63,3 +63,13 @@ class ServiceIncident extends Model
         return $this->belongsTo(\App\Models\PurchaseOrder::class, 'purchase_order_id');
     }
 }
+
+    public function purchaseOrder()
+    {
+        return $this->belongsTo(\App\Models\PurchaseOrder::class, 'purchase_order_id');
+    }
+
+    public function pembayaran()
+    {
+        return $this->belongsTo(\App\Models\Pembayaran::class, 'pembayaran_id');
+    }

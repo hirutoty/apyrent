@@ -19,14 +19,179 @@ class PurchaseOrderApprovalService
     }
 
     /**
-     * Approve dengan subset items (partial approval per-item)
-     * Digunakan saat admin memilih item mana yang disetujui vs ditolak
-     *
-     * @param PurchaseOrder $po        PO yang sudah di-update status-nya
-     * @param array $approvedSourceData source_data yang hanya berisi gps_items/parts yang approved
-     * @param array $perItemBukti       ['idx' => 'path/to/bukti'] mapping index item ke path file
+     * Approve PO (NEW SIMPLIFIED VERSION for split-item system)
+     * Since 1 PO = 1 item, no more partial approval needed
+     * 
+     * @param PurchaseOrder $po
      * @param string|null $catatan
      * @return Pembayaran
+     */
+    public function approveSimple(PurchaseOrder $po, ?string $catatan = null): Pembayaran
+    {
+        DB::beginTransaction();
+        
+        try {
+            $sourceType = $po->source_type;
+            $sourceData = $po->source_data ?? [];
+            
+            // Update PO status
+            $po->update([
+                'status' => 'Disetujui',
+                'disetujui_oleh' => Auth::id(),
+                'tanggal_persetujuan' => now(),
+                'catatan_approval' => $catatan,
+            ]);
+            
+            // Update linked record status: Menunggu Approve PO → Menunggu Approve Pembayaran
+            if ($po->linked_record_id && $po->linked_record_type) {
+                $this->updateLinkedRecordStatus($po, 'Menunggu Approve Pembayaran');
+            }
+            
+            // Generate no_pr
+            $noPR = $this->generateNoPRFromSourceType($sourceType);
+            
+            // Build alasan permintaan
+            $alasanPermintaan = $this->buildAlasanPermintaan($sourceType, $sourceData, $po);
+            
+            // Extract pemohon & departemen
+            $pemohon = $sourceData['pemohon'] ?? Auth::user()->name ?? Auth::user()->email ?? 'N/A';
+            $departemen = $sourceData['departemen'] ?? Auth::user()->departemen ?? '-';
+            
+            // Calculate nominal (single item)
+            $nominal = $this->calculateNominal($sourceType, $sourceData);
+            
+            // Extract bank info
+            list($namaBank, $noRekening, $namaPemilik) = $this->extractBankInfo($sourceType, $sourceData);
+            
+            // Create Pembayaran
+            $pembayaran = Pembayaran::create([
+                'no_pr' => $noPR,
+                'tanggal' => now(),
+                'departemen' => $departemen,
+                'tipe_pembayaran' => 'service',
+                'pemohon' => $pemohon,
+                'alasan_permintaan' => $alasanPermintaan,
+                'nominal' => $nominal,
+                'nominal_original' => $nominal, // Same as nominal since single item
+                'nama_bank' => $namaBank,
+                'no_rekening' => $noRekening,
+                'nama_rekening' => $namaPemilik,
+                'status' => 'Diajukan', // Need approval at Pembayaran level
+                'terakhir_diajukan' => now(),
+                'source_type' => $sourceType,
+                'source_data' => $sourceData,
+                'target_id' => null,
+                'linked_record_id' => $po->linked_record_id,
+                'linked_record_type' => $po->linked_record_type,
+                'can_edit' => false,
+            ]);
+            
+            // Link PO to Pembayaran
+            $po->update(['pembayaran_id' => $pembayaran->id]);
+            
+            // Update linked record with pembayaran_id
+            if ($po->linked_record_id && $po->linked_record_type) {
+                $this->updateLinkedRecordPembayaranId($po, $pembayaran->id);
+            }
+            
+            DB::commit();
+            
+            return $pembayaran;
+            
+        } catch (\Exception $e) {
+            DB::rollBack();
+            throw $e;
+        }
+    }
+    
+    /**
+     * Update linked record status
+     */
+    protected function updateLinkedRecordStatus(PurchaseOrder $po, string $newStatus): void
+    {
+        $modelMap = [
+            'gps_kendaraan' => \App\Models\GpsKendaraan::class,
+            'pajak_kendaraan' => \App\Models\PajakKendaraan::class,
+            'asuransi_kendaraan' => \App\Models\AsuransiKendaraan::class,
+            'kir' => \App\Models\Kir::class,
+            'stnk' => \App\Models\Stnk::class,
+            'service_part' => \App\Models\ServicePart::class,
+            'service_asuransi' => \App\Models\ServiceAsuransi::class,
+            'service_incident' => \App\Models\ServiceIncident::class,
+        ];
+        
+        $modelClass = $modelMap[$po->linked_record_type] ?? null;
+        
+        if ($modelClass && class_exists($modelClass)) {
+            $modelClass::where('id', $po->linked_record_id)
+                ->update(['persetujuan' => $newStatus]);
+        }
+    }
+    
+    /**
+     * Update linked record pembayaran_id
+     */
+    protected function updateLinkedRecordPembayaanId(PurchaseOrder $po, int $pembayaranId): void
+    {
+        $modelMap = [
+            'gps_kendaraan' => \App\Models\GpsKendaraan::class,
+            'pajak_kendaraan' => \App\Models\PajakKendaraan::class,
+            'asuransi_kendaraan' => \App\Models\AsuransiKendaraan::class,
+            'kir' => \App\Models\Kir::class,
+            'service_part' => \App\Models\ServicePart::class,
+            'service_asuransi' => \App\Models\ServiceAsuransi::class,
+            'service_incident' => \App\Models\ServiceIncident::class,
+        ];
+        
+        $modelClass = $modelMap[$po->linked_record_type] ?? null;
+        
+        if ($modelClass && class_exists($modelClass)) {
+            $modelClass::where('id', $po->linked_record_id)
+                ->update(['pembayaran_id' => $pembayaranId]);
+        }
+    }
+    
+    /**
+     * Calculate nominal based on source_type
+     */
+    protected function calculateNominal(string $sourceType, array $sourceData): float
+    {
+        return match($sourceType) {
+            'gps', 'gps_perpanjang' => floatval(($sourceData['gps_items'][0] ?? [])['biaya_sewa'] ?? 0),
+            'service_part', 'service_incident' => floatval(($sourceData['parts'][0] ?? [])['biaya'] ?? 0),
+            'service_asuransi' => floatval(($sourceData['kejadians'][0] ?? [])['biaya'] ?? 0),
+            'pajak', 'pajak_perpanjang' => floatval($sourceData['nominal'] ?? 0),
+            'asuransi_kendaraan', 'asuransi_kendaraan_perpanjang' => floatval($sourceData['premi'] ?? $sourceData['biaya'] ?? 0),
+            'kir', 'kir_perpanjang', 'stnk' => floatval($sourceData['biaya'] ?? 0),
+            default => 0,
+        };
+    }
+    
+    /**
+     * Extract bank info from source_data
+     */
+    protected function extractBankInfo(string $sourceType, array $sourceData): array
+    {
+        if (in_array($sourceType, ['service_part', 'service_incident'])) {
+            $firstPart = ($sourceData['parts'][0] ?? null);
+            return [
+                $firstPart['nama_bank'] ?? null,
+                $firstPart['no_rekening'] ?? null,
+                $firstPart['nama_rekening'] ?? $firstPart['nama_pemilik'] ?? null,
+            ];
+        }
+        
+        return [
+            $sourceData['nama_bank'] ?? null,
+            $sourceData['no_rekening'] ?? null,
+            $sourceData['nama_pemilik'] ?? $sourceData['nama_rekening'] ?? null,
+        ];
+    }
+
+    /**
+     * Approve dengan subset items (partial approval per-item)
+     * @deprecated Use approveSimple() for new split-item system
+     * Kept for backward compatibility with old data
      */
     public function approveWithItems(PurchaseOrder $po, array $approvedSourceData, array $perItemBukti = [], ?string $catatan = null, bool $hasRejected = false): Pembayaran
     {
@@ -238,7 +403,10 @@ class PurchaseOrderApprovalService
     }
 
     /**
-     * Approve Purchase Order dan auto-create Pembayaran
+     * Approve Purchase Order dan auto-create Pembayaran (LEGACY - for multi-item POs)
+     * 
+     * @deprecated Use approveSimple() for new split-item system (1 PO = 1 item)
+     * This method is kept for backward compatibility with existing multi-item POs
      *
      * @param PurchaseOrder $po
      * @param array $approvalData ['catatan' => optional notes]
@@ -341,7 +509,10 @@ class PurchaseOrderApprovalService
     }
 
     /**
-     * Resubmit rejected Purchase Order dengan data baru
+     * Resubmit rejected Purchase Order dengan data baru (LEGACY - for multi-item POs)
+     * 
+     * @deprecated Use resubmitSimple() for new split-item system (1 PO = 1 item)
+     * This method is kept for backward compatibility with existing multi-item POs
      *
      * @param PurchaseOrder $po
      * @param array $newData
@@ -1120,3 +1291,110 @@ class PurchaseOrderApprovalService
         // Tipe lain (stnk, dll) tidak punya linked record eksternal — tidak ada aksi
     }
 }
+
+    /**
+     * Reject PO (NEW SIMPLIFIED VERSION for split-item system)
+     * Since 1 PO = 1 item, rejection is simple
+     * 
+     * @param PurchaseOrder $po
+     * @param string $catatan
+     * @return void
+     * @throws \Exception
+     */
+    public function rejectSimple(PurchaseOrder $po, string $catatan): void
+    {
+        if (!$po->isPending()) {
+            throw new \Exception('Hanya PO dengan status Pending yang dapat ditolak.');
+        }
+
+        DB::beginTransaction();
+        
+        try {
+            // Update PO status
+            $po->update([
+                'status' => 'Ditolak',
+                'disetujui_oleh' => Auth::id(),
+                'tanggal_persetujuan' => now(),
+                'catatan_approval' => $catatan,
+                'can_edit' => true, // Allow resubmit
+            ]);
+            
+            // Update linked record status: Menunggu Approve PO → Ditolak
+            if ($po->linked_record_id && $po->linked_record_type) {
+                $this->updateLinkedRecordStatus($po, 'Ditolak');
+            }
+            
+            DB::commit();
+            
+        } catch (\Exception $e) {
+            DB::rollBack();
+            throw $e;
+        }
+    }
+
+    /**
+     * Resubmit PO yang ditolak (NEW SIMPLIFIED VERSION for split-item system)
+     * Since 1 PO = 1 item, resubmit is straightforward - just update the PO data
+     * 
+     * @param PurchaseOrder $po PO yang ditolak
+     * @param array $newData Data baru untuk resubmit
+     * @param Request $request Request object untuk file uploads
+     * @return PurchaseOrder
+     * @throws \Exception
+     */
+    public function resubmitSimple(PurchaseOrder $po, array $newData, Request $request): PurchaseOrder
+    {
+        if (!$po->isRejected()) {
+            throw new \Exception('Hanya Purchase Order yang ditolak yang dapat diajukan ulang.');
+        }
+
+        if (!$po->can_edit) {
+            throw new \Exception('Purchase Order ini tidak dapat diedit.');
+        }
+
+        DB::beginTransaction();
+
+        try {
+            $sourceType = $po->source_type;
+            
+            // Delete old temp files
+            $this->deleteTemporaryFiles($po->id);
+
+            // Upload new temp files
+            $uploadedFiles = $this->interceptor->uploadTemporaryFiles($request, $po->id, 'purchase_order');
+
+            // Extract nominal total dari data baru (single item)
+            $nominal = $this->extractNominalFromData($sourceType, $newData);
+
+            // Extract vendor
+            $vendor = $newData['vendor'] ?? $po->vendor ?? 'Vendor ' . ucfirst(str_replace('_', ' ', $sourceType));
+
+            // Update PO dengan data baru
+            $po->update([
+                'source_data' => array_merge($newData, ['temp_files' => $uploadedFiles]),
+                'vendor' => $vendor,
+                'total_harga' => $nominal,
+                'tanggal_po' => now()->toDateString(),
+                'status' => 'Pending',
+                'disetujui_oleh' => null,
+                'tanggal_persetujuan' => null,
+                'catatan_approval' => null,
+                'can_edit' => false,
+                'terakhir_diajukan' => now(),
+            ]);
+            
+            // Update linked record status back to 'Menunggu Approve PO'
+            if ($po->linked_record_id && $po->linked_record_type) {
+                $this->updateLinkedRecordStatus($po, 'Menunggu Approve PO');
+            }
+
+            DB::commit();
+
+            return $po;
+
+        } catch (\Exception $e) {
+            DB::rollBack();
+            \Log::error('Error resubmitting PO #' . $po->id . ': ' . $e->getMessage());
+            throw $e;
+        }
+    }

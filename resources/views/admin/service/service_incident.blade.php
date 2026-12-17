@@ -293,22 +293,7 @@
                                                         </td>
                                                         {{-- PERSETUJUAN per part --}}
                                                         <td class="px-3 py-2">
-                                                            @php $prstPart = $part->persetujuan ?? null; @endphp
-                                                            @if($prstPart === 'Disetujui')
-                                                                <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-green-100 text-green-700">
-                                                                    <i class="fa fa-check-circle text-[8px]"></i> Disetujui
-                                                                </span>
-                                                            @elseif($prstPart === 'Ditolak')
-                                                                <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-red-100 text-red-700">
-                                                                    <i class="fa fa-times-circle text-[8px]"></i> Ditolak
-                                                                </span>
-                                                            @elseif($prstPart === 'Pending')
-                                                                <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-yellow-100 text-yellow-700">
-                                                                    <i class="fa fa-clock text-[8px]"></i> Pending
-                                                                </span>
-                                                            @else
-                                                                <span class="text-gray-300">—</span>
-                                                            @endif
+                                                            <x-status-badge :status="$part->persetujuan ?? 'Pending'" size="sm" />
                                                         </td>
                                                         {{-- Tanggal Approval --}}
                                                         <td class="px-3 py-2">

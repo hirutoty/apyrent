@@ -132,6 +132,18 @@
                         @endforeach
                     </div>
 
+                    {{-- Filter Persetujuan --}}
+                    <select name="persetujuan"
+                        class="text-xs border border-gray-200 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-400">
+                        <option value="">Semua Persetujuan</option>
+                        <option value="Menunggu Approve PO" {{ request('persetujuan') === 'Menunggu Approve PO' ? 'selected' : '' }}>Menunggu Approve PO</option>
+                        <option value="Diajukan ke Pembayaran" {{ request('persetujuan') === 'Diajukan ke Pembayaran' ? 'selected' : '' }}>Diajukan ke Pembayaran</option>
+                        <option value="Menunggu Approve Pembayaran" {{ request('persetujuan') === 'Menunggu Approve Pembayaran' ? 'selected' : '' }}>Menunggu Approve Pembayaran</option>
+                        <option value="Disetujui" {{ request('persetujuan') === 'Disetujui' ? 'selected' : '' }}>Disetujui</option>
+                        <option value="Ditolak" {{ request('persetujuan') === 'Ditolak' ? 'selected' : '' }}>Ditolak</option>
+                        <option value="Ditolak Pembayaran" {{ request('persetujuan') === 'Ditolak Pembayaran' ? 'selected' : '' }}>Ditolak Pembayaran</option>
+                    </select>
+
                     <button onclick="exportPdf()" type="button"
                         class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-red-500 text-red-500 rounded-lg bg-transparent hover:bg-red-500 hover:text-white transition-colors">
                         <i class="fa fa-download text-xs"></i> Export
@@ -367,27 +379,7 @@
                                     {{ $item->keterangan ?? '-' }}</td>
 
                                 <td class="px-4 py-3.5 text-center">
-                                    @if($item->persetujuan === 'Disetujui')
-                                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-700">
-                                            <i class="fa-solid fa-circle-check text-[10px]"></i> Disetujui
-                                        </span>
-                                    @elseif($item->persetujuan === 'Diajukan ke Pembayaran')
-                                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-100 text-blue-700">
-                                            <i class="fa-solid fa-paper-plane text-[10px]"></i> Diajukan ke Pembayaran
-                                        </span>
-                                    @elseif($item->persetujuan === 'Ditolak')
-                                        <div class="flex flex-col gap-1">
-                                            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-red-100 text-red-700 w-fit mx-auto">
-                                                <i class="fa-solid fa-circle-xmark text-[10px]"></i> Ditolak di Pembayaran
-                                            </span>
-                                        </div>
-                                    @elseif($item->persetujuan === 'Pending')
-                                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-yellow-100 text-yellow-700">
-                                            <i class="fa-solid fa-clock text-[10px]"></i> Pending
-                                        </span>
-                                    @else
-                                        <span class="text-gray-400 text-xs">-</span>
-                                    @endif
+                                    <x-status-badge :status="$item->persetujuan" />
                                 </td>
 
                                 {{-- Tanggal Approval --}}

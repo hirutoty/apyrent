@@ -13,12 +13,12 @@ class PurchaseOrder extends Model
 
     protected $fillable = [
         'po_id',
+        'batch_id',
         'tanggal_po',
         'vendor',
         'pemohon',
         'departemen',
         'terkait_rfq',
-        'total_barang',
         'total_harga',
         'status_po',
         'tanggal_kirim',
@@ -33,6 +33,8 @@ class PurchaseOrder extends Model
         'tanggal_persetujuan',
         'catatan_approval',
         'pembayaran_id',
+        'linked_record_id',
+        'linked_record_type',
         'can_edit',
         'terakhir_diajukan',
     ];
@@ -41,7 +43,6 @@ class PurchaseOrder extends Model
         'tanggal_po'          => 'date',
         'tanggal_kirim'       => 'date',
         'tanggal_terima'      => 'date',
-        'total_barang'        => 'integer',
         'total_harga'         => 'integer',
         'source_data'         => 'array',
         'tanggal_persetujuan' => 'datetime',
@@ -53,24 +54,39 @@ class PurchaseOrder extends Model
     {
         parent::boot();
 
-        // Generate po_id otomatis dengan format: PO-YYYY-XXX (PO-2026-001, PO-2026-002, dst.)
+        // Generate po_id otomatis dengan format: 
+        // - Single PO: PO-YYYY-XXX (PO-2026-001)
+        // - Batch PO: PO-YYYY-XXX-A, PO-YYYY-XXX-B (dengan suffix A/B/C untuk item dalam batch yang sama)
         static::creating(function ($model) {
             if (empty($model->po_id)) {
                 $year = now()->year;
                 $prefix = "PO-{$year}-";
                 
-                // Get last PO for current year
+                // Get base number
                 $last = self::where('po_id', 'like', $prefix . '%')
                     ->orderBy('id', 'desc')
                     ->first();
 
                 $lastNumber = 0;
-                if ($last && preg_match('/PO-\d{4}-(\d+)$/', $last->po_id, $m)) {
+                if ($last && preg_match('/PO-\d{4}-(\d+)/', $last->po_id, $m)) {
                     $lastNumber = (int) $m[1];
                 }
 
                 $nextNumber = $lastNumber + 1;
-                $model->po_id = $prefix . str_pad($nextNumber, 3, '0', STR_PAD_LEFT);
+                $basePoId = $prefix . str_pad($nextNumber, 3, '0', STR_PAD_LEFT);
+                
+                // If this PO is part of a batch, add suffix (A, B, C, ...)
+                if (!empty($model->batch_id)) {
+                    // Count how many POs already exist in this batch
+                    $batchCount = self::where('batch_id', $model->batch_id)->count();
+                    
+                    // Generate suffix: 0=A, 1=B, 2=C, ...
+                    $suffix = chr(65 + $batchCount); // 65 = 'A'
+                    $model->po_id = $basePoId . '-' . $suffix;
+                } else {
+                    // Single PO without batch
+                    $model->po_id = $basePoId;
+                }
             }
         });
     }
@@ -89,6 +105,58 @@ class PurchaseOrder extends Model
     public function pembayaran()
     {
         return $this->belongsTo(Pembayaran::class, 'pembayaran_id');
+    }
+
+    /**
+     * Get all POs in the same batch
+     */
+    public function batchPOs()
+    {
+        if (empty($this->batch_id)) {
+            return collect([$this]);
+        }
+        
+        return self::where('batch_id', $this->batch_id)
+            ->orderBy('po_id', 'asc')
+            ->get();
+    }
+
+    /**
+     * Check if this PO is part of a batch
+     */
+    public function isPartOfBatch(): bool
+    {
+        return !empty($this->batch_id);
+    }
+
+    /**
+     * Get the linked record (GPS, Pajak, Asuransi, KIR, Service, etc.)
+     */
+    public function linkedRecord()
+    {
+        if (empty($this->linked_record_type) || empty($this->linked_record_id)) {
+            return null;
+        }
+
+        $modelMap = [
+            'gps_kendaraan' => \App\Models\GpsKendaraan::class,
+            'pajak_kendaraan' => \App\Models\PajakKendaraan::class,
+            'asuransi_kendaraan' => \App\Models\AsuransiKendaraan::class,
+            'kir' => \App\Models\Kir::class,
+            'stnk' => \App\Models\Stnk::class,
+            'service_history' => \App\Models\ServiceHistory::class,
+            'service_part' => \App\Models\ServicePart::class,
+            'service_asuransi' => \App\Models\ServiceAsuransi::class,
+            'service_incident' => \App\Models\ServiceIncident::class,
+        ];
+
+        $modelClass = $modelMap[$this->linked_record_type] ?? null;
+        
+        if (!$modelClass || !class_exists($modelClass)) {
+            return null;
+        }
+
+        return $modelClass::find($this->linked_record_id);
     }
 
     /**

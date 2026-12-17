@@ -980,6 +980,7 @@ class PengeluaranInterceptorService
 
     /**
      * Extract total items count dari data berdasarkan source type
+     * @deprecated Will be removed after full migration to split-item system
      */
     protected function extractTotalItems(string $sourceType, array $data): int
     {
@@ -990,6 +991,211 @@ class PengeluaranInterceptorService
             'service_asuransi' => count($data['kejadians'] ?? []),
             default => 1,
         };
+    }
+
+    /**
+     * Save data ke Purchase Order table - NEW VERSION
+     * Split multi-item into separate PO documents (1 item = 1 PO)
+     *
+     * @param array $data Data hasil intercept
+     * @param string $sourceType
+     * @return array Array of PurchaseOrder models (1 PO per item)
+     */
+    public function saveToPurchaseOrderSplit(array $data, string $sourceType): array
+    {
+        DB::beginTransaction();
+        
+        try {
+            // Extract vendor
+            $vendor = $data['source_data']['vendor'] ?? 'Vendor ' . ucfirst(str_replace('_', ' ', $sourceType));
+            
+            // Generate batch_id untuk grouping PO dari submission yang sama
+            $batchId = uniqid('batch_', true);
+            
+            // Determine item type and extract items
+            $items = $this->extractItemsForSplit($sourceType, $data['source_data']);
+            
+            // If no items, create single PO
+            if (empty($items)) {
+                $items = [['data' => $data['source_data'], 'nominal' => $data['nominal']]];
+            }
+            
+            $createdPOs = [];
+            
+            // Create 1 PO per item
+            foreach ($items as $index => $item) {
+                // Calculate nominal for this item
+                $itemNominal = $this->calculateItemNominal($sourceType, $item);
+                
+                // Build source_data for this single-item PO
+                $singleItemSourceData = $this->buildSingleItemSourceData($sourceType, $item, $data['source_data'], $index);
+                
+                // Create Purchase Order
+                $po = \App\Models\PurchaseOrder::create([
+                    'batch_id'          => count($items) > 1 ? $batchId : null, // Only set batch_id if multiple items
+                    'tanggal_po'        => now()->toDateString(),
+                    'vendor'            => $vendor,
+                    'pemohon'           => $data['source_data']['pemohon'] ?? $data['pemohon'] ?? null,
+                    'departemen'        => $data['source_data']['departemen'] ?? $data['departemen'] ?? null,
+                    'terkait_rfq'       => $data['source_data']['terkait_rfq'] ?? null,
+                    'total_harga'       => (int) $itemNominal,
+                    'status_po'         => 'Pending',
+                    'catatan'           => $data['informasi'] ?? $data['source_data']['keterangan'] ?? null,
+                    'keterangan'        => $data['source_data']['keterangan'] ?? null,
+                    'source_type'       => $sourceType,
+                    'source_data'       => $singleItemSourceData,
+                    'status'            => 'Pending',
+                    'can_edit'          => false,
+                    'terakhir_diajukan' => now(),
+                    // linked_record_id and linked_record_type will be filled after linked record creation
+                ]);
+                
+                $createdPOs[] = $po;
+            }
+
+            DB::commit();
+            
+            return $createdPOs;
+        } catch (\Exception $e) {
+            DB::rollBack();
+            throw $e;
+        }
+    }
+    
+    /**
+     * Extract items from source_data based on source type
+     * Returns array of items, each item contains the item data and its index
+     */
+    protected function extractItemsForSplit(string $sourceType, array $sourceData): array
+    {
+        $items = [];
+        
+        switch ($sourceType) {
+            case 'gps':
+            case 'gps_perpanjang':
+                $gpsItems = $sourceData['gps_items'] ?? [];
+                foreach ($gpsItems as $index => $gpsItem) {
+                    $items[] = [
+                        'type' => 'gps_item',
+                        'index' => $index,
+                        'data' => $gpsItem,
+                    ];
+                }
+                break;
+                
+            case 'service_part':
+            case 'service_incident':
+                $parts = $sourceData['parts'] ?? [];
+                foreach ($parts as $index => $part) {
+                    $items[] = [
+                        'type' => 'part',
+                        'index' => $index,
+                        'data' => $part,
+                    ];
+                }
+                break;
+                
+            case 'service_asuransi':
+                $kejadians = $sourceData['kejadians'] ?? [];
+                foreach ($kejadians as $index => $kejadian) {
+                    $items[] = [
+                        'type' => 'kejadian',
+                        'index' => $index,
+                        'data' => $kejadian,
+                    ];
+                }
+                break;
+                
+            // Single-item types: each create 1 PO
+            case 'pajak':
+            case 'pajak_perpanjang':
+            case 'asuransi_kendaraan':
+            case 'asuransi_kendaraan_perpanjang':
+            case 'kir':
+            case 'kir_perpanjang':
+            case 'stnk':
+                $items[] = [
+                    'type' => 'single',
+                    'index' => 0,
+                    'data' => $sourceData,
+                ];
+                break;
+        }
+        
+        return $items;
+    }
+    
+    /**
+     * Calculate nominal for a single item
+     */
+    protected function calculateItemNominal(string $sourceType, array $item): float
+    {
+        $itemData = $item['data'];
+        
+        return match($sourceType) {
+            'gps', 'gps_perpanjang' => floatval($itemData['biaya_sewa'] ?? 0),
+            'service_part', 'service_incident' => floatval($itemData['biaya'] ?? 0),
+            'service_asuransi' => floatval($itemData['biaya'] ?? 0),
+            'pajak', 'pajak_perpanjang' => floatval($itemData['nominal'] ?? 0),
+            'asuransi_kendaraan', 'asuransi_kendaraan_perpanjang' => floatval($itemData['biaya'] ?? $itemData['premi'] ?? 0),
+            'kir', 'kir_perpanjang' => floatval($itemData['biaya'] ?? 0),
+            'stnk' => floatval($itemData['biaya'] ?? 0),
+            default => 0,
+        };
+    }
+    
+    /**
+     * Build source_data for single-item PO
+     * Keeps metadata fields from original source_data but only includes ONE item
+     */
+    protected function buildSingleItemSourceData(string $sourceType, array $item, array $originalSourceData, int $itemIndex): array
+    {
+        $itemData = $item['data'];
+        
+        // Start with metadata from original (kendaraan_id, tanggal_service, dll)
+        $singleItemSourceData = $originalSourceData;
+        
+        // Replace multi-item arrays with single-item array
+        switch ($sourceType) {
+            case 'gps':
+            case 'gps_perpanjang':
+                $singleItemSourceData['gps_items'] = [$itemData];
+                // Remove item_po_numbers (no longer used in new system)
+                unset($singleItemSourceData['item_po_numbers']);
+                break;
+                
+            case 'service_part':
+            case 'service_incident':
+                $singleItemSourceData['parts'] = [$itemData];
+                unset($singleItemSourceData['item_po_numbers']);
+                // Also filter temp_files to only include this item's files
+                if (!empty($singleItemSourceData['temp_files']['parts'][$itemIndex])) {
+                    $singleItemSourceData['temp_files']['parts'] = [
+                        0 => $singleItemSourceData['temp_files']['parts'][$itemIndex]
+                    ];
+                } else {
+                    unset($singleItemSourceData['temp_files']['parts']);
+                }
+                break;
+                
+            case 'service_asuransi':
+                $singleItemSourceData['kejadians'] = [$itemData];
+                unset($singleItemSourceData['item_po_numbers']);
+                break;
+                
+            // Single-item types: source_data already contains single item
+            case 'pajak':
+            case 'pajak_perpanjang':
+            case 'asuransi_kendaraan':
+            case 'asuransi_kendaraan_perpanjang':
+            case 'kir':
+            case 'kir_perpanjang':
+            case 'stnk':
+                // No changes needed, already single item
+                break;
+        }
+        
+        return $singleItemSourceData;
     }
 
     /**

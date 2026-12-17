@@ -12,6 +12,7 @@ class Stnk extends Model
     protected $table = 'stnk';
 
     protected $fillable = [
+        'purchase_order_id',
         'kendaraan_id',
         'nopol',
         'merk',
@@ -46,3 +47,8 @@ class Stnk extends Model
         return $this->masa_berlaku < now()->toDateString();
     }
 }
+
+    public function purchaseOrder()
+    {
+        return $this->belongsTo(\App\Models\PurchaseOrder::class, 'purchase_order_id');
+    }

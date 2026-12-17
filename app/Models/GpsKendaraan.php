@@ -12,6 +12,7 @@ class GpsKendaraan extends Model
     protected $table = 'gps_kendaraan';
 
     protected $fillable = [
+        'purchase_order_id',
         'pembayaran_id',
         'kendaraan_id',
         'gps_id',
@@ -57,5 +58,10 @@ class GpsKendaraan extends Model
     public function pembayaran()
     {
         return $this->belongsTo(\App\Models\Pembayaran::class, 'pembayaran_id');
+    }
+
+    public function purchaseOrder()
+    {
+        return $this->belongsTo(\App\Models\PurchaseOrder::class, 'purchase_order_id');
     }
 }

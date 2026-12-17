@@ -12,10 +12,11 @@ class AsuransiKendaraan extends Model
     protected $table = 'asuransi_kendaraan';
 
     protected $fillable = [
+        'purchase_order_id',
         'kendaraan_id',
         'asuransi_id',
         'jenis_asuransi_id',
-        'status_aktif',        // ← Rename dari status_kendaraan
+        'status_aktif',
         'tgl_mulai',
         'tgl_berakhir',
         'durasi_bulan',
@@ -25,7 +26,7 @@ class AsuransiKendaraan extends Model
         'tanggal_buat',
         'pembayaran_id',
         'persetujuan',
-        'tanggal_approval',    // ← Tambah: tanggal saat pembayaran disetujui
+        'tanggal_approval',
         'nama_rekening',
         'nama_bank',
         'no_rekening',
@@ -67,5 +68,13 @@ class AsuransiKendaraan extends Model
             ->where('relation_type', 'asuransi');
     }
 
-    
+    public function purchaseOrder()
+    {
+        return $this->belongsTo(\App\Models\PurchaseOrder::class, 'purchase_order_id');
+    }
+
+    public function pembayaran()
+    {
+        return $this->belongsTo(\App\Models\Pembayaran::class, 'pembayaran_id');
+    }
 }

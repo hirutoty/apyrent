@@ -14,7 +14,6 @@
 /*!40101 SET @OLD_SQL_MODE=@@SQL_MODE, SQL_MODE='NO_AUTO_VALUE_ON_ZERO' */;
 /*!40111 SET @OLD_SQL_NOTES=@@SQL_NOTES, SQL_NOTES=0 */;
 
-use cres8777_apyrent;
 -- Dumping structure for table apyrent.ads_integrations
 CREATE TABLE IF NOT EXISTS `ads_integrations` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT,
@@ -211,6 +210,7 @@ CREATE TABLE IF NOT EXISTS `asuransi_kendaraan` (
   `tanggal_bayar` date DEFAULT NULL,
   `tanggal_buat` date DEFAULT NULL,
   `pembayaran_id` bigint unsigned DEFAULT NULL,
+  `purchase_order_id` bigint unsigned DEFAULT NULL,
   `persetujuan` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `tanggal_approval` datetime DEFAULT NULL COMMENT 'Tanggal saat pembayaran disetujui',
   `nama_rekening` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
@@ -223,9 +223,11 @@ CREATE TABLE IF NOT EXISTS `asuransi_kendaraan` (
   KEY `asuransi_kendaraan_kendaraan_id_foreign` (`kendaraan_id`),
   KEY `asuransi_kendaraan_asuransi_id_foreign` (`asuransi_id`),
   KEY `asuransi_kendaraan_jenis_asuransi_id_foreign` (`jenis_asuransi_id`),
+  KEY `asuransi_kendaraan_purchase_order_id_foreign` (`purchase_order_id`),
   CONSTRAINT `asuransi_kendaraan_asuransi_id_foreign` FOREIGN KEY (`asuransi_id`) REFERENCES `asuransi` (`id`) ON DELETE CASCADE,
   CONSTRAINT `asuransi_kendaraan_jenis_asuransi_id_foreign` FOREIGN KEY (`jenis_asuransi_id`) REFERENCES `jenis_asuransi` (`id`) ON DELETE CASCADE,
-  CONSTRAINT `asuransi_kendaraan_kendaraan_id_foreign` FOREIGN KEY (`kendaraan_id`) REFERENCES `kendaraan` (`id`) ON DELETE CASCADE
+  CONSTRAINT `asuransi_kendaraan_kendaraan_id_foreign` FOREIGN KEY (`kendaraan_id`) REFERENCES `kendaraan` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `asuransi_kendaraan_purchase_order_id_foreign` FOREIGN KEY (`purchase_order_id`) REFERENCES `purchase_orders` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Dumping data for table apyrent.asuransi_kendaraan: ~0 rows (approximately)
@@ -845,21 +847,22 @@ CREATE TABLE IF NOT EXISTS `gps` (
 
 -- Dumping data for table apyrent.gps: ~10 rows (approximately)
 INSERT INTO `gps` (`id`, `user_id`, `nama_gps`, `alamat`, `nama_marketing`, `kontak_marketing`, `nama_bengkel`, `kontak_bengkel`, `created_at`, `updated_at`) VALUES
-	(1, 1, 'GPS Tracker Pro', 'Jl. Teknologi No. 1, Jakarta', 'Marketing 1', '08458241611', 'Bengkel GPS 1', '08463156763', '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(2, 1, 'Teltonika', 'Jl. Teknologi No. 2, Jakarta', 'Marketing 2', '08478348650', 'Bengkel GPS 2', '08685679216', '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(3, 1, 'Queclink', 'Jl. Teknologi No. 3, Jakarta', 'Marketing 3', '08208566919', 'Bengkel GPS 3', '08279629598', '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(4, 1, 'Concox', 'Jl. Teknologi No. 4, Jakarta', 'Marketing 4', '08695177799', 'Bengkel GPS 4', '08203841195', '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(5, 1, 'Ruptela', 'Jl. Teknologi No. 5, Jakarta', 'Marketing 5', '08988856798', 'Bengkel GPS 5', '08196998281', '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(6, 1, 'Coban', 'Jl. Teknologi No. 6, Jakarta', 'Marketing 6', '08125754523', 'Bengkel GPS 6', '08147711441', '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(7, 1, 'Gosafe', 'Jl. Teknologi No. 7, Jakarta', 'Marketing 7', '08685562930', 'Bengkel GPS 7', '08693743304', '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(8, 1, 'Jointech', 'Jl. Teknologi No. 8, Jakarta', 'Marketing 8', '08916321259', 'Bengkel GPS 8', '08302109845', '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(9, 1, 'Meitrack', 'Jl. Teknologi No. 9, Jakarta', 'Marketing 9', '08689958711', 'Bengkel GPS 9', '08308464756', '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(10, 1, 'Sinotrack', 'Jl. Teknologi No. 10, Jakarta', 'Marketing 10', '08645165760', 'Bengkel GPS 10', '08798118642', '2026-12-05 17:51:50', '2026-12-05 17:51:50');
+	(1, 1, 'GPS Tracker Pro', 'Jl. Teknologi No. 1, Jakarta', 'Marketing 1', '08976027251', 'Bengkel GPS 1', '08643130915', '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(2, 1, 'Teltonika', 'Jl. Teknologi No. 2, Jakarta', 'Marketing 2', '08771711722', 'Bengkel GPS 2', '08529436821', '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(3, 1, 'Queclink', 'Jl. Teknologi No. 3, Jakarta', 'Marketing 3', '08647127584', 'Bengkel GPS 3', '08344370882', '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(4, 1, 'Concox', 'Jl. Teknologi No. 4, Jakarta', 'Marketing 4', '08278620022', 'Bengkel GPS 4', '08265860008', '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(5, 1, 'Ruptela', 'Jl. Teknologi No. 5, Jakarta', 'Marketing 5', '08510811619', 'Bengkel GPS 5', '08948345574', '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(6, 1, 'Coban', 'Jl. Teknologi No. 6, Jakarta', 'Marketing 6', '08298543124', 'Bengkel GPS 6', '08901904565', '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(7, 1, 'Gosafe', 'Jl. Teknologi No. 7, Jakarta', 'Marketing 7', '08908460176', 'Bengkel GPS 7', '08359849271', '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(8, 1, 'Jointech', 'Jl. Teknologi No. 8, Jakarta', 'Marketing 8', '08150507809', 'Bengkel GPS 8', '08556382799', '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(9, 1, 'Meitrack', 'Jl. Teknologi No. 9, Jakarta', 'Marketing 9', '08352458522', 'Bengkel GPS 9', '08838605207', '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(10, 1, 'Sinotrack', 'Jl. Teknologi No. 10, Jakarta', 'Marketing 10', '08532683451', 'Bengkel GPS 10', '08196267585', '2026-12-17 15:57:05', '2026-12-17 15:57:05');
 
 -- Dumping structure for table apyrent.gps_kendaraan
 CREATE TABLE IF NOT EXISTS `gps_kendaraan` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT,
   `pembayaran_id` bigint unsigned DEFAULT NULL,
+  `purchase_order_id` bigint unsigned DEFAULT NULL,
   `kendaraan_id` bigint unsigned NOT NULL,
   `gps_id` bigint unsigned NOT NULL,
   `type` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
@@ -882,62 +885,64 @@ CREATE TABLE IF NOT EXISTS `gps_kendaraan` (
   PRIMARY KEY (`id`),
   KEY `gps_kendaraan_kendaraan_id_foreign` (`kendaraan_id`),
   KEY `gps_kendaraan_gps_id_foreign` (`gps_id`),
+  KEY `gps_kendaraan_purchase_order_id_foreign` (`purchase_order_id`),
   CONSTRAINT `gps_kendaraan_gps_id_foreign` FOREIGN KEY (`gps_id`) REFERENCES `gps` (`id`) ON DELETE CASCADE,
-  CONSTRAINT `gps_kendaraan_kendaraan_id_foreign` FOREIGN KEY (`kendaraan_id`) REFERENCES `kendaraan` (`id`) ON DELETE CASCADE
+  CONSTRAINT `gps_kendaraan_kendaraan_id_foreign` FOREIGN KEY (`kendaraan_id`) REFERENCES `kendaraan` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `gps_kendaraan_purchase_order_id_foreign` FOREIGN KEY (`purchase_order_id`) REFERENCES `purchase_orders` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB AUTO_INCREMENT=51 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Dumping data for table apyrent.gps_kendaraan: ~50 rows (approximately)
-INSERT INTO `gps_kendaraan` (`id`, `pembayaran_id`, `kendaraan_id`, `gps_id`, `type`, `status_gps`, `tanggal_pasang`, `tanggal_habis`, `biaya_sewa`, `durasi_bulan`, `status_sewa`, `bukti_bayar`, `keterangan`, `nama_bank`, `no_rekening`, `nama_pemilik`, `persetujuan`, `tanggal_bayar`, `tanggal_buat`, `created_at`, `updated_at`) VALUES
-	(1, NULL, 1, 1, 'OBD', 'aktif', '2025-12-06', '2027-02-06', 200000, 14, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(2, NULL, 2, 2, 'Hardwire', 'aktif', '2026-01-06', '2027-06-06', 500000, 17, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(3, NULL, 3, 3, 'Magnetic', 'aktif', '2026-10-06', '2027-09-06', 300000, 11, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(4, NULL, 4, 4, '4G LTE', 'aktif', '2026-03-06', '2028-01-06', 300000, 22, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(5, NULL, 5, 5, 'Solar', 'aktif', '2026-10-06', '2027-11-06', 500000, 13, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(6, NULL, 6, 6, 'OBD', 'aktif', '2026-01-06', '2027-11-06', 400000, 22, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(7, NULL, 7, 7, 'Hardwire', 'aktif', '2026-02-06', '2027-03-06', 100000, 13, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(8, NULL, 8, 8, 'Magnetic', 'aktif', '2026-08-06', '2027-02-06', 200000, 6, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(9, NULL, 9, 9, '4G LTE', 'aktif', '2026-07-06', '2027-11-06', 200000, 16, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(10, NULL, 10, 10, 'Solar', 'aktif', '2026-10-06', '2027-05-06', 100000, 7, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(11, NULL, 11, 1, 'OBD', 'aktif', '2026-03-06', '2027-06-06', 500000, 15, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(12, NULL, 12, 2, 'Hardwire', 'aktif', '2026-11-06', '2028-08-06', 200000, 21, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(13, NULL, 13, 3, 'Magnetic', 'nonaktif', '2025-08-06', '2026-02-06', 100000, 6, 'expired', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(14, NULL, 14, 4, '4G LTE', 'nonaktif', '2025-11-06', '2026-12-06', 200000, 13, 'expired', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(15, NULL, 15, 5, 'Solar', 'aktif', '2026-03-06', '2027-05-06', 200000, 14, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(16, NULL, 16, 6, 'OBD', 'nonaktif', '2025-07-06', '2026-02-06', 400000, 7, 'expired', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(17, NULL, 17, 7, 'Hardwire', 'aktif', '2026-11-06', '2028-07-06', 200000, 20, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(18, NULL, 18, 8, 'Magnetic', 'aktif', '2026-11-06', '2028-10-06', 100000, 23, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(19, NULL, 19, 9, '4G LTE', 'aktif', '2026-05-06', '2028-02-06', 100000, 21, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(20, NULL, 20, 10, 'Solar', 'nonaktif', '2026-01-06', '2026-10-06', 200000, 9, 'expired', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(21, NULL, 21, 1, 'OBD', 'aktif', '2026-05-06', '2027-11-06', 200000, 18, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(22, NULL, 22, 2, 'Hardwire', 'aktif', '2026-06-06', '2027-10-06', 500000, 16, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(23, NULL, 23, 3, 'Magnetic', 'aktif', '2025-12-06', '2027-01-06', 100000, 13, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(24, NULL, 24, 4, '4G LTE', 'aktif', '2026-10-06', '2027-09-06', 100000, 11, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(25, NULL, 25, 5, 'Solar', 'aktif', '2026-11-06', '2027-11-06', 100000, 12, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(26, NULL, 26, 6, 'OBD', 'aktif', '2026-07-06', '2028-06-06', 400000, 23, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(27, NULL, 27, 7, 'Hardwire', 'aktif', '2025-08-06', '2027-07-06', 500000, 23, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(28, NULL, 28, 8, 'Magnetic', 'aktif', '2026-07-06', '2027-07-06', 300000, 12, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(29, NULL, 29, 9, '4G LTE', 'aktif', '2026-10-06', '2027-12-06', 300000, 14, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(30, NULL, 30, 10, 'Solar', 'aktif', '2026-05-06', '2027-04-06', 100000, 11, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(31, NULL, 31, 1, 'OBD', 'aktif', '2026-07-06', '2027-05-06', 100000, 10, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(32, NULL, 32, 2, 'Hardwire', 'aktif', '2025-08-06', '2027-02-06', 500000, 18, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(33, NULL, 33, 3, 'Magnetic', 'aktif', '2025-11-06', '2027-05-06', 200000, 18, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(34, NULL, 34, 4, '4G LTE', 'nonaktif', '2025-07-06', '2026-05-06', 300000, 10, 'expired', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(35, NULL, 35, 5, 'Solar', 'nonaktif', '2025-10-06', '2026-06-06', 200000, 8, 'expired', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(36, NULL, 36, 6, 'OBD', 'aktif', '2025-12-06', '2027-01-06', 300000, 13, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(37, NULL, 37, 7, 'Hardwire', 'aktif', '2026-04-06', '2028-02-06', 400000, 22, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(38, NULL, 38, 8, 'Magnetic', 'aktif', '2025-11-06', '2027-10-06', 500000, 23, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(39, NULL, 39, 9, '4G LTE', 'aktif', '2026-09-06', '2027-04-06', 500000, 7, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(40, NULL, 40, 10, 'Solar', 'aktif', '2026-07-06', '2027-01-06', 200000, 6, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(41, NULL, 41, 1, 'OBD', 'aktif', '2026-06-06', '2028-02-06', 500000, 20, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(42, NULL, 42, 2, 'Hardwire', 'nonaktif', '2025-07-06', '2026-01-06', 100000, 6, 'expired', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(43, NULL, 43, 3, 'Magnetic', 'aktif', '2025-08-06', '2027-03-06', 500000, 19, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(44, NULL, 44, 4, '4G LTE', 'aktif', '2025-12-06', '2027-09-06', 200000, 21, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(45, NULL, 45, 5, 'Solar', 'nonaktif', '2025-11-06', '2026-07-06', 200000, 8, 'expired', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(46, NULL, 46, 6, 'OBD', 'aktif', '2026-01-06', '2027-10-06', 400000, 21, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(47, NULL, 47, 7, 'Hardwire', 'aktif', '2026-06-06', '2028-04-06', 500000, 22, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(48, NULL, 48, 8, 'Magnetic', 'aktif', '2026-03-06', '2028-01-06', 100000, 22, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(49, NULL, 49, 9, '4G LTE', 'aktif', '2026-09-06', '2027-10-06', 200000, 13, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(50, NULL, 50, 10, 'Solar', 'aktif', '2026-09-06', '2027-09-06', 300000, 12, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50');
+INSERT INTO `gps_kendaraan` (`id`, `pembayaran_id`, `purchase_order_id`, `kendaraan_id`, `gps_id`, `type`, `status_gps`, `tanggal_pasang`, `tanggal_habis`, `biaya_sewa`, `durasi_bulan`, `status_sewa`, `bukti_bayar`, `keterangan`, `nama_bank`, `no_rekening`, `nama_pemilik`, `persetujuan`, `tanggal_bayar`, `tanggal_buat`, `created_at`, `updated_at`) VALUES
+	(1, NULL, NULL, 1, 1, 'OBD', 'aktif', '2026-07-17', '2028-05-17', 200000, 22, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(2, NULL, NULL, 2, 2, 'Hardwire', 'aktif', '2026-06-17', '2027-12-17', 100000, 18, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(3, NULL, NULL, 3, 3, 'Magnetic', 'nonaktif', '2025-12-17', '2026-07-17', 200000, 7, 'expired', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(4, NULL, NULL, 4, 4, '4G LTE', 'nonaktif', '2025-08-17', '2026-02-17', 400000, 6, 'expired', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(5, NULL, NULL, 5, 5, 'Solar', 'aktif', '2026-11-17', '2027-12-17', 400000, 13, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(6, NULL, NULL, 6, 6, 'OBD', 'aktif', '2026-10-17', '2028-09-17', 100000, 23, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(7, NULL, NULL, 7, 7, 'Hardwire', 'aktif', '2026-01-17', '2027-10-17', 400000, 21, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(8, NULL, NULL, 8, 8, 'Magnetic', 'aktif', '2025-09-17', '2027-05-17', 400000, 20, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(9, NULL, NULL, 9, 9, '4G LTE', 'nonaktif', '2026-04-17', '2026-10-17', 200000, 6, 'expired', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(10, NULL, NULL, 10, 10, 'Solar', 'aktif', '2026-11-17', '2028-03-17', 200000, 16, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(11, NULL, NULL, 11, 1, 'OBD', 'aktif', '2026-03-17', '2028-01-17', 100000, 22, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(12, NULL, NULL, 12, 2, 'Hardwire', 'nonaktif', '2025-08-17', '2026-03-17', 100000, 7, 'expired', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(13, NULL, NULL, 13, 3, 'Magnetic', 'nonaktif', '2026-06-17', '2026-12-17', 400000, 6, 'expired', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(14, NULL, NULL, 14, 4, '4G LTE', 'aktif', '2026-08-17', '2028-02-17', 300000, 18, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(15, NULL, NULL, 15, 5, 'Solar', 'nonaktif', '2025-06-17', '2026-01-17', 500000, 7, 'expired', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(16, NULL, NULL, 16, 6, 'OBD', 'nonaktif', '2025-12-17', '2026-12-17', 300000, 12, 'expired', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(17, NULL, NULL, 17, 7, 'Hardwire', 'nonaktif', '2025-10-17', '2026-04-17', 200000, 6, 'expired', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(18, NULL, NULL, 18, 8, 'Magnetic', 'aktif', '2026-01-17', '2027-01-17', 400000, 12, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(19, NULL, NULL, 19, 9, '4G LTE', 'aktif', '2026-09-17', '2027-06-17', 200000, 9, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(20, NULL, NULL, 20, 10, 'Solar', 'aktif', '2026-10-17', '2027-05-17', 100000, 7, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(21, NULL, NULL, 21, 1, 'OBD', 'aktif', '2026-05-17', '2028-02-17', 500000, 21, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(22, NULL, NULL, 22, 2, 'Hardwire', 'nonaktif', '2025-07-17', '2026-01-17', 300000, 6, 'expired', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(23, NULL, NULL, 23, 3, 'Magnetic', 'aktif', '2026-07-17', '2027-06-17', 400000, 11, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(24, NULL, NULL, 24, 4, '4G LTE', 'aktif', '2026-09-17', '2028-01-17', 300000, 16, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(25, NULL, NULL, 25, 5, 'Solar', 'nonaktif', '2025-06-17', '2026-06-17', 100000, 12, 'expired', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(26, NULL, NULL, 26, 6, 'OBD', 'aktif', '2026-07-17', '2027-12-17', 300000, 17, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(27, NULL, NULL, 27, 7, 'Hardwire', 'nonaktif', '2026-01-17', '2026-09-17', 200000, 8, 'expired', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(28, NULL, NULL, 28, 8, 'Magnetic', 'aktif', '2026-03-17', '2027-03-17', 100000, 12, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(29, NULL, NULL, 29, 9, '4G LTE', 'aktif', '2026-05-17', '2027-11-17', 300000, 18, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(30, NULL, NULL, 30, 10, 'Solar', 'aktif', '2026-04-17', '2027-10-17', 300000, 18, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(31, NULL, NULL, 31, 1, 'OBD', 'aktif', '2026-08-17', '2027-06-17', 500000, 10, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(32, NULL, NULL, 32, 2, 'Hardwire', 'aktif', '2026-08-17', '2028-01-17', 400000, 17, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(33, NULL, NULL, 33, 3, 'Magnetic', 'aktif', '2026-04-17', '2027-11-17', 500000, 19, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(34, NULL, NULL, 34, 4, '4G LTE', 'aktif', '2026-09-17', '2028-09-17', 500000, 24, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(35, NULL, NULL, 35, 5, 'Solar', 'aktif', '2026-06-17', '2027-03-17', 400000, 9, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(36, NULL, NULL, 36, 6, 'OBD', 'aktif', '2026-06-17', '2027-10-17', 200000, 16, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(37, NULL, NULL, 37, 7, 'Hardwire', 'nonaktif', '2025-09-17', '2026-09-17', 400000, 12, 'expired', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(38, NULL, NULL, 38, 8, 'Magnetic', 'aktif', '2025-12-17', '2027-10-17', 500000, 22, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(39, NULL, NULL, 39, 9, '4G LTE', 'aktif', '2026-07-17', '2028-02-17', 400000, 19, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(40, NULL, NULL, 40, 10, 'Solar', 'aktif', '2026-10-17', '2028-05-17', 400000, 19, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(41, NULL, NULL, 41, 1, 'OBD', 'aktif', '2026-05-17', '2028-01-17', 300000, 20, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(42, NULL, NULL, 42, 2, 'Hardwire', 'nonaktif', '2025-10-17', '2026-10-17', 500000, 12, 'expired', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(43, NULL, NULL, 43, 3, 'Magnetic', 'aktif', '2025-12-17', '2027-11-17', 300000, 23, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(44, NULL, NULL, 44, 4, '4G LTE', 'aktif', '2025-10-17', '2027-07-17', 300000, 21, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(45, NULL, NULL, 45, 5, 'Solar', 'nonaktif', '2026-05-17', '2026-11-17', 300000, 6, 'expired', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(46, NULL, NULL, 46, 6, 'OBD', 'aktif', '2026-04-17', '2027-11-17', 300000, 19, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(47, NULL, NULL, 47, 7, 'Hardwire', 'nonaktif', '2025-07-17', '2026-06-17', 100000, 11, 'expired', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(48, NULL, NULL, 48, 8, 'Magnetic', 'aktif', '2026-09-17', '2028-06-17', 400000, 21, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(49, NULL, NULL, 49, 9, '4G LTE', 'aktif', '2026-05-17', '2028-03-17', 400000, 22, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(50, NULL, NULL, 50, 10, 'Solar', 'aktif', '2026-10-17', '2027-08-17', 300000, 10, 'aktif', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05');
 
 -- Dumping structure for table apyrent.gps_kendaraan_histories
 CREATE TABLE IF NOT EXISTS `gps_kendaraan_histories` (
@@ -1126,8 +1131,8 @@ CREATE TABLE IF NOT EXISTS `invoices` (
 
 -- Dumping data for table apyrent.invoices: ~0 rows (approximately)
 INSERT INTO `invoices` (`id`, `penawaran_id`, `kontrak_id`, `kendaraan_id`, `type`, `invoice_no`, `order_no`, `no_rental`, `customer_name`, `customer_address`, `contact_person`, `telephone`, `email`, `satuan`, `invoice_date`, `pengirim`, `staff`, `name_staff`, `ttd_staff`, `direktur`, `name_direktur`, `ttd_direktur`, `status`, `last_email_sent_at`, `payment_status`, `ppn`, `pph`, `nama_bank_ppn`, `no_rekening_ppn`, `nama_pemilik_ppn`, `total`, `created_at`, `updated_at`) VALUES
-	(1, 1, 1, 1, 'perusahaan', 'INV/2024/001', 'ORD/2024/001', NULL, 'PT Maju Jaya', 'Jl. Sudirman No. 123, Jakarta Pusat', 'Budiman', '081234567890', 'budiman@majujaya.com', 'bulan', '2026-11-16', 'PT Rental Sejahtera', 'Manajer Operasional', 'Ahmad Yani', NULL, 'Direktur Utama', 'Ibu Siti Rahayu', NULL, 'partial', NULL, 'unpaid', 11.00, 2.00, NULL, NULL, NULL, 15000000.00, '2026-11-15 17:51:50', '2026-11-15 17:51:50'),
-	(2, 2, 2, 2, 'perorangan', 'INV/2024/002', 'ORD/2024/002', NULL, 'Anton Wijaya', 'Jl. Gatot Subroto No. 45, Jakarta Selatan', 'Anton Wijaya', '087654321098', 'anton.wijaya@gmail.com', 'bulan', '2026-12-01', 'PT Rental Sejahtera', 'Staf Administrasi', 'Dewi Kartika', NULL, 'Direktur Utama', 'Ibu Siti Rahayu', NULL, 'lunas', NULL, 'paid', 11.00, 0.00, NULL, NULL, NULL, 8500000.00, '2026-11-30 17:51:50', '2026-12-03 17:51:50');
+	(1, 1, 1, 1, 'perusahaan', 'INV/2024/001', 'ORD/2024/001', NULL, 'PT Maju Jaya', 'Jl. Sudirman No. 123, Jakarta Pusat', 'Budiman', '081234567890', 'budiman@majujaya.com', 'bulan', '2026-11-27', 'PT Rental Sejahtera', 'Manajer Operasional', 'Ahmad Yani', NULL, 'Direktur Utama', 'Ibu Siti Rahayu', NULL, 'partial', NULL, 'unpaid', 11.00, 2.00, NULL, NULL, NULL, 15000000.00, '2026-11-27 15:57:05', '2026-11-27 15:57:05'),
+	(2, 2, 2, 2, 'perorangan', 'INV/2024/002', 'ORD/2024/002', NULL, 'Anton Wijaya', 'Jl. Gatot Subroto No. 45, Jakarta Selatan', 'Anton Wijaya', '087654321098', 'anton.wijaya@gmail.com', 'bulan', '2026-12-12', 'PT Rental Sejahtera', 'Staf Administrasi', 'Dewi Kartika', NULL, 'Direktur Utama', 'Ibu Siti Rahayu', NULL, 'lunas', NULL, 'paid', 11.00, 0.00, NULL, NULL, NULL, 8500000.00, '2026-12-12 15:57:05', '2026-12-15 15:57:05');
 
 -- Dumping structure for table apyrent.invoice_kendaraans
 CREATE TABLE IF NOT EXISTS `invoice_kendaraans` (
@@ -1213,11 +1218,11 @@ CREATE TABLE IF NOT EXISTS `invoice_periodes` (
   CONSTRAINT `invoice_periodes_invoice_id_foreign` FOREIGN KEY (`invoice_id`) REFERENCES `invoices` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Dumping data for table apyrent.invoice_periodes: ~0 rows (approximately)
+-- Dumping data for table apyrent.invoice_periodes: ~3 rows (approximately)
 INSERT INTO `invoice_periodes` (`id`, `invoice_id`, `periode_name`, `start_date`, `end_date`, `status`, `created_at`, `updated_at`) VALUES
-	(1, 1, NULL, '2026-11-16', '2026-12-16', 'active', '2026-11-15 17:51:50', '2026-11-15 17:51:50'),
-	(2, 1, NULL, '2026-12-16', '2027-01-16', 'active', '2026-11-15 17:51:50', '2026-11-15 17:51:50'),
-	(3, 2, NULL, '2026-12-01', '2027-01-01', 'active', '2026-11-30 17:51:50', '2026-11-30 17:51:50');
+	(1, 1, NULL, '2026-11-27', '2026-12-27', 'active', '2026-11-27 15:57:05', '2026-11-27 15:57:05'),
+	(2, 1, NULL, '2026-12-27', '2027-01-27', 'active', '2026-11-27 15:57:05', '2026-11-27 15:57:05'),
+	(3, 2, NULL, '2026-12-12', '2027-01-12', 'active', '2026-12-12 15:57:05', '2026-12-12 15:57:05');
 
 -- Dumping structure for table apyrent.invoice_remaks
 CREATE TABLE IF NOT EXISTS `invoice_remaks` (
@@ -1238,13 +1243,13 @@ CREATE TABLE IF NOT EXISTS `invoice_remaks` (
   CONSTRAINT `invoice_remaks_periode_id_foreign` FOREIGN KEY (`periode_id`) REFERENCES `invoice_periodes` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Dumping data for table apyrent.invoice_remaks: ~0 rows (approximately)
+-- Dumping data for table apyrent.invoice_remaks: ~5 rows (approximately)
 INSERT INTO `invoice_remaks` (`id`, `invoice_id`, `periode_id`, `item_name`, `description`, `qty`, `price`, `subtotal`, `created_at`, `updated_at`) VALUES
-	(1, 1, 1, 'Toyota Avanza AA 1011 BE', NULL, 1, 7500000.00, 7500000.00, '2026-11-15 17:51:50', '2026-11-15 17:51:50'),
-	(2, 1, 1, 'Toyota Innova AB 1022 CF', NULL, 1, 7500000.00, 7500000.00, '2026-11-15 17:51:50', '2026-11-15 17:51:50'),
-	(3, 1, 2, 'Toyota Avanza AA 1011 BE', NULL, 1, 7500000.00, 7500000.00, '2026-11-15 17:51:50', '2026-11-15 17:51:50'),
-	(4, 1, 2, 'Toyota Innova AB 1022 CF', NULL, 1, 7500000.00, 7500000.00, '2026-11-15 17:51:50', '2026-11-15 17:51:50'),
-	(5, 2, 3, 'Toyota Rush AD 1033 DG', NULL, 1, 8500000.00, 8500000.00, '2026-11-30 17:51:50', '2026-11-30 17:51:50');
+	(1, 1, 1, 'Toyota Avanza AA 1011 BE', NULL, 1, 7500000.00, 7500000.00, '2026-11-27 15:57:05', '2026-11-27 15:57:05'),
+	(2, 1, 1, 'Toyota Innova AB 1022 CF', NULL, 1, 7500000.00, 7500000.00, '2026-11-27 15:57:05', '2026-11-27 15:57:05'),
+	(3, 1, 2, 'Toyota Avanza AA 1011 BE', NULL, 1, 7500000.00, 7500000.00, '2026-11-27 15:57:05', '2026-11-27 15:57:05'),
+	(4, 1, 2, 'Toyota Innova AB 1022 CF', NULL, 1, 7500000.00, 7500000.00, '2026-11-27 15:57:05', '2026-11-27 15:57:05'),
+	(5, 2, 3, 'Toyota Rush AD 1033 DG', NULL, 1, 8500000.00, 8500000.00, '2026-12-12 15:57:05', '2026-12-12 15:57:05');
 
 -- Dumping structure for table apyrent.inv_kontraks
 CREATE TABLE IF NOT EXISTS `inv_kontraks` (
@@ -1286,8 +1291,8 @@ CREATE TABLE IF NOT EXISTS `inv_kontraks` (
 
 -- Dumping data for table apyrent.inv_kontraks: ~0 rows (approximately)
 INSERT INTO `inv_kontraks` (`id`, `penawaran_id`, `no_rental`, `no_kontrak`, `tanggal_kontrak`, `perjanjian_pembayaran`, `durasi_value`, `durasi_satuan`, `tanggal_selesai`, `pihak_pertama`, `contact_pertama`, `pihak_kedua`, `contact_kedua`, `perwakilan_pihak_kedua`, `jabatan_pihak_kedua`, `no_ktp_kedua`, `email_kedua`, `jenis_pelanggan`, `alamat_kedua`, `file_kontrak`, `file_attachments`, `file_persyaratan`, `file_draft`, `ketentuan_asuransi`, `pasal_ketentuan`, `ketentuan_id`, `ketentuan_en`, `status`, `created_at`, `updated_at`) VALUES
-	(1, 1, NULL, 'KTR/2024/001', '2026-11-11', '2026-12-11', NULL, NULL, NULL, 'PT Rental Sejahtera', '021-1234567', 'PT Maju Jaya', '081234567890', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'active', '2026-11-10 17:51:50', '2026-11-10 17:51:50'),
-	(2, 2, NULL, 'KTR/2024/002', '2026-11-26', '2026-12-26', NULL, NULL, NULL, 'PT Rental Sejahtera', '021-1234567', 'Anton Wijaya', '087654321098', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'active', '2026-11-25 17:51:50', '2026-11-25 17:51:50');
+	(1, 1, NULL, 'KTR/2024/001', '2026-11-22', '2026-12-22', NULL, NULL, NULL, 'PT Rental Sejahtera', '021-1234567', 'PT Maju Jaya', '081234567890', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'active', '2026-11-22 15:57:05', '2026-11-22 15:57:05'),
+	(2, 2, NULL, 'KTR/2024/002', '2026-12-07', '2027-01-07', NULL, NULL, NULL, 'PT Rental Sejahtera', '021-1234567', 'Anton Wijaya', '087654321098', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'active', '2026-12-07 15:57:05', '2026-12-07 15:57:05');
 
 -- Dumping structure for table apyrent.inv_penawarans
 CREATE TABLE IF NOT EXISTS `inv_penawarans` (
@@ -1326,8 +1331,8 @@ CREATE TABLE IF NOT EXISTS `inv_penawarans` (
 
 -- Dumping data for table apyrent.inv_penawarans: ~0 rows (approximately)
 INSERT INTO `inv_penawarans` (`id`, `no_rental`, `no_penawaran`, `tanggal_penawaran`, `kepada`, `up`, `perihal`, `customer_name`, `contact_person`, `email_person`, `alamat`, `no_ktp`, `jenis_pelanggan`, `pengirim`, `periode`, `periode_satuan`, `staff`, `name_staff`, `ttd_image`, `direktur`, `name_direktur`, `status`, `total`, `grand_total`, `file_penawaran`, `ketentuan`, `file_persyaratan`, `created_at`, `updated_at`) VALUES
-	(1, NULL, 'PNW/2024/001', '2026-11-06', 'PT Maju Jaya', 'Bapak Budiman', 'Penawaran Sewa Kendaraan', 'PT Maju Jaya', 'Budiman - 081234567890', NULL, NULL, NULL, NULL, 'PT Rental Sejahtera', 12, 'bulan', 'Manajer Operasional', 'Ahmad Yani', NULL, 'Direktur Utama', 'Ibu Siti Rahayu', 'approved', '15000000', NULL, NULL, NULL, NULL, '2026-11-05 17:51:50', '2026-11-07 17:51:50'),
-	(2, NULL, 'PNW/2024/002', '2026-11-21', 'Bapak Anton Wijaya', 'Bapak Anton', 'Penawaran Sewa Kendaraan Pribadi', 'Anton Wijaya', 'Anton - 087654321098', NULL, NULL, NULL, NULL, 'PT Rental Sejahtera', 6, 'bulan', 'Staf Administrasi', 'Dewi Kartika', NULL, 'Direktur Utama', 'Ibu Siti Rahayu', 'approved', '8500000', NULL, NULL, NULL, NULL, '2026-11-20 17:51:50', '2026-11-22 17:51:50');
+	(1, NULL, 'PNW/2024/001', '2026-11-17', 'PT Maju Jaya', 'Bapak Budiman', 'Penawaran Sewa Kendaraan', 'PT Maju Jaya', 'Budiman - 081234567890', NULL, NULL, NULL, NULL, 'PT Rental Sejahtera', 12, 'bulan', 'Manajer Operasional', 'Ahmad Yani', NULL, 'Direktur Utama', 'Ibu Siti Rahayu', 'approved', '15000000', NULL, NULL, NULL, NULL, '2026-11-17 15:57:05', '2026-11-19 15:57:05'),
+	(2, NULL, 'PNW/2024/002', '2026-12-02', 'Bapak Anton Wijaya', 'Bapak Anton', 'Penawaran Sewa Kendaraan Pribadi', 'Anton Wijaya', 'Anton - 087654321098', NULL, NULL, NULL, NULL, 'PT Rental Sejahtera', 6, 'bulan', 'Staf Administrasi', 'Dewi Kartika', NULL, 'Direktur Utama', 'Ibu Siti Rahayu', 'approved', '8500000', NULL, NULL, NULL, NULL, '2026-12-02 15:57:05', '2026-12-04 15:57:05');
 
 -- Dumping structure for table apyrent.inv_penawaran_items
 CREATE TABLE IF NOT EXISTS `inv_penawaran_items` (
@@ -1378,8 +1383,8 @@ CREATE TABLE IF NOT EXISTS `inv_summaries` (
 
 -- Dumping data for table apyrent.inv_summaries: ~2 rows (approximately)
 INSERT INTO `inv_summaries` (`id`, `penawaran_id`, `kontrak_id`, `invoice_id`, `periode_count`, `type`, `total_amount`, `paid_amount`, `remaining_amount`, `payment_status`, `created_at`, `updated_at`) VALUES
-	(1, NULL, NULL, NULL, 1, 'perusahaan', 15000000.00, 7500000.00, 7500000.00, 'partial', '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(2, NULL, NULL, NULL, 1, 'perorangan', 8500000.00, 8500000.00, 0.00, 'lunas', '2026-11-28 17:51:50', '2026-11-28 17:51:50');
+	(1, NULL, NULL, NULL, 1, 'perusahaan', 15000000.00, 7500000.00, 7500000.00, 'partial', '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(2, NULL, NULL, NULL, 1, 'perorangan', 8500000.00, 8500000.00, 0.00, 'lunas', '2026-12-10 15:57:05', '2026-12-10 15:57:05');
 
 -- Dumping structure for table apyrent.itasset_management
 CREATE TABLE IF NOT EXISTS `itasset_management` (
@@ -1412,17 +1417,17 @@ CREATE TABLE IF NOT EXISTS `jenis` (
   CONSTRAINT `jenis_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB AUTO_INCREMENT=10 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Dumping data for table apyrent.jenis: ~6 rows (approximately)
+-- Dumping data for table apyrent.jenis: ~9 rows (approximately)
 INSERT INTO `jenis` (`id`, `user_id`, `nama_jenis`, `created_at`, `updated_at`) VALUES
-	(1, 1, 'Mobil SUV', '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(2, 1, 'Mobil MPV', '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(3, 1, 'Mobil Sedan', '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(4, 1, 'Pickup', '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(5, 1, 'Truck', '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(6, 1, 'Bus Pariwisata', '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(7, 1, 'Toyota Avanza - Test', '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(8, 1, 'Daihatsu Xenia - Test', '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(9, 1, 'Suzuki Ertiga - Test', '2026-12-05 17:51:50', '2026-12-05 17:51:50');
+	(1, 1, 'Mobil SUV', '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(2, 1, 'Mobil MPV', '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(3, 1, 'Mobil Sedan', '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(4, 1, 'Pickup', '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(5, 1, 'Truck', '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(6, 1, 'Bus Pariwisata', '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(7, 1, 'Toyota Avanza - Test', '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(8, 1, 'Daihatsu Xenia - Test', '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(9, 1, 'Suzuki Ertiga - Test', '2026-12-17 15:57:05', '2026-12-17 15:57:05');
 
 -- Dumping structure for table apyrent.jenis_asuransi
 CREATE TABLE IF NOT EXISTS `jenis_asuransi` (
@@ -1524,7 +1529,7 @@ CREATE TABLE IF NOT EXISTS `kendaraan` (
   `user_id` bigint unsigned NOT NULL,
   `member_id` bigint unsigned DEFAULT NULL,
   `jenis_id` bigint unsigned NOT NULL,
-  `nopol` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `nopol` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `foto` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `foto_masalah` text COLLATE utf8mb4_unicode_ci,
   `catatan_masalah` text COLLATE utf8mb4_unicode_ci,
@@ -1567,61 +1572,61 @@ CREATE TABLE IF NOT EXISTS `kendaraan` (
   CONSTRAINT `kendaraan_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB AUTO_INCREMENT=54 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Dumping data for table apyrent.kendaraan: ~0 rows (approximately)
+-- Dumping data for table apyrent.kendaraan: ~53 rows (approximately)
 INSERT INTO `kendaraan` (`id`, `user_id`, `member_id`, `jenis_id`, `nopol`, `foto`, `foto_masalah`, `catatan_masalah`, `nama_pemilik`, `alamat`, `merk`, `tahun_pembuatan`, `tahun_perakitan`, `isi_silinder`, `warna`, `no_rangka`, `no_mesin`, `no_bpkb`, `warna_tnkb`, `bahan_bakar`, `kode_lokasi`, `no_urut_pendaftaran`, `harga_sewa_per_hari`, `harga_sewa_per_jam`, `batas_biaya`, `dokumen`, `masa_berlaku`, `kilometer_sekarang`, `limit_km_service`, `limit_biaya_bulanan_service`, `limit_biaya_tahunan_service`, `km_terakhir_service`, `tanggal_terakhir_service`, `status_service`, `status_kendaraan`, `created_at`, `updated_at`, `deleted_at`) VALUES
-	(1, 1, NULL, 1, 'AA 1011 BE', NULL, NULL, NULL, 'Pemilik Kendaraan 1', 'Wonosobo', 'Toyota Avanza', '2018', '2018', '1500 CC', 'Hitam', 'NRFC5E3E437C60E', 'NMEAA566D8', 'BPKB000001', 'Hitam', 'Pertalite', 'AA', '001234', 445000, 69000, 1686000, NULL, '2027-12-06', 33877, 5000, 0, 0, 29547, '2026-11-06', 'aman', 'tersedia', '2026-01-10 08:15:45', '2026-01-10 08:15:45', NULL),
-	(2, 1, NULL, 2, 'AB 1022 CF', NULL, NULL, NULL, 'Pemilik Kendaraan 2', 'Magelang', 'Toyota Innova', '2018', '2018', '1000 CC', 'Putih', 'NR347D8BAA75F0E', 'NMA267766B', 'BPKB000002', 'Hitam', 'Pertamax', 'AB', '002468', 326000, 47000, 571000, NULL, '2028-02-06', 42163, 5000, 0, 0, 39824, '2025-12-06', 'service', 'disewa', '2026-02-03 08:39:32', '2026-02-03 08:39:32', NULL),
-	(3, 1, NULL, 3, 'AD 1033 DG', NULL, NULL, NULL, 'Pemilik Kendaraan 3', 'Purworejo', 'Toyota Rush', '2022', '2022', '1500 CC', 'Silver', 'NR05BCAB37A5B5E', 'NM7DA12124', 'BPKB000003', 'Hitam', 'Solar', 'AD', '003702', 565000, 38000, 791000, NULL, '2027-02-06', 78693, 5000, 0, 0, 74781, '2026-10-06', 'aman', 'service', '2026-03-08 07:02:15', '2026-03-08 07:02:15', NULL),
-	(4, 1, NULL, 1, 'AE 1044 EH', NULL, NULL, NULL, 'Pemilik Kendaraan 4', 'Kebumen', 'Toyota Fortuner', '2024', '2024', '1000 CC', 'Merah', 'NRD9F1155CE77F7', 'NM96142E2A', 'BPKB000004', 'Hitam', 'Pertamax Turbo', 'AE', '004936', 362000, 62000, 810000, NULL, '2028-11-06', 112442, 5000, 0, 0, 105103, '2026-02-06', 'service', 'bermasalah', '2026-04-15 01:18:39', '2026-04-15 01:18:39', NULL),
-	(5, 1, NULL, 2, 'AG 1055 FI', NULL, NULL, NULL, 'Pemilik Kendaraan 5', 'Purwokerto', 'Toyota Calya', '2021', '2021', '500 CC', 'Biru', 'NRC2DBC1270E648', 'NMCABF6A7D', 'BPKB000005', 'Hitam', 'Pertalite', 'AG', '006170', 404000, 40000, 1126000, NULL, '2028-02-06', 66525, 5000, 0, 0, 62540, '2026-06-06', 'aman', 'tersedia', '2026-05-23 05:41:13', '2026-05-23 05:41:13', NULL),
-	(6, 1, NULL, 3, 'AA 1066 GJ', NULL, NULL, NULL, 'Pemilik Kendaraan 6', 'Temanggung', 'Honda Brio', '2020', '2020', '1000 CC', 'Abu-abu', 'NRD5527EB4A669D', 'NM787F80E0', 'BPKB000006', 'Hitam', 'Pertamax', 'AA', '007404', 261000, 60000, 718000, NULL, '2026-09-06', 56672, 5000, 0, 0, 48732, '2026-07-06', 'service', 'disewa', '2026-06-25 08:31:13', '2026-06-25 08:31:13', NULL),
-	(7, 1, NULL, 1, 'AB 1077 HK', NULL, NULL, NULL, 'Pemilik Kendaraan 7', 'Kendal', 'Honda Mobilio', '2023', '2023', '500 CC', 'Coklat', 'NRF6B081BFC804D', 'NM238F09D0', 'BPKB000007', 'Hitam', 'Solar', 'AB', '008638', 246000, 61000, 1146000, NULL, '2028-10-06', 20602, 5000, 0, 0, 13311, '2026-03-06', 'aman', 'service', '2026-07-06 02:39:03', '2026-07-06 02:39:03', NULL),
-	(8, 1, NULL, 2, 'AD 1088 IL', NULL, NULL, NULL, 'Pemilik Kendaraan 8', 'Batang', 'Honda HR-V', '2022', '2022', '1500 CC', 'Kuning', 'NRC71D2E264F12E', 'NMB3E50BB9', 'BPKB000008', 'Hitam', 'Pertamax Turbo', 'AD', '009872', 253000, 43000, 1296000, NULL, '2026-09-06', 70099, 5000, 0, 0, 65944, '2026-01-06', 'service', 'bermasalah', '2026-08-31 04:04:18', '2026-08-31 04:04:18', NULL),
-	(9, 1, NULL, 3, 'AE 1099 JM', NULL, NULL, NULL, 'Pemilik Kendaraan 9', 'Wonosobo', 'Honda CR-V', '2020', '2020', '1000 CC', 'Hitam', 'NR28CB98ADDC49A', 'NM95D7A4AD', 'BPKB000009', 'Hitam', 'Pertalite', 'AE', '011106', 524000, 57000, 1304000, NULL, '2028-09-06', 31421, 5000, 0, 0, 26393, '2026-01-06', 'aman', 'tersedia', '2026-09-11 03:03:26', '2026-09-11 03:03:26', NULL),
-	(10, 1, NULL, 1, 'AG 1110 KN', NULL, NULL, NULL, 'Pemilik Kendaraan 10', 'Magelang', 'Honda Jazz', '2018', '2018', '1500 CC', 'Putih', 'NRC7018438D4E08', 'NMA21DC861', 'BPKB000010', 'Hitam', 'Pertamax', 'AG', '012340', 285000, 53000, 1061000, NULL, '2028-01-06', 106532, 5000, 0, 0, 103014, '2026-10-06', 'service', 'disewa', '2026-10-03 05:12:02', '2026-10-03 05:12:02', NULL),
-	(11, 1, NULL, 2, 'AA 1121 LO', NULL, NULL, NULL, 'Pemilik Kendaraan 11', 'Purworejo', 'Mitsubishi Xpander', '2019', '2019', '1500 CC', 'Silver', 'NR101ED65635098', 'NMB836A727', 'BPKB000011', 'Hitam', 'Solar', 'AA', '013574', 259000, 75000, 759000, NULL, '2028-04-06', 6772, 5000, 0, 0, 5120, '2026-09-06', 'aman', 'service', '2026-11-09 10:22:45', '2026-11-09 10:22:45', NULL),
-	(12, 1, NULL, 3, 'AB 1132 MP', NULL, NULL, NULL, 'Pemilik Kendaraan 12', 'Kebumen', 'Mitsubishi Pajero', '2016', '2016', '1000 CC', 'Merah', 'NRBA899300E453F', 'NMFCA534D3', 'BPKB000012', 'Hitam', 'Pertamax Turbo', 'AB', '014808', 236000, 47000, 900000, NULL, '2028-04-06', 108124, 5000, 0, 0, 101418, '2026-02-06', 'service', 'bermasalah', '2026-12-17 02:31:34', '2026-12-17 02:31:34', NULL),
-	(13, 1, NULL, 1, 'AD 1143 NQ', NULL, NULL, NULL, 'Pemilik Kendaraan 13', 'Purwokerto', 'Mitsubishi L300', '2017', '2017', '1000 CC', 'Biru', 'NR28C8D02298AFE', 'NM18E9181C', 'BPKB000013', 'Hitam', 'Pertalite', 'AD', '016042', 498000, 53000, 1187000, NULL, '2028-02-06', 57176, 5000, 0, 0, 55306, '2026-03-06', 'aman', 'tersedia', '2026-01-15 03:31:11', '2026-01-15 03:31:11', NULL),
-	(14, 1, NULL, 2, 'AE 1154 OR', NULL, NULL, NULL, 'Pemilik Kendaraan 14', 'Temanggung', 'Mitsubishi Outlander', '2019', '2019', '1000 CC', 'Abu-abu', 'NR71E1B33FE3385', 'NM65CE77D8', 'BPKB000014', 'Hitam', 'Pertamax', 'AE', '017276', 404000, 38000, 1077000, NULL, '2027-10-06', 94852, 5000, 0, 0, 92770, '2026-06-06', 'service', 'disewa', '2026-02-27 05:58:14', '2026-02-27 05:58:14', NULL),
-	(15, 1, NULL, 3, 'AG 1165 PS', NULL, NULL, NULL, 'Pemilik Kendaraan 15', 'Kendal', 'Daihatsu Xenia', '2017', '2017', '1000 CC', 'Coklat', 'NR0188959EBD4CF', 'NMD99046EE', 'BPKB000015', 'Hitam', 'Solar', 'AG', '018510', 577000, 46000, 805000, NULL, '2027-04-06', 44436, 5000, 0, 0, 41862, '2026-08-06', 'aman', 'service', '2026-03-11 05:53:49', '2026-03-11 05:53:49', NULL),
-	(16, 1, NULL, 1, 'AA 1176 QT', NULL, NULL, NULL, 'Pemilik Kendaraan 16', 'Batang', 'Daihatsu Terios', '2022', '2022', '1000 CC', 'Kuning', 'NR4CFC5AB2A1B24', 'NM66FA2F56', 'BPKB000016', 'Hitam', 'Pertamax Turbo', 'AA', '019744', 223000, 77000, 947000, NULL, '2028-04-06', 7269, 5000, 0, 0, 5941, '2025-12-06', 'service', 'bermasalah', '2026-04-06 06:44:26', '2026-04-06 06:44:26', NULL),
-	(17, 1, NULL, 2, 'AB 1187 RU', NULL, NULL, NULL, 'Pemilik Kendaraan 17', 'Wonosobo', 'Daihatsu Sigra', '2016', '2016', '1500 CC', 'Hitam', 'NRB690B147D29AD', 'NMED999685', 'BPKB000017', 'Hitam', 'Pertalite', 'AB', '020978', 244000, 49000, 1893000, NULL, '2027-06-06', 8429, 5000, 0, 0, 5089, '2026-11-06', 'aman', 'tersedia', '2026-05-17 01:13:41', '2026-05-17 01:13:41', NULL),
-	(18, 1, NULL, 3, 'AD 1198 SV', NULL, NULL, NULL, 'Pemilik Kendaraan 18', 'Magelang', 'Daihatsu Gran Max', '2020', '2020', '500 CC', 'Putih', 'NR89F8444CB9A7D', 'NM8CD1481B', 'BPKB000018', 'Hitam', 'Pertamax', 'AD', '022212', 248000, 64000, 1513000, NULL, '2028-07-06', 0, 5000, 0, 0, 0, '2026-05-06', 'service', 'disewa', '2026-06-05 05:38:37', '2026-06-05 05:38:37', NULL),
-	(19, 1, NULL, 1, 'AE 1209 TW', NULL, NULL, NULL, 'Pemilik Kendaraan 19', 'Purworejo', 'Suzuki Ertiga', '2022', '2022', '1500 CC', 'Silver', 'NR67D11ED0217CF', 'NM0AAE1062', 'BPKB000019', 'Hitam', 'Solar', 'AE', '023446', 576000, 58000, 1405000, NULL, '2026-12-06', 59856, 5000, 0, 0, 56144, '2026-06-06', 'aman', 'service', '2026-07-08 02:26:30', '2026-07-08 02:26:30', NULL),
-	(20, 1, NULL, 2, 'AG 1220 UX', NULL, NULL, NULL, 'Pemilik Kendaraan 20', 'Kebumen', 'Suzuki APV', '2023', '2023', '1000 CC', 'Merah', 'NR4736A85D494F9', 'NM8C8EA669', 'BPKB000020', 'Hitam', 'Pertamax Turbo', 'AG', '024680', 300000, 80000, 995000, NULL, '2026-12-06', 112501, 5000, 0, 0, 104756, '2026-08-06', 'service', 'bermasalah', '2026-08-14 02:56:47', '2026-08-14 02:56:47', NULL),
-	(21, 1, NULL, 3, 'AA 1231 VY', NULL, NULL, NULL, 'Pemilik Kendaraan 21', 'Purwokerto', 'Suzuki Jimny', '2018', '2018', '1000 CC', 'Biru', 'NR6EBC3372CE7C9', 'NMB0B07747', 'BPKB000021', 'Hitam', 'Pertalite', 'AA', '025914', 385000, 53000, 774000, NULL, '2027-07-06', 27823, 5000, 0, 0, 25193, '2026-04-06', 'aman', 'tersedia', '2026-09-29 01:52:01', '2026-09-29 01:52:01', NULL),
-	(22, 1, NULL, 1, 'AB 1242 WZ', NULL, NULL, NULL, 'Pemilik Kendaraan 22', 'Temanggung', 'Suzuki Carry', '2017', '2017', '1000 CC', 'Abu-abu', 'NR62F120141685C', 'NM6AA28811', 'BPKB000022', 'Hitam', 'Pertamax', 'AB', '027148', 378000, 40000, 1878000, NULL, '2028-09-06', 40539, 5000, 0, 0, 33926, '2026-06-06', 'service', 'disewa', '2026-10-07 08:30:26', '2026-10-07 08:30:26', NULL),
-	(23, 1, NULL, 2, 'AD 1253 XA', NULL, NULL, NULL, 'Pemilik Kendaraan 23', 'Kendal', 'Nissan X-Trail', '2022', '2022', '1000 CC', 'Coklat', 'NRC5153735B748E', 'NMAB3A9544', 'BPKB000023', 'Hitam', 'Solar', 'AD', '028382', 502000, 47000, 1028000, NULL, '2027-11-06', 107960, 5000, 0, 0, 102879, '2026-01-06', 'aman', 'service', '2026-11-10 05:18:44', '2026-11-10 05:18:44', NULL),
-	(24, 1, NULL, 3, 'AE 1264 YB', NULL, NULL, NULL, 'Pemilik Kendaraan 24', 'Batang', 'Nissan Livina', '2020', '2020', '500 CC', 'Kuning', 'NR249973A0D8662', 'NMADFDF0BD', 'BPKB000024', 'Hitam', 'Pertamax Turbo', 'AE', '029616', 206000, 48000, 718000, NULL, '2028-11-06', 117864, 5000, 0, 0, 110387, '2026-05-06', 'service', 'bermasalah', '2026-12-11 10:50:20', '2026-12-11 10:50:20', NULL),
-	(25, 1, NULL, 1, 'AG 1275 ZC', NULL, NULL, NULL, 'Pemilik Kendaraan 25', 'Wonosobo', 'Nissan Terra', '2017', '2017', '1000 CC', 'Hitam', 'NR1233A73D59FC1', 'NM3B083C41', 'BPKB000025', 'Hitam', 'Pertalite', 'AG', '030850', 569000, 70000, 1859000, NULL, '2027-12-06', 98327, 5000, 0, 0, 91720, '2026-02-06', 'aman', 'tersedia', '2026-01-25 09:28:55', '2026-01-25 09:28:55', NULL),
-	(26, 1, NULL, 2, 'AA 1286 AD', NULL, NULL, NULL, 'Pemilik Kendaraan 26', 'Magelang', 'Isuzu Panther', '2024', '2024', '1500 CC', 'Putih', 'NR8B7FE74809E8F', 'NM11A757F7', 'BPKB000026', 'Hitam', 'Pertamax', 'AA', '032084', 277000, 32000, 538000, NULL, '2026-09-06', 17929, 5000, 0, 0, 14726, '2026-06-06', 'service', 'disewa', '2026-02-14 09:19:13', '2026-02-14 09:19:13', NULL),
-	(27, 1, NULL, 3, 'AB 1297 BE', NULL, NULL, NULL, 'Pemilik Kendaraan 27', 'Purworejo', 'Isuzu D-Max', '2020', '2020', '1500 CC', 'Silver', 'NRB559A1B082827', 'NM2BA7C96A', 'BPKB000027', 'Hitam', 'Solar', 'AB', '033318', 491000, 80000, 1503000, NULL, '2027-03-06', 53557, 5000, 0, 0, 47421, '2026-01-06', 'aman', 'service', '2026-03-15 10:50:05', '2026-03-15 10:50:05', NULL),
-	(28, 1, NULL, 1, 'AD 1308 CF', NULL, NULL, NULL, 'Pemilik Kendaraan 28', 'Kebumen', 'Isuzu Elf', '2024', '2024', '1000 CC', 'Merah', 'NR8868E52D15081', 'NMF004F89A', 'BPKB000028', 'Hitam', 'Pertamax Turbo', 'AD', '034552', 365000, 48000, 1114000, NULL, '2027-12-06', 24942, 5000, 0, 0, 19204, '2026-06-06', 'service', 'bermasalah', '2026-04-18 05:24:38', '2026-04-18 05:24:38', NULL),
-	(29, 1, NULL, 2, 'AE 1319 DG', NULL, NULL, NULL, 'Pemilik Kendaraan 29', 'Purwokerto', 'Wuling Almaz', '2021', '2021', '1000 CC', 'Biru', 'NR9B965F12D9041', 'NM09AD4CEA', 'BPKB000029', 'Hitam', 'Pertalite', 'AE', '035786', 583000, 66000, 1724000, NULL, '2027-12-06', 76083, 5000, 0, 0, 68404, '2026-02-06', 'aman', 'tersedia', '2026-05-12 08:38:32', '2026-05-12 08:38:32', NULL),
-	(30, 1, NULL, 3, 'AG 1330 EH', NULL, NULL, NULL, 'Pemilik Kendaraan 30', 'Temanggung', 'Wuling Air ev', '2020', '2020', '1500 CC', 'Abu-abu', 'NR5238145D8FA5E', 'NMB7E2C1AB', 'BPKB000030', 'Hitam', 'Pertamax', 'AG', '037020', 457000, 65000, 1134000, NULL, '2028-08-06', 100901, 5000, 0, 0, 93848, '2026-07-06', 'service', 'disewa', '2026-06-23 10:37:30', '2026-06-23 10:37:30', NULL),
-	(31, 1, NULL, 1, 'AA 1341 FI', NULL, NULL, NULL, 'Pemilik Kendaraan 31', 'Kendal', 'Toyota Avanza', '2015', '2015', '1000 CC', 'Coklat', 'NR8551649018B27', 'NMC0EF36C6', 'BPKB000031', 'Hitam', 'Solar', 'AA', '038254', 314000, 55000, 1852000, NULL, '2027-01-06', 62058, 5000, 0, 0, 58750, '2026-01-06', 'aman', 'service', '2026-07-04 07:04:44', '2026-07-04 07:04:44', NULL),
-	(32, 1, NULL, 2, 'AB 1352 GJ', NULL, NULL, NULL, 'Pemilik Kendaraan 32', 'Batang', 'Toyota Innova', '2017', '2017', '1000 CC', 'Kuning', 'NR83DC5F76D3D1F', 'NM1A73548C', 'BPKB000032', 'Hitam', 'Pertamax Turbo', 'AB', '039488', 467000, 37000, 688000, NULL, '2027-11-06', 82832, 5000, 0, 0, 79215, '2026-11-06', 'service', 'bermasalah', '2026-08-02 03:45:58', '2026-08-02 03:45:58', NULL),
-	(33, 1, NULL, 3, 'AD 1363 HK', NULL, NULL, NULL, 'Pemilik Kendaraan 33', 'Wonosobo', 'Toyota Rush', '2021', '2021', '500 CC', 'Hitam', 'NR7D8A942BB2B06', 'NMD7DE1C30', 'BPKB000033', 'Hitam', 'Pertalite', 'AD', '040722', 242000, 44000, 1888000, NULL, '2026-09-06', 115298, 5000, 0, 0, 107679, '2026-11-06', 'aman', 'tersedia', '2026-09-07 06:21:33', '2026-09-07 06:21:33', NULL),
-	(34, 1, NULL, 1, 'AE 1374 IL', NULL, NULL, NULL, 'Pemilik Kendaraan 34', 'Magelang', 'Toyota Fortuner', '2023', '2023', '1000 CC', 'Putih', 'NR6BB7CA4622D0E', 'NMBCAF1E4D', 'BPKB000034', 'Hitam', 'Pertamax', 'AE', '041956', 494000, 70000, 1427000, NULL, '2028-01-06', 94263, 5000, 0, 0, 91630, '2026-01-06', 'service', 'disewa', '2026-10-27 04:25:24', '2026-10-27 04:25:24', NULL),
-	(35, 1, NULL, 2, 'AG 1385 JM', NULL, NULL, NULL, 'Pemilik Kendaraan 35', 'Purworejo', 'Toyota Calya', '2023', '2023', '1500 CC', 'Silver', 'NR2B41A619C9BF1', 'NM796B7335', 'BPKB000035', 'Hitam', 'Solar', 'AG', '043190', 206000, 79000, 829000, NULL, '2027-01-06', 105844, 5000, 0, 0, 98349, '2026-04-06', 'aman', 'service', '2026-11-08 08:09:41', '2026-11-08 08:09:41', NULL),
-	(36, 1, NULL, 3, 'AA 1396 KN', NULL, NULL, NULL, 'Pemilik Kendaraan 36', 'Kebumen', 'Honda Brio', '2021', '2021', '1000 CC', 'Merah', 'NREF70459230C5C', 'NM5B1C5010', 'BPKB000036', 'Hitam', 'Pertamax Turbo', 'AA', '044424', 530000, 62000, 1020000, NULL, '2028-06-06', 107546, 5000, 0, 0, 105744, '2026-05-06', 'service', 'bermasalah', '2026-12-15 03:31:40', '2026-12-15 03:31:40', NULL),
-	(37, 1, NULL, 1, 'AB 1407 LO', NULL, NULL, NULL, 'Pemilik Kendaraan 37', 'Purwokerto', 'Honda Mobilio', '2024', '2024', '500 CC', 'Biru', 'NRB4F6268FE8E3C', 'NM66823A28', 'BPKB000037', 'Hitam', 'Pertalite', 'AB', '045658', 526000, 74000, 1461000, NULL, '2028-12-06', 44086, 5000, 0, 0, 36748, '2026-06-06', 'aman', 'tersedia', '2026-01-03 10:52:15', '2026-01-03 10:52:15', NULL),
-	(38, 1, NULL, 2, 'AD 1418 MP', NULL, NULL, NULL, 'Pemilik Kendaraan 38', 'Temanggung', 'Honda HR-V', '2016', '2016', '1500 CC', 'Abu-abu', 'NR09F7566B4E018', 'NM6D3C7CF5', 'BPKB000038', 'Hitam', 'Pertamax', 'AD', '046892', 216000, 30000, 1074000, NULL, '2027-12-06', 21087, 5000, 0, 0, 18169, '2026-11-06', 'service', 'disewa', '2026-02-25 04:16:31', '2026-02-25 04:16:31', NULL),
-	(39, 1, NULL, 3, 'AE 1429 NQ', NULL, NULL, NULL, 'Pemilik Kendaraan 39', 'Kendal', 'Honda CR-V', '2018', '2018', '1000 CC', 'Coklat', 'NR2DFC28E9E22E4', 'NMBE1C5CD3', 'BPKB000039', 'Hitam', 'Solar', 'AE', '048126', 555000, 62000, 1684000, NULL, '2027-06-06', 60659, 5000, 0, 0, 56159, '2026-05-06', 'aman', 'service', '2026-03-05 01:36:43', '2026-03-05 01:36:43', NULL),
-	(40, 1, NULL, 1, 'AG 1440 OR', NULL, NULL, NULL, 'Pemilik Kendaraan 40', 'Batang', 'Honda Jazz', '2015', '2015', '500 CC', 'Kuning', 'NRD21A1A31A7898', 'NM21C25BDA', 'BPKB000040', 'Hitam', 'Pertamax Turbo', 'AG', '049360', 515000, 75000, 1749000, NULL, '2028-04-06', 69322, 5000, 0, 0, 65553, '2026-10-06', 'service', 'bermasalah', '2026-04-07 08:13:35', '2026-04-07 08:13:35', NULL),
-	(41, 1, NULL, 2, 'AA 1451 PS', NULL, NULL, NULL, 'Pemilik Kendaraan 41', 'Wonosobo', 'Mitsubishi Xpander', '2022', '2022', '1000 CC', 'Hitam', 'NR5BB2C9B97AB51', 'NM20FFAE4E', 'BPKB000041', 'Hitam', 'Pertalite', 'AA', '050594', 358000, 78000, 685000, NULL, '2028-11-06', 59092, 5000, 0, 0, 55854, '2025-12-06', 'aman', 'tersedia', '2026-05-23 05:53:52', '2026-05-23 05:53:52', NULL),
-	(42, 1, NULL, 3, 'AB 1462 QT', NULL, NULL, NULL, 'Pemilik Kendaraan 42', 'Magelang', 'Mitsubishi Pajero', '2024', '2024', '500 CC', 'Putih', 'NR4DB76BF66AFB5', 'NM68D57762', 'BPKB000042', 'Hitam', 'Pertamax', 'AB', '051828', 386000, 56000, 929000, NULL, '2027-07-06', 68356, 5000, 0, 0, 65769, '2026-11-06', 'service', 'disewa', '2026-06-08 06:15:37', '2026-06-08 06:15:37', NULL),
-	(43, 1, NULL, 1, 'AD 1473 RU', NULL, NULL, NULL, 'Pemilik Kendaraan 43', 'Purworejo', 'Mitsubishi L300', '2015', '2015', '1500 CC', 'Silver', 'NR0DC971245341E', 'NMBA4C4814', 'BPKB000043', 'Hitam', 'Solar', 'AD', '053062', 506000, 59000, 801000, NULL, '2027-07-06', 89673, 5000, 0, 0, 86047, '2026-11-06', 'aman', 'service', '2026-07-11 09:54:26', '2026-07-11 09:54:26', NULL),
-	(44, 1, NULL, 2, 'AE 1484 SV', NULL, NULL, NULL, 'Pemilik Kendaraan 44', 'Kebumen', 'Mitsubishi Outlander', '2019', '2019', '500 CC', 'Merah', 'NR476664C2FBE1E', 'NMB8004991', 'BPKB000044', 'Hitam', 'Pertamax Turbo', 'AE', '054296', 267000, 41000, 1837000, NULL, '2027-04-06', 48729, 5000, 0, 0, 45370, '2026-06-06', 'service', 'bermasalah', '2026-08-02 08:39:01', '2026-08-02 08:39:01', NULL),
-	(45, 1, NULL, 3, 'AG 1495 TW', NULL, NULL, NULL, 'Pemilik Kendaraan 45', 'Purwokerto', 'Daihatsu Xenia', '2018', '2018', '1000 CC', 'Biru', 'NR7627556EB210F', 'NMF58C9AE1', 'BPKB000045', 'Hitam', 'Pertalite', 'AG', '055530', 246000, 64000, 1677000, NULL, '2027-12-06', 111700, 5000, 0, 0, 104973, '2026-08-06', 'aman', 'tersedia', '2026-09-08 09:15:11', '2026-09-08 09:15:11', NULL),
-	(46, 1, NULL, 1, 'AA 1506 UX', NULL, NULL, NULL, 'Pemilik Kendaraan 46', 'Temanggung', 'Daihatsu Terios', '2016', '2016', '1500 CC', 'Abu-abu', 'NR10E297C43FFA9', 'NM06A94CA6', 'BPKB000046', 'Hitam', 'Pertamax', 'AA', '056764', 519000, 60000, 1806000, NULL, '2028-12-06', 96730, 5000, 0, 0, 89645, '2026-09-06', 'service', 'disewa', '2026-10-19 06:53:14', '2026-10-19 06:53:14', NULL),
-	(47, 1, NULL, 2, 'AB 1517 VY', NULL, NULL, NULL, 'Pemilik Kendaraan 47', 'Kendal', 'Daihatsu Sigra', '2017', '2017', '1000 CC', 'Coklat', 'NRF3E8AC22132E1', 'NM16A92731', 'BPKB000047', 'Hitam', 'Solar', 'AB', '057998', 232000, 46000, 1648000, NULL, '2026-11-06', 27192, 5000, 0, 0, 21281, '2026-10-06', 'aman', 'service', '2026-11-06 08:14:12', '2026-11-06 08:14:12', NULL),
-	(48, 1, NULL, 3, 'AD 1528 WZ', NULL, NULL, NULL, 'Pemilik Kendaraan 48', 'Batang', 'Daihatsu Gran Max', '2021', '2021', '500 CC', 'Kuning', 'NR8F3EB52F6AA35', 'NM161F258D', 'BPKB000048', 'Hitam', 'Pertamax Turbo', 'AD', '059232', 428000, 51000, 1591000, NULL, '2028-11-06', 0, 5000, 0, 0, 0, '2026-09-06', 'service', 'bermasalah', '2026-12-21 07:16:37', '2026-12-21 07:16:37', NULL),
-	(49, 1, NULL, 1, 'AE 1539 XA', NULL, NULL, NULL, 'Pemilik Kendaraan 49', 'Wonosobo', 'Suzuki Ertiga', '2018', '2018', '1000 CC', 'Hitam', 'NREDD43B2F51720', 'NMDE6CB379', 'BPKB000049', 'Hitam', 'Pertalite', 'AE', '060466', 509000, 69000, 1114000, NULL, '2027-10-06', 11295, 5000, 0, 0, 3337, '2026-07-06', 'aman', 'tersedia', '2026-01-19 10:41:45', '2026-01-19 10:41:45', NULL),
-	(50, 1, NULL, 2, 'AG 1550 YB', NULL, NULL, NULL, 'Pemilik Kendaraan 50', 'Magelang', 'Suzuki APV', '2020', '2020', '1000 CC', 'Putih', 'NREBB917F2E3BB4', 'NM0093B6FC', 'BPKB000050', 'Hitam', 'Pertamax', 'AG', '061700', 518000, 73000, 591000, NULL, '2026-09-06', 75214, 5000, 0, 0, 74072, '2025-12-06', 'service', 'disewa', '2026-02-09 01:27:12', '2026-02-09 01:27:12', NULL),
-	(51, 1, NULL, 7, 'B 1234 TEST', NULL, NULL, NULL, 'Test Owner 1', 'Jakarta', 'Toyota Avanza', '2020', '2020', '1500 CC', 'Putih', 'NRTEST001', 'NMTEST001', 'BPKBTEST001', 'Hitam', 'Pertalite', 'B', '001234', 20000, 20000, 1000000, NULL, '2027-12-06', 50000, 5000, 0, 0, 48000, '2026-10-06', 'aman', 'tersedia', '2026-12-05 17:51:50', '2026-12-05 17:51:50', NULL),
-	(52, 1, NULL, 8, 'B 5678 TEST', NULL, NULL, NULL, 'Test Owner 2', 'Jakarta', 'Daihatsu Xenia', '2021', '2021', '1300 CC', 'Silver', 'NRTEST002', 'NMTEST002', 'BPKBTEST002', 'Hitam', 'Pertamax', 'B', '005678', 20000, 20000, 1000000, NULL, '2027-12-06', 30000, 5000, 0, 0, 27000, '2026-11-06', 'aman', 'tersedia', '2026-12-05 17:51:50', '2026-12-05 17:51:50', NULL),
-	(53, 1, NULL, 9, 'B 9012 TEST', NULL, NULL, NULL, 'Test Owner 3', 'Jakarta', 'Suzuki Ertiga', '2022', '2022', '1500 CC', 'Hitam', 'NRTEST003', 'NMTEST003', 'BPKBTEST003', 'Hitam', 'Pertalite', 'B', '009012', 20000, 20000, 1000000, NULL, '2027-12-06', 15000, 5000, 0, 0, 12000, '2026-11-15', 'aman', 'tersedia', '2026-12-05 17:51:50', '2026-12-05 17:51:50', NULL);
+	(1, 1, NULL, 1, 'AA 1011 BE', NULL, NULL, NULL, 'Pemilik Kendaraan 1', 'Wonosobo', 'Toyota Avanza', '2020', '2020', '1500 CC', 'Hitam', 'NRFC5E3E437C60E', 'NMEAA566D8', 'BPKB000001', 'Hitam', 'Pertalite', 'AA', '001234', 347000, 58000, 965000, NULL, '2027-05-17', 36952, 5000, 0, 0, 33133, '2025-12-17', 'aman', 'tersedia', '2026-01-27 07:01:33', '2026-01-27 07:01:33', NULL),
+	(2, 1, NULL, 2, 'AB 1022 CF', NULL, NULL, NULL, 'Pemilik Kendaraan 2', 'Magelang', 'Toyota Innova', '2024', '2024', '1500 CC', 'Putih', 'NR347D8BAA75F0E', 'NMA267766B', 'BPKB000002', 'Hitam', 'Pertamax', 'AB', '002468', 361000, 69000, 1654000, NULL, '2028-09-17', 36886, 5000, 0, 0, 29759, '2026-05-17', 'service', 'disewa', '2026-02-10 09:42:07', '2026-02-10 09:42:07', NULL),
+	(3, 1, NULL, 3, 'AD 1033 DG', NULL, NULL, NULL, 'Pemilik Kendaraan 3', 'Purworejo', 'Toyota Rush', '2022', '2022', '1000 CC', 'Silver', 'NR05BCAB37A5B5E', 'NM7DA12124', 'BPKB000003', 'Hitam', 'Solar', 'AD', '003702', 443000, 60000, 1437000, NULL, '2026-10-17', 45309, 5000, 0, 0, 41272, '2026-09-17', 'aman', 'service', '2026-03-30 01:18:07', '2026-03-30 01:18:07', NULL),
+	(4, 1, NULL, 1, 'AE 1044 EH', NULL, NULL, NULL, 'Pemilik Kendaraan 4', 'Kebumen', 'Toyota Fortuner', '2018', '2018', '500 CC', 'Merah', 'NRD9F1155CE77F7', 'NM96142E2A', 'BPKB000004', 'Hitam', 'Pertamax Turbo', 'AE', '004936', 371000, 38000, 848000, NULL, '2027-08-17', 19772, 5000, 0, 0, 18687, '2026-06-17', 'service', 'bermasalah', '2026-04-15 03:06:47', '2026-04-15 03:06:47', NULL),
+	(5, 1, NULL, 2, 'AG 1055 FI', NULL, NULL, NULL, 'Pemilik Kendaraan 5', 'Purwokerto', 'Toyota Calya', '2023', '2023', '500 CC', 'Biru', 'NRC2DBC1270E648', 'NMCABF6A7D', 'BPKB000005', 'Hitam', 'Pertalite', 'AG', '006170', 310000, 33000, 1860000, NULL, '2028-07-17', 9081, 5000, 0, 0, 5243, '2026-07-17', 'aman', 'tersedia', '2026-05-03 07:23:02', '2026-05-03 07:23:02', NULL),
+	(6, 1, NULL, 3, 'AA 1066 GJ', NULL, NULL, NULL, 'Pemilik Kendaraan 6', 'Temanggung', 'Honda Brio', '2021', '2021', '500 CC', 'Abu-abu', 'NRD5527EB4A669D', 'NM787F80E0', 'BPKB000006', 'Hitam', 'Pertamax', 'AA', '007404', 236000, 47000, 1404000, NULL, '2027-10-17', 37825, 5000, 0, 0, 30019, '2026-01-17', 'service', 'disewa', '2026-06-20 03:15:34', '2026-06-20 03:15:34', NULL),
+	(7, 1, NULL, 1, 'AB 1077 HK', NULL, NULL, NULL, 'Pemilik Kendaraan 7', 'Kendal', 'Honda Mobilio', '2022', '2022', '1500 CC', 'Coklat', 'NRF6B081BFC804D', 'NM238F09D0', 'BPKB000007', 'Hitam', 'Solar', 'AB', '008638', 494000, 69000, 1360000, NULL, '2028-12-17', 20115, 5000, 0, 0, 18341, '2026-06-17', 'aman', 'service', '2026-07-17 07:18:00', '2026-07-17 07:18:00', NULL),
+	(8, 1, NULL, 2, 'AD 1088 IL', NULL, NULL, NULL, 'Pemilik Kendaraan 8', 'Batang', 'Honda HR-V', '2018', '2018', '1000 CC', 'Kuning', 'NRC71D2E264F12E', 'NMB3E50BB9', 'BPKB000008', 'Hitam', 'Pertamax Turbo', 'AD', '009872', 484000, 73000, 526000, NULL, '2027-12-17', 99162, 5000, 0, 0, 93910, '2026-08-17', 'service', 'bermasalah', '2026-08-27 10:32:14', '2026-08-27 10:32:14', NULL),
+	(9, 1, NULL, 3, 'AE 1099 JM', NULL, NULL, NULL, 'Pemilik Kendaraan 9', 'Wonosobo', 'Honda CR-V', '2024', '2024', '500 CC', 'Hitam', 'NR28CB98ADDC49A', 'NM95D7A4AD', 'BPKB000009', 'Hitam', 'Pertalite', 'AE', '011106', 430000, 60000, 1843000, NULL, '2026-12-17', 8090, 5000, 0, 0, 1983, '2026-09-17', 'aman', 'tersedia', '2026-09-24 04:08:37', '2026-09-24 04:08:37', NULL),
+	(10, 1, NULL, 1, 'AG 1110 KN', NULL, NULL, NULL, 'Pemilik Kendaraan 10', 'Magelang', 'Honda Jazz', '2016', '2016', '500 CC', 'Putih', 'NRC7018438D4E08', 'NMA21DC861', 'BPKB000010', 'Hitam', 'Pertamax', 'AG', '012340', 461000, 47000, 949000, NULL, '2028-01-17', 100895, 5000, 0, 0, 94773, '2026-08-17', 'service', 'disewa', '2026-10-23 04:04:25', '2026-10-23 04:04:25', NULL),
+	(11, 1, NULL, 2, 'AA 1121 LO', NULL, NULL, NULL, 'Pemilik Kendaraan 11', 'Purworejo', 'Mitsubishi Xpander', '2016', '2016', '500 CC', 'Silver', 'NR101ED65635098', 'NMB836A727', 'BPKB000011', 'Hitam', 'Solar', 'AA', '013574', 328000, 56000, 505000, NULL, '2027-01-17', 22298, 5000, 0, 0, 19471, '2026-10-17', 'aman', 'service', '2026-11-01 10:41:43', '2026-11-01 10:41:43', NULL),
+	(12, 1, NULL, 3, 'AB 1132 MP', NULL, NULL, NULL, 'Pemilik Kendaraan 12', 'Kebumen', 'Mitsubishi Pajero', '2022', '2022', '500 CC', 'Merah', 'NRBA899300E453F', 'NMFCA534D3', 'BPKB000012', 'Hitam', 'Pertamax Turbo', 'AB', '014808', 272000, 60000, 989000, NULL, '2027-09-17', 107879, 5000, 0, 0, 104934, '2026-11-17', 'service', 'bermasalah', '2026-12-20 07:45:54', '2026-12-20 07:45:54', NULL),
+	(13, 1, NULL, 1, 'AD 1143 NQ', NULL, NULL, NULL, 'Pemilik Kendaraan 13', 'Purwokerto', 'Mitsubishi L300', '2020', '2020', '1500 CC', 'Biru', 'NR28C8D02298AFE', 'NM18E9181C', 'BPKB000013', 'Hitam', 'Pertalite', 'AD', '016042', 325000, 67000, 1196000, NULL, '2027-01-17', 104102, 5000, 0, 0, 97724, '2026-03-17', 'aman', 'tersedia', '2026-01-22 07:45:44', '2026-01-22 07:45:44', NULL),
+	(14, 1, NULL, 2, 'AE 1154 OR', NULL, NULL, NULL, 'Pemilik Kendaraan 14', 'Temanggung', 'Mitsubishi Outlander', '2019', '2019', '1000 CC', 'Abu-abu', 'NR71E1B33FE3385', 'NM65CE77D8', 'BPKB000014', 'Hitam', 'Pertamax', 'AE', '017276', 400000, 66000, 1992000, NULL, '2026-09-17', 14534, 5000, 0, 0, 12030, '2026-01-17', 'service', 'disewa', '2026-02-07 04:57:15', '2026-02-07 04:57:15', NULL),
+	(15, 1, NULL, 3, 'AG 1165 PS', NULL, NULL, NULL, 'Pemilik Kendaraan 15', 'Kendal', 'Daihatsu Xenia', '2024', '2024', '500 CC', 'Coklat', 'NR0188959EBD4CF', 'NMD99046EE', 'BPKB000015', 'Hitam', 'Solar', 'AG', '018510', 286000, 64000, 947000, NULL, '2027-02-17', 27532, 5000, 0, 0, 25594, '2026-11-17', 'aman', 'service', '2026-03-06 01:22:22', '2026-03-06 01:22:22', NULL),
+	(16, 1, NULL, 1, 'AA 1176 QT', NULL, NULL, NULL, 'Pemilik Kendaraan 16', 'Batang', 'Daihatsu Terios', '2024', '2024', '1000 CC', 'Kuning', 'NR4CFC5AB2A1B24', 'NM66FA2F56', 'BPKB000016', 'Hitam', 'Pertamax Turbo', 'AA', '019744', 461000, 63000, 998000, NULL, '2028-09-17', 103329, 5000, 0, 0, 98874, '2026-04-17', 'service', 'bermasalah', '2026-04-11 10:31:37', '2026-04-11 10:31:37', NULL),
+	(17, 1, NULL, 2, 'AB 1187 RU', NULL, NULL, NULL, 'Pemilik Kendaraan 17', 'Wonosobo', 'Daihatsu Sigra', '2018', '2018', '1000 CC', 'Hitam', 'NRB690B147D29AD', 'NMED999685', 'BPKB000017', 'Hitam', 'Pertalite', 'AB', '020978', 421000, 78000, 1954000, NULL, '2028-11-17', 45362, 5000, 0, 0, 41328, '2026-03-17', 'aman', 'tersedia', '2026-05-18 05:22:00', '2026-05-18 05:22:00', NULL),
+	(18, 1, NULL, 3, 'AD 1198 SV', NULL, NULL, NULL, 'Pemilik Kendaraan 18', 'Magelang', 'Daihatsu Gran Max', '2017', '2017', '1000 CC', 'Putih', 'NR89F8444CB9A7D', 'NM8CD1481B', 'BPKB000018', 'Hitam', 'Pertamax', 'AD', '022212', 311000, 54000, 1775000, NULL, '2028-02-17', 0, 5000, 0, 0, 0, '2026-07-17', 'service', 'disewa', '2026-06-08 09:20:33', '2026-06-08 09:20:33', NULL),
+	(19, 1, NULL, 1, 'AE 1209 TW', NULL, NULL, NULL, 'Pemilik Kendaraan 19', 'Purworejo', 'Suzuki Ertiga', '2015', '2015', '1500 CC', 'Silver', 'NR67D11ED0217CF', 'NM0AAE1062', 'BPKB000019', 'Hitam', 'Solar', 'AE', '023446', 415000, 34000, 1745000, NULL, '2027-06-17', 106499, 5000, 0, 0, 98920, '2026-02-17', 'aman', 'service', '2026-07-20 10:33:39', '2026-07-20 10:33:39', NULL),
+	(20, 1, NULL, 2, 'AG 1220 UX', NULL, NULL, NULL, 'Pemilik Kendaraan 20', 'Kebumen', 'Suzuki APV', '2017', '2017', '500 CC', 'Merah', 'NR4736A85D494F9', 'NM8C8EA669', 'BPKB000020', 'Hitam', 'Pertamax Turbo', 'AG', '024680', 455000, 80000, 1645000, NULL, '2027-09-17', 88307, 5000, 0, 0, 81900, '2026-04-17', 'service', 'bermasalah', '2026-08-07 08:58:32', '2026-08-07 08:58:32', NULL),
+	(21, 1, NULL, 3, 'AA 1231 VY', NULL, NULL, NULL, 'Pemilik Kendaraan 21', 'Purwokerto', 'Suzuki Jimny', '2022', '2022', '1500 CC', 'Biru', 'NR6EBC3372CE7C9', 'NMB0B07747', 'BPKB000021', 'Hitam', 'Pertalite', 'AA', '025914', 514000, 63000, 1198000, NULL, '2028-08-17', 44927, 5000, 0, 0, 38937, '2026-08-17', 'aman', 'tersedia', '2026-09-08 09:06:02', '2026-09-08 09:06:02', NULL),
+	(22, 1, NULL, 1, 'AB 1242 WZ', NULL, NULL, NULL, 'Pemilik Kendaraan 22', 'Temanggung', 'Suzuki Carry', '2019', '2019', '1000 CC', 'Abu-abu', 'NR62F120141685C', 'NM6AA28811', 'BPKB000022', 'Hitam', 'Pertamax', 'AB', '027148', 588000, 70000, 1838000, NULL, '2028-05-17', 94937, 5000, 0, 0, 93281, '2026-05-17', 'service', 'disewa', '2026-10-04 09:39:18', '2026-10-04 09:39:18', NULL),
+	(23, 1, NULL, 2, 'AD 1253 XA', NULL, NULL, NULL, 'Pemilik Kendaraan 23', 'Kendal', 'Nissan X-Trail', '2019', '2019', '500 CC', 'Coklat', 'NRC5153735B748E', 'NMAB3A9544', 'BPKB000023', 'Hitam', 'Solar', 'AD', '028382', 248000, 55000, 1260000, NULL, '2027-07-17', 106699, 5000, 0, 0, 104578, '2026-07-17', 'aman', 'service', '2026-11-02 09:00:39', '2026-11-02 09:00:39', NULL),
+	(24, 1, NULL, 3, 'AE 1264 YB', NULL, NULL, NULL, 'Pemilik Kendaraan 24', 'Batang', 'Nissan Livina', '2019', '2019', '1000 CC', 'Kuning', 'NR249973A0D8662', 'NMADFDF0BD', 'BPKB000024', 'Hitam', 'Pertamax Turbo', 'AE', '029616', 499000, 56000, 1182000, NULL, '2026-12-17', 22895, 5000, 0, 0, 19808, '2026-10-17', 'service', 'bermasalah', '2026-12-16 08:41:40', '2026-12-16 08:41:40', NULL),
+	(25, 1, NULL, 1, 'AG 1275 ZC', NULL, NULL, NULL, 'Pemilik Kendaraan 25', 'Wonosobo', 'Nissan Terra', '2015', '2015', '1000 CC', 'Hitam', 'NR1233A73D59FC1', 'NM3B083C41', 'BPKB000025', 'Hitam', 'Pertalite', 'AG', '030850', 522000, 31000, 1938000, NULL, '2027-11-17', 57666, 5000, 0, 0, 51576, '2026-03-17', 'aman', 'tersedia', '2026-01-14 09:50:38', '2026-01-14 09:50:38', NULL),
+	(26, 1, NULL, 2, 'AA 1286 AD', NULL, NULL, NULL, 'Pemilik Kendaraan 26', 'Magelang', 'Isuzu Panther', '2018', '2018', '1500 CC', 'Putih', 'NR8B7FE74809E8F', 'NM11A757F7', 'BPKB000026', 'Hitam', 'Pertamax', 'AA', '032084', 504000, 63000, 791000, NULL, '2027-02-17', 6758, 5000, 0, 0, 1473, '2026-09-17', 'service', 'disewa', '2026-02-24 04:44:20', '2026-02-24 04:44:20', NULL),
+	(27, 1, NULL, 3, 'AB 1297 BE', NULL, NULL, NULL, 'Pemilik Kendaraan 27', 'Purworejo', 'Isuzu D-Max', '2016', '2016', '500 CC', 'Silver', 'NRB559A1B082827', 'NM2BA7C96A', 'BPKB000027', 'Hitam', 'Solar', 'AB', '033318', 359000, 43000, 1904000, NULL, '2028-01-17', 106922, 5000, 0, 0, 101939, '2026-02-17', 'aman', 'service', '2026-03-29 09:45:07', '2026-03-29 09:45:07', NULL),
+	(28, 1, NULL, 1, 'AD 1308 CF', NULL, NULL, NULL, 'Pemilik Kendaraan 28', 'Kebumen', 'Isuzu Elf', '2020', '2020', '1000 CC', 'Merah', 'NR8868E52D15081', 'NMF004F89A', 'BPKB000028', 'Hitam', 'Pertamax Turbo', 'AD', '034552', 522000, 66000, 695000, NULL, '2027-05-17', 56219, 5000, 0, 0, 53928, '2026-09-17', 'service', 'bermasalah', '2026-04-14 03:57:20', '2026-04-14 03:57:20', NULL),
+	(29, 1, NULL, 2, 'AE 1319 DG', NULL, NULL, NULL, 'Pemilik Kendaraan 29', 'Purwokerto', 'Wuling Almaz', '2023', '2023', '1500 CC', 'Biru', 'NR9B965F12D9041', 'NM09AD4CEA', 'BPKB000029', 'Hitam', 'Pertalite', 'AE', '035786', 523000, 46000, 556000, NULL, '2027-07-17', 6575, 5000, 0, 0, 4023, '2026-10-17', 'aman', 'tersedia', '2026-05-19 01:31:40', '2026-05-19 01:31:40', NULL),
+	(30, 1, NULL, 3, 'AG 1330 EH', NULL, NULL, NULL, 'Pemilik Kendaraan 30', 'Temanggung', 'Wuling Air ev', '2022', '2022', '1500 CC', 'Abu-abu', 'NR5238145D8FA5E', 'NMB7E2C1AB', 'BPKB000030', 'Hitam', 'Pertamax', 'AG', '037020', 248000, 42000, 1381000, NULL, '2027-04-17', 82446, 5000, 0, 0, 76805, '2026-04-17', 'service', 'disewa', '2026-06-13 10:06:28', '2026-06-13 10:06:28', NULL),
+	(31, 1, NULL, 1, 'AA 1341 FI', NULL, NULL, NULL, 'Pemilik Kendaraan 31', 'Kendal', 'Toyota Avanza', '2017', '2017', '500 CC', 'Coklat', 'NR8551649018B27', 'NMC0EF36C6', 'BPKB000031', 'Hitam', 'Solar', 'AA', '038254', 240000, 57000, 1872000, NULL, '2027-10-17', 90574, 5000, 0, 0, 89385, '2026-04-17', 'aman', 'service', '2026-07-11 06:23:45', '2026-07-11 06:23:45', NULL),
+	(32, 1, NULL, 2, 'AB 1352 GJ', NULL, NULL, NULL, 'Pemilik Kendaraan 32', 'Batang', 'Toyota Innova', '2021', '2021', '500 CC', 'Kuning', 'NR83DC5F76D3D1F', 'NM1A73548C', 'BPKB000032', 'Hitam', 'Pertamax Turbo', 'AB', '039488', 301000, 76000, 1220000, NULL, '2028-08-17', 77155, 5000, 0, 0, 75829, '2026-09-17', 'service', 'bermasalah', '2026-08-27 05:26:20', '2026-08-27 05:26:20', NULL),
+	(33, 1, NULL, 3, 'AD 1363 HK', NULL, NULL, NULL, 'Pemilik Kendaraan 33', 'Wonosobo', 'Toyota Rush', '2016', '2016', '500 CC', 'Hitam', 'NR7D8A942BB2B06', 'NMD7DE1C30', 'BPKB000033', 'Hitam', 'Pertalite', 'AD', '040722', 245000, 68000, 1295000, NULL, '2026-11-17', 60613, 5000, 0, 0, 53095, '2026-07-17', 'aman', 'tersedia', '2026-09-30 05:38:37', '2026-09-30 05:38:37', NULL),
+	(34, 1, NULL, 1, 'AE 1374 IL', NULL, NULL, NULL, 'Pemilik Kendaraan 34', 'Magelang', 'Toyota Fortuner', '2016', '2016', '1500 CC', 'Putih', 'NR6BB7CA4622D0E', 'NMBCAF1E4D', 'BPKB000034', 'Hitam', 'Pertamax', 'AE', '041956', 362000, 49000, 822000, NULL, '2027-10-17', 39433, 5000, 0, 0, 31484, '2026-08-17', 'service', 'disewa', '2026-10-29 02:20:44', '2026-10-29 02:20:44', NULL),
+	(35, 1, NULL, 2, 'AG 1385 JM', NULL, NULL, NULL, 'Pemilik Kendaraan 35', 'Purworejo', 'Toyota Calya', '2021', '2021', '1500 CC', 'Silver', 'NR2B41A619C9BF1', 'NM796B7335', 'BPKB000035', 'Hitam', 'Solar', 'AG', '043190', 263000, 69000, 741000, NULL, '2027-08-17', 11109, 5000, 0, 0, 6194, '2026-04-17', 'aman', 'service', '2026-11-14 10:50:05', '2026-11-14 10:50:05', NULL),
+	(36, 1, NULL, 3, 'AA 1396 KN', NULL, NULL, NULL, 'Pemilik Kendaraan 36', 'Kebumen', 'Honda Brio', '2021', '2021', '1500 CC', 'Merah', 'NREF70459230C5C', 'NM5B1C5010', 'BPKB000036', 'Hitam', 'Pertamax Turbo', 'AA', '044424', 207000, 72000, 1648000, NULL, '2028-03-17', 107297, 5000, 0, 0, 104361, '2026-06-17', 'service', 'bermasalah', '2026-12-26 01:34:19', '2026-12-26 01:34:19', NULL),
+	(37, 1, NULL, 1, 'AB 1407 LO', NULL, NULL, NULL, 'Pemilik Kendaraan 37', 'Purwokerto', 'Honda Mobilio', '2015', '2015', '500 CC', 'Biru', 'NRB4F6268FE8E3C', 'NM66823A28', 'BPKB000037', 'Hitam', 'Pertalite', 'AB', '045658', 266000, 46000, 1124000, NULL, '2027-07-17', 68546, 5000, 0, 0, 60883, '2026-02-17', 'aman', 'tersedia', '2026-01-29 04:56:52', '2026-01-29 04:56:52', NULL),
+	(38, 1, NULL, 2, 'AD 1418 MP', NULL, NULL, NULL, 'Pemilik Kendaraan 38', 'Temanggung', 'Honda HR-V', '2020', '2020', '500 CC', 'Abu-abu', 'NR09F7566B4E018', 'NM6D3C7CF5', 'BPKB000038', 'Hitam', 'Pertamax', 'AD', '046892', 217000, 62000, 1653000, NULL, '2027-10-17', 17024, 5000, 0, 0, 14744, '2026-10-17', 'service', 'disewa', '2026-02-27 05:34:21', '2026-02-27 05:34:21', NULL),
+	(39, 1, NULL, 3, 'AE 1429 NQ', NULL, NULL, NULL, 'Pemilik Kendaraan 39', 'Kendal', 'Honda CR-V', '2017', '2017', '500 CC', 'Coklat', 'NR2DFC28E9E22E4', 'NMBE1C5CD3', 'BPKB000039', 'Hitam', 'Solar', 'AE', '048126', 597000, 44000, 1037000, NULL, '2027-12-17', 5263, 5000, 0, 0, 1903, '2026-04-17', 'aman', 'service', '2026-03-21 02:41:57', '2026-03-21 02:41:57', NULL),
+	(40, 1, NULL, 1, 'AG 1440 OR', NULL, NULL, NULL, 'Pemilik Kendaraan 40', 'Batang', 'Honda Jazz', '2023', '2023', '1500 CC', 'Kuning', 'NRD21A1A31A7898', 'NM21C25BDA', 'BPKB000040', 'Hitam', 'Pertamax Turbo', 'AG', '049360', 435000, 35000, 958000, NULL, '2028-07-17', 29475, 5000, 0, 0, 25095, '2026-08-17', 'service', 'bermasalah', '2026-04-07 03:21:20', '2026-04-07 03:21:20', NULL),
+	(41, 1, NULL, 2, 'AA 1451 PS', NULL, NULL, NULL, 'Pemilik Kendaraan 41', 'Wonosobo', 'Mitsubishi Xpander', '2015', '2015', '1000 CC', 'Hitam', 'NR5BB2C9B97AB51', 'NM20FFAE4E', 'BPKB000041', 'Hitam', 'Pertalite', 'AA', '050594', 400000, 63000, 585000, NULL, '2028-01-17', 113365, 5000, 0, 0, 110495, '2026-11-17', 'aman', 'tersedia', '2026-05-31 10:05:46', '2026-05-31 10:05:46', NULL),
+	(42, 1, NULL, 3, 'AB 1462 QT', NULL, NULL, NULL, 'Pemilik Kendaraan 42', 'Magelang', 'Mitsubishi Pajero', '2024', '2024', '1000 CC', 'Putih', 'NR4DB76BF66AFB5', 'NM68D57762', 'BPKB000042', 'Hitam', 'Pertamax', 'AB', '051828', 421000, 79000, 787000, NULL, '2027-09-17', 106776, 5000, 0, 0, 101400, '2026-09-17', 'service', 'disewa', '2026-06-17 09:20:33', '2026-06-17 09:20:33', NULL),
+	(43, 1, NULL, 1, 'AD 1473 RU', NULL, NULL, NULL, 'Pemilik Kendaraan 43', 'Purworejo', 'Mitsubishi L300', '2017', '2017', '500 CC', 'Silver', 'NR0DC971245341E', 'NMBA4C4814', 'BPKB000043', 'Hitam', 'Solar', 'AD', '053062', 328000, 56000, 1519000, NULL, '2027-09-17', 22171, 5000, 0, 0, 18397, '2025-12-17', 'aman', 'service', '2026-07-12 07:23:23', '2026-07-12 07:23:23', NULL),
+	(44, 1, NULL, 2, 'AE 1484 SV', NULL, NULL, NULL, 'Pemilik Kendaraan 44', 'Kebumen', 'Mitsubishi Outlander', '2015', '2015', '1500 CC', 'Merah', 'NR476664C2FBE1E', 'NMB8004991', 'BPKB000044', 'Hitam', 'Pertamax Turbo', 'AE', '054296', 335000, 72000, 1749000, NULL, '2028-01-17', 16240, 5000, 0, 0, 12891, '2026-05-17', 'service', 'bermasalah', '2026-08-19 08:36:06', '2026-08-19 08:36:06', NULL),
+	(45, 1, NULL, 3, 'AG 1495 TW', NULL, NULL, NULL, 'Pemilik Kendaraan 45', 'Purwokerto', 'Daihatsu Xenia', '2020', '2020', '500 CC', 'Biru', 'NR7627556EB210F', 'NMF58C9AE1', 'BPKB000045', 'Hitam', 'Pertalite', 'AG', '055530', 465000, 48000, 599000, NULL, '2028-05-17', 92758, 5000, 0, 0, 84766, '2026-04-17', 'aman', 'tersedia', '2026-09-28 02:21:00', '2026-09-28 02:21:00', NULL),
+	(46, 1, NULL, 1, 'AA 1506 UX', NULL, NULL, NULL, 'Pemilik Kendaraan 46', 'Temanggung', 'Daihatsu Terios', '2024', '2024', '500 CC', 'Abu-abu', 'NR10E297C43FFA9', 'NM06A94CA6', 'BPKB000046', 'Hitam', 'Pertamax', 'AA', '056764', 452000, 55000, 1557000, NULL, '2028-11-17', 53517, 5000, 0, 0, 51808, '2026-07-17', 'service', 'disewa', '2026-10-19 03:19:05', '2026-10-19 03:19:05', NULL),
+	(47, 1, NULL, 2, 'AB 1517 VY', NULL, NULL, NULL, 'Pemilik Kendaraan 47', 'Kendal', 'Daihatsu Sigra', '2022', '2022', '1000 CC', 'Coklat', 'NRF3E8AC22132E1', 'NM16A92731', 'BPKB000047', 'Hitam', 'Solar', 'AB', '057998', 381000, 75000, 836000, NULL, '2026-09-17', 81059, 5000, 0, 0, 76420, '2026-08-17', 'aman', 'service', '2026-11-19 09:59:01', '2026-11-19 09:59:01', NULL),
+	(48, 1, NULL, 3, 'AD 1528 WZ', NULL, NULL, NULL, 'Pemilik Kendaraan 48', 'Batang', 'Daihatsu Gran Max', '2020', '2020', '500 CC', 'Kuning', 'NR8F3EB52F6AA35', 'NM161F258D', 'BPKB000048', 'Hitam', 'Pertamax Turbo', 'AD', '059232', 583000, 55000, 1592000, NULL, '2028-10-17', 0, 5000, 0, 0, 0, '2026-09-17', 'service', 'bermasalah', '2026-12-06 04:02:15', '2026-12-06 04:02:15', NULL),
+	(49, 1, NULL, 1, 'AE 1539 XA', NULL, NULL, NULL, 'Pemilik Kendaraan 49', 'Wonosobo', 'Suzuki Ertiga', '2023', '2023', '1500 CC', 'Hitam', 'NREDD43B2F51720', 'NMDE6CB379', 'BPKB000049', 'Hitam', 'Pertalite', 'AE', '060466', 326000, 47000, 1184000, NULL, '2027-09-17', 41386, 5000, 0, 0, 34724, '2026-03-17', 'aman', 'tersedia', '2026-01-30 04:39:16', '2026-01-30 04:39:16', NULL),
+	(50, 1, NULL, 2, 'AG 1550 YB', NULL, NULL, NULL, 'Pemilik Kendaraan 50', 'Magelang', 'Suzuki APV', '2019', '2019', '1000 CC', 'Putih', 'NREBB917F2E3BB4', 'NM0093B6FC', 'BPKB000050', 'Hitam', 'Pertamax', 'AG', '061700', 540000, 69000, 1197000, NULL, '2027-07-17', 35699, 5000, 0, 0, 30813, '2026-01-17', 'service', 'disewa', '2026-02-01 03:39:48', '2026-02-01 03:39:48', NULL),
+	(51, 1, NULL, 7, 'B 1234 TEST', NULL, NULL, NULL, 'Test Owner 1', 'Jakarta', 'Toyota Avanza', '2020', '2020', '1500 CC', 'Putih', 'NRTEST001', 'NMTEST001', 'BPKBTEST001', 'Hitam', 'Pertalite', 'B', '001234', 20000, 20000, 1000000, NULL, '2027-12-17', 50000, 5000, 0, 0, 48000, '2026-10-17', 'aman', 'tersedia', '2026-12-17 15:57:05', '2026-12-17 15:57:05', NULL),
+	(52, 1, NULL, 8, 'B 5678 TEST', NULL, NULL, NULL, 'Test Owner 2', 'Jakarta', 'Daihatsu Xenia', '2021', '2021', '1300 CC', 'Silver', 'NRTEST002', 'NMTEST002', 'BPKBTEST002', 'Hitam', 'Pertamax', 'B', '005678', 20000, 20000, 1000000, NULL, '2027-12-17', 30000, 5000, 0, 0, 27000, '2026-11-17', 'aman', 'tersedia', '2026-12-17 15:57:05', '2026-12-17 15:57:05', NULL),
+	(53, 1, NULL, 9, 'B 9012 TEST', NULL, NULL, NULL, 'Test Owner 3', 'Jakarta', 'Suzuki Ertiga', '2022', '2022', '1500 CC', 'Hitam', 'NRTEST003', 'NMTEST003', 'BPKBTEST003', 'Hitam', 'Pertalite', 'B', '009012', 20000, 20000, 1000000, NULL, '2027-12-17', 15000, 5000, 0, 0, 12000, '2026-11-26', 'aman', 'tersedia', '2026-12-17 15:57:05', '2026-12-17 15:57:05', NULL);
 
 -- Dumping structure for table apyrent.keuangans
 CREATE TABLE IF NOT EXISTS `keuangans` (
@@ -1664,6 +1669,7 @@ CREATE TABLE IF NOT EXISTS `kir` (
   `tanggal_bayar` date DEFAULT NULL,
   `tanggal_buat` date DEFAULT NULL,
   `pembayaran_id` bigint unsigned DEFAULT NULL,
+  `purchase_order_id` bigint unsigned DEFAULT NULL,
   `persetujuan` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `tanggal_approval` datetime DEFAULT NULL COMMENT 'Tanggal saat pembayaran disetujui',
   `status` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'aktif',
@@ -1676,61 +1682,63 @@ CREATE TABLE IF NOT EXISTS `kir` (
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `kir_kendaraan_id_foreign` (`kendaraan_id`),
-  CONSTRAINT `kir_kendaraan_id_foreign` FOREIGN KEY (`kendaraan_id`) REFERENCES `kendaraan` (`id`) ON DELETE CASCADE
+  KEY `kir_purchase_order_id_foreign` (`purchase_order_id`),
+  CONSTRAINT `kir_kendaraan_id_foreign` FOREIGN KEY (`kendaraan_id`) REFERENCES `kendaraan` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `kir_purchase_order_id_foreign` FOREIGN KEY (`purchase_order_id`) REFERENCES `purchase_orders` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB AUTO_INCREMENT=51 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Dumping data for table apyrent.kir: ~50 rows (approximately)
-INSERT INTO `kir` (`id`, `kendaraan_id`, `no_ktp`, `nama_ktp`, `lokasi_uji`, `penguji`, `status_uji`, `no_uji`, `masa_berlaku`, `biaya`, `tanggal_bayar`, `tanggal_buat`, `pembayaran_id`, `persetujuan`, `tanggal_approval`, `status`, `status_aktif`, `nama_rekening`, `nama_bank`, `no_rekening`, `image`, `created_at`, `updated_at`) VALUES
-	(1, 1, '3170000000000001', 'Pemilik Kendaraan 1', 'UPTD PKB Dinas Perhubungan', NULL, 'uji pertama', 'KIR-2026-001', '2028-09-06', 450000.00, '2026-11-25', NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(2, 2, '3170000000000002', 'Pemilik Kendaraan 2', 'UPTD PKB Dinas Perhubungan', NULL, 'uji berkala', 'KIR-2026-002', '2027-08-15', 50000.00, '2026-11-07', NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(3, 3, '3170000000000003', 'Pemilik Kendaraan 3', 'UPTD PKB Dinas Perhubungan', NULL, 'uji pertama', 'KIR-2026-003', '2028-03-25', 400000.00, '2026-12-04', NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(4, 4, '3170000000000004', 'Pemilik Kendaraan 4', 'UPTD PKB Dinas Perhubungan', NULL, 'uji berkala', 'KIR-2026-004', '2027-08-10', 450000.00, '2026-11-25', NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(5, 5, '3170000000000005', 'Pemilik Kendaraan 5', 'UPTD PKB Dinas Perhubungan', NULL, 'uji pertama', 'KIR-2026-005', '2028-06-19', 200000.00, '2026-12-03', NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(6, 6, '3170000000000006', 'Pemilik Kendaraan 6', 'UPTD PKB Dinas Perhubungan', NULL, 'uji berkala', 'KIR-2026-006', '2026-12-30', 200000.00, '2026-11-15', NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(7, 7, '3170000000000007', 'Pemilik Kendaraan 7', 'UPTD PKB Dinas Perhubungan', NULL, 'uji pertama', 'KIR-2026-007', '2026-12-20', 300000.00, '2026-11-29', NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(8, 8, '3170000000000008', 'Pemilik Kendaraan 8', 'UPTD PKB Dinas Perhubungan', NULL, 'uji berkala', 'KIR-2026-008', '2028-06-07', 50000.00, '2026-11-16', NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(9, 9, '3170000000000009', 'Pemilik Kendaraan 9', 'UPTD PKB Dinas Perhubungan', NULL, 'uji pertama', 'KIR-2026-009', '2028-03-09', 300000.00, '2026-11-30', NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(10, 10, '3170000000000010', 'Pemilik Kendaraan 10', 'UPTD PKB Dinas Perhubungan', NULL, 'uji berkala', 'KIR-2026-010', '2028-01-22', 350000.00, '2026-11-17', NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(11, 11, '3170000000000011', 'Pemilik Kendaraan 11', 'UPTD PKB Dinas Perhubungan', NULL, 'uji pertama', 'KIR-2026-011', '2028-04-17', 300000.00, '2026-11-29', NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(12, 12, '3170000000000012', 'Pemilik Kendaraan 12', 'UPTD PKB Dinas Perhubungan', NULL, 'uji berkala', 'KIR-2026-012', '2028-04-11', 200000.00, '2026-11-11', NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(13, 13, '3170000000000013', 'Pemilik Kendaraan 13', 'UPTD PKB Dinas Perhubungan', NULL, 'uji pertama', 'KIR-2026-013', '2028-07-05', 100000.00, '2026-11-20', NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(14, 14, '3170000000000014', 'Pemilik Kendaraan 14', 'UPTD PKB Dinas Perhubungan', NULL, 'uji berkala', 'KIR-2026-014', '2027-05-15', 500000.00, '2026-11-25', NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(15, 15, '3170000000000015', 'Pemilik Kendaraan 15', 'UPTD PKB Dinas Perhubungan', NULL, 'uji pertama', 'KIR-2026-015', '2028-09-04', 350000.00, '2026-11-09', NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(16, 16, '3170000000000016', 'Pemilik Kendaraan 16', 'UPTD PKB Dinas Perhubungan', NULL, 'uji berkala', 'KIR-2026-016', '2026-10-07', 350000.00, '2026-11-30', NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(17, 17, '3170000000000017', 'Pemilik Kendaraan 17', 'UPTD PKB Dinas Perhubungan', NULL, 'uji pertama', 'KIR-2026-017', '2027-04-03', 350000.00, '2026-11-25', NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(18, 18, '3170000000000018', 'Pemilik Kendaraan 18', 'UPTD PKB Dinas Perhubungan', NULL, 'uji berkala', 'KIR-2026-018', '2028-05-15', 300000.00, '2026-11-07', NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(19, 19, '3170000000000019', 'Pemilik Kendaraan 19', 'UPTD PKB Dinas Perhubungan', NULL, 'uji pertama', 'KIR-2026-019', '2028-08-25', 500000.00, '2026-11-16', NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(20, 20, '3170000000000020', 'Pemilik Kendaraan 20', 'UPTD PKB Dinas Perhubungan', NULL, 'uji berkala', 'KIR-2026-020', '2027-04-16', 500000.00, '2026-11-17', NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(21, 21, '3170000000000021', 'Pemilik Kendaraan 21', 'UPTD PKB Dinas Perhubungan', NULL, 'uji pertama', 'KIR-2026-021', '2026-12-21', 450000.00, '2026-11-14', NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(22, 22, '3170000000000022', 'Pemilik Kendaraan 22', 'UPTD PKB Dinas Perhubungan', NULL, 'uji berkala', 'KIR-2026-022', '2028-11-17', 400000.00, '2026-11-08', NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(23, 23, '3170000000000023', 'Pemilik Kendaraan 23', 'UPTD PKB Dinas Perhubungan', NULL, 'uji pertama', 'KIR-2026-023', '2028-11-20', 100000.00, '2026-11-28', NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(24, 24, '3170000000000024', 'Pemilik Kendaraan 24', 'UPTD PKB Dinas Perhubungan', NULL, 'uji berkala', 'KIR-2026-024', '2028-06-04', 150000.00, '2026-11-18', NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(25, 25, '3170000000000025', 'Pemilik Kendaraan 25', 'UPTD PKB Dinas Perhubungan', NULL, 'uji pertama', 'KIR-2026-025', '2028-01-28', 100000.00, '2026-11-16', NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(26, 26, '3170000000000026', 'Pemilik Kendaraan 26', 'UPTD PKB Dinas Perhubungan', NULL, 'uji berkala', 'KIR-2026-026', '2028-08-26', 200000.00, '2026-11-11', NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(27, 27, '3170000000000027', 'Pemilik Kendaraan 27', 'UPTD PKB Dinas Perhubungan', NULL, 'uji pertama', 'KIR-2026-027', '2028-06-15', 50000.00, '2026-11-25', NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(28, 28, '3170000000000028', 'Pemilik Kendaraan 28', 'UPTD PKB Dinas Perhubungan', NULL, 'uji berkala', 'KIR-2026-028', '2028-10-08', 500000.00, '2026-11-27', NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(29, 29, '3170000000000029', 'Pemilik Kendaraan 29', 'UPTD PKB Dinas Perhubungan', NULL, 'uji pertama', 'KIR-2026-029', '2027-07-31', 100000.00, '2026-11-28', NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(30, 30, '3170000000000030', 'Pemilik Kendaraan 30', 'UPTD PKB Dinas Perhubungan', NULL, 'uji berkala', 'KIR-2026-030', '2028-10-05', 400000.00, '2026-12-02', NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(31, 31, '3170000000000031', 'Pemilik Kendaraan 31', 'UPTD PKB Dinas Perhubungan', NULL, 'uji pertama', 'KIR-2026-031', '2028-06-12', 400000.00, '2026-11-29', NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(32, 32, '3170000000000032', 'Pemilik Kendaraan 32', 'UPTD PKB Dinas Perhubungan', NULL, 'uji berkala', 'KIR-2026-032', '2028-06-05', 500000.00, '2026-11-22', NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(33, 33, '3170000000000033', 'Pemilik Kendaraan 33', 'UPTD PKB Dinas Perhubungan', NULL, 'uji pertama', 'KIR-2026-033', '2026-11-30', 100000.00, '2026-11-12', NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(34, 34, '3170000000000034', 'Pemilik Kendaraan 34', 'UPTD PKB Dinas Perhubungan', NULL, 'uji berkala', 'KIR-2026-034', '2028-11-16', 450000.00, '2026-11-23', NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(35, 35, '3170000000000035', 'Pemilik Kendaraan 35', 'UPTD PKB Dinas Perhubungan', NULL, 'uji pertama', 'KIR-2026-035', '2028-09-22', 350000.00, '2026-11-10', NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(36, 36, '3170000000000036', 'Pemilik Kendaraan 36', 'UPTD PKB Dinas Perhubungan', NULL, 'uji berkala', 'KIR-2026-036', '2028-06-11', 350000.00, '2026-11-16', NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(37, 37, '3170000000000037', 'Pemilik Kendaraan 37', 'UPTD PKB Dinas Perhubungan', NULL, 'uji pertama', 'KIR-2026-037', '2027-08-22', 250000.00, '2026-11-12', NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(38, 38, '3170000000000038', 'Pemilik Kendaraan 38', 'UPTD PKB Dinas Perhubungan', NULL, 'uji berkala', 'KIR-2026-038', '2027-02-04', 450000.00, '2026-12-03', NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(39, 39, '3170000000000039', 'Pemilik Kendaraan 39', 'UPTD PKB Dinas Perhubungan', NULL, 'uji pertama', 'KIR-2026-039', '2027-09-17', 450000.00, '2026-11-14', NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(40, 40, '3170000000000040', 'Pemilik Kendaraan 40', 'UPTD PKB Dinas Perhubungan', NULL, 'uji berkala', 'KIR-2026-040', '2028-03-31', 250000.00, '2026-11-30', NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(41, 41, '3170000000000041', 'Pemilik Kendaraan 41', 'UPTD PKB Dinas Perhubungan', NULL, 'uji pertama', 'KIR-2026-041', '2028-08-20', 50000.00, '2026-11-24', NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(42, 42, '3170000000000042', 'Pemilik Kendaraan 42', 'UPTD PKB Dinas Perhubungan', NULL, 'uji berkala', 'KIR-2026-042', '2027-03-06', 400000.00, '2026-11-10', NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(43, 43, '3170000000000043', 'Pemilik Kendaraan 43', 'UPTD PKB Dinas Perhubungan', NULL, 'uji pertama', 'KIR-2026-043', '2027-05-10', 250000.00, '2026-11-07', NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(44, 44, '3170000000000044', 'Pemilik Kendaraan 44', 'UPTD PKB Dinas Perhubungan', NULL, 'uji berkala', 'KIR-2026-044', '2028-04-01', 450000.00, '2026-11-29', NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(45, 45, '3170000000000045', 'Pemilik Kendaraan 45', 'UPTD PKB Dinas Perhubungan', NULL, 'uji pertama', 'KIR-2026-045', '2027-05-23', 400000.00, '2026-11-30', NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(46, 46, '3170000000000046', 'Pemilik Kendaraan 46', 'UPTD PKB Dinas Perhubungan', NULL, 'uji berkala', 'KIR-2026-046', '2027-05-14', 350000.00, '2026-11-12', NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(47, 47, '3170000000000047', 'Pemilik Kendaraan 47', 'UPTD PKB Dinas Perhubungan', NULL, 'uji pertama', 'KIR-2026-047', '2026-10-26', 300000.00, '2026-11-11', NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(48, 48, '3170000000000048', 'Pemilik Kendaraan 48', 'UPTD PKB Dinas Perhubungan', NULL, 'uji berkala', 'KIR-2026-048', '2027-08-22', 50000.00, '2026-11-10', NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(49, 49, '3170000000000049', 'Pemilik Kendaraan 49', 'UPTD PKB Dinas Perhubungan', NULL, 'uji pertama', 'KIR-2026-049', '2027-05-07', 250000.00, '2026-11-29', NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(50, 50, '3170000000000050', 'Pemilik Kendaraan 50', 'UPTD PKB Dinas Perhubungan', NULL, 'uji berkala', 'KIR-2026-050', '2027-08-07', 200000.00, '2026-12-01', NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50');
+INSERT INTO `kir` (`id`, `kendaraan_id`, `no_ktp`, `nama_ktp`, `lokasi_uji`, `penguji`, `status_uji`, `no_uji`, `masa_berlaku`, `biaya`, `tanggal_bayar`, `tanggal_buat`, `pembayaran_id`, `purchase_order_id`, `persetujuan`, `tanggal_approval`, `status`, `status_aktif`, `nama_rekening`, `nama_bank`, `no_rekening`, `image`, `created_at`, `updated_at`) VALUES
+	(1, 1, '3170000000000001', 'Pemilik Kendaraan 1', 'UPTD PKB Dinas Perhubungan', NULL, 'uji pertama', 'KIR-2026-001', '2027-11-26', 50000.00, '2026-11-20', NULL, NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(2, 2, '3170000000000002', 'Pemilik Kendaraan 2', 'UPTD PKB Dinas Perhubungan', NULL, 'uji berkala', 'KIR-2026-002', '2027-10-17', 250000.00, '2026-11-22', NULL, NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(3, 3, '3170000000000003', 'Pemilik Kendaraan 3', 'UPTD PKB Dinas Perhubungan', NULL, 'uji pertama', 'KIR-2026-003', '2027-06-25', 150000.00, '2026-11-26', NULL, NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(4, 4, '3170000000000004', 'Pemilik Kendaraan 4', 'UPTD PKB Dinas Perhubungan', NULL, 'uji berkala', 'KIR-2026-004', '2027-01-31', 350000.00, '2026-11-20', NULL, NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(5, 5, '3170000000000005', 'Pemilik Kendaraan 5', 'UPTD PKB Dinas Perhubungan', NULL, 'uji pertama', 'KIR-2026-005', '2026-10-26', 500000.00, '2026-11-24', NULL, NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(6, 6, '3170000000000006', 'Pemilik Kendaraan 6', 'UPTD PKB Dinas Perhubungan', NULL, 'uji berkala', 'KIR-2026-006', '2027-09-13', 400000.00, '2026-12-11', NULL, NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(7, 7, '3170000000000007', 'Pemilik Kendaraan 7', 'UPTD PKB Dinas Perhubungan', NULL, 'uji pertama', 'KIR-2026-007', '2028-10-05', 200000.00, '2026-11-23', NULL, NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(8, 8, '3170000000000008', 'Pemilik Kendaraan 8', 'UPTD PKB Dinas Perhubungan', NULL, 'uji berkala', 'KIR-2026-008', '2028-10-29', 150000.00, '2026-12-17', NULL, NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(9, 9, '3170000000000009', 'Pemilik Kendaraan 9', 'UPTD PKB Dinas Perhubungan', NULL, 'uji pertama', 'KIR-2026-009', '2027-09-26', 150000.00, '2026-11-25', NULL, NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(10, 10, '3170000000000010', 'Pemilik Kendaraan 10', 'UPTD PKB Dinas Perhubungan', NULL, 'uji berkala', 'KIR-2026-010', '2027-02-27', 300000.00, '2026-11-18', NULL, NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(11, 11, '3170000000000011', 'Pemilik Kendaraan 11', 'UPTD PKB Dinas Perhubungan', NULL, 'uji pertama', 'KIR-2026-011', '2027-12-14', 200000.00, '2026-11-17', NULL, NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(12, 12, '3170000000000012', 'Pemilik Kendaraan 12', 'UPTD PKB Dinas Perhubungan', NULL, 'uji berkala', 'KIR-2026-012', '2027-03-23', 50000.00, '2026-12-13', NULL, NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(13, 13, '3170000000000013', 'Pemilik Kendaraan 13', 'UPTD PKB Dinas Perhubungan', NULL, 'uji pertama', 'KIR-2026-013', '2027-09-11', 100000.00, '2026-11-20', NULL, NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(14, 14, '3170000000000014', 'Pemilik Kendaraan 14', 'UPTD PKB Dinas Perhubungan', NULL, 'uji berkala', 'KIR-2026-014', '2028-06-05', 450000.00, '2026-12-11', NULL, NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(15, 15, '3170000000000015', 'Pemilik Kendaraan 15', 'UPTD PKB Dinas Perhubungan', NULL, 'uji pertama', 'KIR-2026-015', '2026-10-24', 350000.00, '2026-11-17', NULL, NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(16, 16, '3170000000000016', 'Pemilik Kendaraan 16', 'UPTD PKB Dinas Perhubungan', NULL, 'uji berkala', 'KIR-2026-016', '2027-11-12', 150000.00, '2026-11-30', NULL, NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(17, 17, '3170000000000017', 'Pemilik Kendaraan 17', 'UPTD PKB Dinas Perhubungan', NULL, 'uji pertama', 'KIR-2026-017', '2028-04-04', 200000.00, '2026-12-08', NULL, NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(18, 18, '3170000000000018', 'Pemilik Kendaraan 18', 'UPTD PKB Dinas Perhubungan', NULL, 'uji berkala', 'KIR-2026-018', '2028-07-03', 200000.00, '2026-12-06', NULL, NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(19, 19, '3170000000000019', 'Pemilik Kendaraan 19', 'UPTD PKB Dinas Perhubungan', NULL, 'uji pertama', 'KIR-2026-019', '2026-10-18', 200000.00, '2026-12-01', NULL, NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(20, 20, '3170000000000020', 'Pemilik Kendaraan 20', 'UPTD PKB Dinas Perhubungan', NULL, 'uji berkala', 'KIR-2026-020', '2027-02-28', 400000.00, '2026-12-07', NULL, NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(21, 21, '3170000000000021', 'Pemilik Kendaraan 21', 'UPTD PKB Dinas Perhubungan', NULL, 'uji pertama', 'KIR-2026-021', '2027-10-31', 250000.00, '2026-11-21', NULL, NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(22, 22, '3170000000000022', 'Pemilik Kendaraan 22', 'UPTD PKB Dinas Perhubungan', NULL, 'uji berkala', 'KIR-2026-022', '2027-03-23', 400000.00, '2026-12-10', NULL, NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(23, 23, '3170000000000023', 'Pemilik Kendaraan 23', 'UPTD PKB Dinas Perhubungan', NULL, 'uji pertama', 'KIR-2026-023', '2028-02-04', 150000.00, '2026-12-02', NULL, NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(24, 24, '3170000000000024', 'Pemilik Kendaraan 24', 'UPTD PKB Dinas Perhubungan', NULL, 'uji berkala', 'KIR-2026-024', '2028-06-07', 150000.00, '2026-12-01', NULL, NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(25, 25, '3170000000000025', 'Pemilik Kendaraan 25', 'UPTD PKB Dinas Perhubungan', NULL, 'uji pertama', 'KIR-2026-025', '2028-12-09', 200000.00, '2026-12-12', NULL, NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(26, 26, '3170000000000026', 'Pemilik Kendaraan 26', 'UPTD PKB Dinas Perhubungan', NULL, 'uji berkala', 'KIR-2026-026', '2027-04-16', 500000.00, '2026-11-18', NULL, NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(27, 27, '3170000000000027', 'Pemilik Kendaraan 27', 'UPTD PKB Dinas Perhubungan', NULL, 'uji pertama', 'KIR-2026-027', '2027-03-31', 50000.00, '2026-11-22', NULL, NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(28, 28, '3170000000000028', 'Pemilik Kendaraan 28', 'UPTD PKB Dinas Perhubungan', NULL, 'uji berkala', 'KIR-2026-028', '2027-01-21', 400000.00, '2026-11-21', NULL, NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(29, 29, '3170000000000029', 'Pemilik Kendaraan 29', 'UPTD PKB Dinas Perhubungan', NULL, 'uji pertama', 'KIR-2026-029', '2026-12-01', 200000.00, '2026-12-03', NULL, NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(30, 30, '3170000000000030', 'Pemilik Kendaraan 30', 'UPTD PKB Dinas Perhubungan', NULL, 'uji berkala', 'KIR-2026-030', '2028-02-25', 450000.00, '2026-11-21', NULL, NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(31, 31, '3170000000000031', 'Pemilik Kendaraan 31', 'UPTD PKB Dinas Perhubungan', NULL, 'uji pertama', 'KIR-2026-031', '2028-09-06', 250000.00, '2026-11-28', NULL, NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(32, 32, '3170000000000032', 'Pemilik Kendaraan 32', 'UPTD PKB Dinas Perhubungan', NULL, 'uji berkala', 'KIR-2026-032', '2027-08-24', 300000.00, '2026-12-03', NULL, NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(33, 33, '3170000000000033', 'Pemilik Kendaraan 33', 'UPTD PKB Dinas Perhubungan', NULL, 'uji pertama', 'KIR-2026-033', '2027-06-13', 200000.00, '2026-11-30', NULL, NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(34, 34, '3170000000000034', 'Pemilik Kendaraan 34', 'UPTD PKB Dinas Perhubungan', NULL, 'uji berkala', 'KIR-2026-034', '2027-07-15', 350000.00, '2026-12-07', NULL, NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(35, 35, '3170000000000035', 'Pemilik Kendaraan 35', 'UPTD PKB Dinas Perhubungan', NULL, 'uji pertama', 'KIR-2026-035', '2027-02-27', 150000.00, '2026-11-26', NULL, NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(36, 36, '3170000000000036', 'Pemilik Kendaraan 36', 'UPTD PKB Dinas Perhubungan', NULL, 'uji berkala', 'KIR-2026-036', '2027-02-02', 350000.00, '2026-11-30', NULL, NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(37, 37, '3170000000000037', 'Pemilik Kendaraan 37', 'UPTD PKB Dinas Perhubungan', NULL, 'uji pertama', 'KIR-2026-037', '2027-09-05', 200000.00, '2026-11-28', NULL, NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(38, 38, '3170000000000038', 'Pemilik Kendaraan 38', 'UPTD PKB Dinas Perhubungan', NULL, 'uji berkala', 'KIR-2026-038', '2027-04-04', 250000.00, '2026-11-25', NULL, NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(39, 39, '3170000000000039', 'Pemilik Kendaraan 39', 'UPTD PKB Dinas Perhubungan', NULL, 'uji pertama', 'KIR-2026-039', '2027-05-31', 450000.00, '2026-11-23', NULL, NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(40, 40, '3170000000000040', 'Pemilik Kendaraan 40', 'UPTD PKB Dinas Perhubungan', NULL, 'uji berkala', 'KIR-2026-040', '2027-01-24', 300000.00, '2026-11-25', NULL, NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(41, 41, '3170000000000041', 'Pemilik Kendaraan 41', 'UPTD PKB Dinas Perhubungan', NULL, 'uji pertama', 'KIR-2026-041', '2027-03-19', 500000.00, '2026-11-25', NULL, NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(42, 42, '3170000000000042', 'Pemilik Kendaraan 42', 'UPTD PKB Dinas Perhubungan', NULL, 'uji berkala', 'KIR-2026-042', '2027-10-28', 500000.00, '2026-12-11', NULL, NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(43, 43, '3170000000000043', 'Pemilik Kendaraan 43', 'UPTD PKB Dinas Perhubungan', NULL, 'uji pertama', 'KIR-2026-043', '2027-02-07', 150000.00, '2026-11-30', NULL, NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(44, 44, '3170000000000044', 'Pemilik Kendaraan 44', 'UPTD PKB Dinas Perhubungan', NULL, 'uji berkala', 'KIR-2026-044', '2027-09-02', 500000.00, '2026-11-21', NULL, NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(45, 45, '3170000000000045', 'Pemilik Kendaraan 45', 'UPTD PKB Dinas Perhubungan', NULL, 'uji pertama', 'KIR-2026-045', '2028-07-30', 300000.00, '2026-11-23', NULL, NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(46, 46, '3170000000000046', 'Pemilik Kendaraan 46', 'UPTD PKB Dinas Perhubungan', NULL, 'uji berkala', 'KIR-2026-046', '2028-07-13', 500000.00, '2026-12-08', NULL, NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(47, 47, '3170000000000047', 'Pemilik Kendaraan 47', 'UPTD PKB Dinas Perhubungan', NULL, 'uji pertama', 'KIR-2026-047', '2027-08-07', 450000.00, '2026-12-13', NULL, NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(48, 48, '3170000000000048', 'Pemilik Kendaraan 48', 'UPTD PKB Dinas Perhubungan', NULL, 'uji berkala', 'KIR-2026-048', '2028-06-12', 300000.00, '2026-11-19', NULL, NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(49, 49, '3170000000000049', 'Pemilik Kendaraan 49', 'UPTD PKB Dinas Perhubungan', NULL, 'uji pertama', 'KIR-2026-049', '2028-09-17', 500000.00, '2026-12-11', NULL, NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(50, 50, '3170000000000050', 'Pemilik Kendaraan 50', 'UPTD PKB Dinas Perhubungan', NULL, 'uji berkala', 'KIR-2026-050', '2028-10-03', 150000.00, '2026-12-13', NULL, NULL, NULL, NULL, NULL, 'aktif', 'tidak_aktif', NULL, NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05');
 
 -- Dumping structure for table apyrent.kir_history
 CREATE TABLE IF NOT EXISTS `kir_history` (
@@ -1968,9 +1976,9 @@ CREATE TABLE IF NOT EXISTS `members` (
 
 -- Dumping data for table apyrent.members: ~3 rows (approximately)
 INSERT INTO `members` (`id`, `nama`, `kontak`, `email`, `jenis_member`, `alamat`, `file_stnk`, `file_attachment`, `file_kontrak`, `created_at`, `updated_at`) VALUES
-	(1, 'Budi Santoso Test', '081234567890', 'budi.test@gmail.com', 'perorangan', 'Jl. Sudirman No. 123, Jakarta', NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(2, 'PT Maju Jaya Test', '021-5551234', 'info@majujayatest.com', 'perusahaan', 'Jl. Gatot Subroto No. 45, Jakarta', NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(3, 'Siti Rahayu Test', '082345678901', 'siti.test@gmail.com', 'perorangan', 'Jl. Thamrin No. 78, Jakarta', NULL, NULL, NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50');
+	(1, 'Budi Santoso Test', '081234567890', 'budi.test@gmail.com', 'perorangan', 'Jl. Sudirman No. 123, Jakarta', NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(2, 'PT Maju Jaya Test', '021-5551234', 'info@majujayatest.com', 'perusahaan', 'Jl. Gatot Subroto No. 45, Jakarta', NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(3, 'Siti Rahayu Test', '082345678901', 'siti.test@gmail.com', 'perorangan', 'Jl. Thamrin No. 78, Jakarta', NULL, NULL, NULL, '2026-12-17 15:57:05', '2026-12-17 15:57:05');
 
 -- Dumping structure for table apyrent.member_kendaraan
 CREATE TABLE IF NOT EXISTS `member_kendaraan` (
@@ -1998,9 +2006,9 @@ CREATE TABLE IF NOT EXISTS `migrations` (
   `migration` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
   `batch` int NOT NULL,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=367 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=380 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Dumping data for table apyrent.migrations: ~148 rows (approximately)
+-- Dumping data for table apyrent.migrations: ~377 rows (approximately)
 INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES
 	(1, '0001_01_01_000000_create_users_table', 1),
 	(2, '0001_01_01_000001_create_cache_table', 1),
@@ -2367,7 +2375,20 @@ INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES
 	(363, '2026_12_05_115009_add_status_sopir_to_sopirs_table', 1),
 	(364, '2026_12_05_120000_add_grand_total_to_inv_penawarans_table', 1),
 	(365, '2026_12_05_130000_fix_kendaraan_id_type_in_laporan_bookings', 1),
-	(366, '_disabled_2026_09_05_093800_rename_purchasero_tables_to_pembayaran', 1);
+	(366, '2026_12_08_182100_alter_rentals_bukti_tf_sopir_to_text', 1),
+	(367, '2026_12_08_182138_alter_rentals_bukti_tf_sopir_to_text', 1),
+	(368, '2026_12_08_182142_alter_rentals_bukti_tf_sopir_to_text', 1),
+	(369, '2026_12_12_000001_alter_kendaraan_nopol_nullable', 1),
+	(370, '2026_12_12_100000_add_detail_fields_to_serahterima_tables', 1),
+	(371, '2026_12_12_110000_drop_tanggal_from_serahterima_tables', 1),
+	(372, '2026_12_12_114916_alter_kendaraan_nopol_nullable', 1),
+	(373, '2026_12_12_114919_alter_kendaraan_nopol_nullable', 1),
+	(374, '2026_12_12_120000_replace_catatan_with_catatan_keluar_masuk', 1),
+	(375, '2026_12_12_130000_replace_kondisi_kilometer_with_keluar_masuk', 1),
+	(376, '2026_12_12_163223_add_nama_penerima_penyerah_masuk_to_serahterima_tables', 1),
+	(377, '_disabled_2026_09_05_093800_rename_purchasero_tables_to_pembayaran', 1),
+	(378, '2026_12_17_234158_add_batch_tracking_to_purchase_orders', 2),
+	(379, '2026_12_17_234224_add_linked_record_to_pembayarans', 2);
 
 -- Dumping structure for table apyrent.network_monitorings
 CREATE TABLE IF NOT EXISTS `network_monitorings` (
@@ -2450,13 +2471,16 @@ CREATE TABLE IF NOT EXISTS `pajak_kendaraans` (
   `no_rekening` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `bukti` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `pembayaran_id` bigint unsigned DEFAULT NULL,
+  `purchase_order_id` bigint unsigned DEFAULT NULL,
   `persetujuan` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `tanggal_approval` datetime DEFAULT NULL COMMENT 'Tanggal saat pembayaran disetujui',
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `pajak_kendaraans_kendaraan_id_foreign` (`kendaraan_id`),
-  CONSTRAINT `pajak_kendaraans_kendaraan_id_foreign` FOREIGN KEY (`kendaraan_id`) REFERENCES `kendaraan` (`id`) ON DELETE CASCADE
+  KEY `pajak_kendaraans_purchase_order_id_foreign` (`purchase_order_id`),
+  CONSTRAINT `pajak_kendaraans_kendaraan_id_foreign` FOREIGN KEY (`kendaraan_id`) REFERENCES `kendaraan` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `pajak_kendaraans_purchase_order_id_foreign` FOREIGN KEY (`purchase_order_id`) REFERENCES `purchase_orders` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Dumping data for table apyrent.pajak_kendaraans: ~0 rows (approximately)
@@ -2521,6 +2545,8 @@ CREATE TABLE IF NOT EXISTS `pembayarans` (
   `source_type` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'Jenis pengeluaran: asuransi_kendaraan, pajak, service_part, gps, kir, stnk, service_asuransi',
   `source_data` json DEFAULT NULL COMMENT 'All fields from original form in JSON format',
   `target_id` bigint unsigned DEFAULT NULL COMMENT 'ID record di tabel tujuan setelah approved',
+  `linked_record_id` bigint unsigned DEFAULT NULL,
+  `linked_record_type` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `can_edit` tinyint(1) NOT NULL DEFAULT '0' COMMENT 'Flag untuk allow/disallow edit',
   `disetujui_oleh` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `tanggal_persetujuan` date DEFAULT NULL,
@@ -2534,6 +2560,7 @@ CREATE TABLE IF NOT EXISTS `pembayarans` (
   KEY `idx_pembayarans_source_type` (`source_type`),
   KEY `idx_pembayarans_target_id` (`target_id`),
   KEY `idx_pembayarans_status_source` (`status`,`source_type`),
+  KEY `idx_pembayaran_linked_record` (`linked_record_type`,`linked_record_id`),
   CONSTRAINT `pembayarans_kendaraan_id_foreign` FOREIGN KEY (`kendaraan_id`) REFERENCES `kendaraan` (`id`) ON DELETE SET NULL,
   CONSTRAINT `pembayarans_supplier_id_foreign` FOREIGN KEY (`supplier_id`) REFERENCES `supplier` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -2928,12 +2955,12 @@ CREATE TABLE IF NOT EXISTS `project_timelines` (
 CREATE TABLE IF NOT EXISTS `purchase_orders` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT,
   `po_id` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `batch_id` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `tanggal_po` date NOT NULL,
   `vendor` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
   `pemohon` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `departemen` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `terkait_rfq` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `total_barang` bigint NOT NULL,
   `total_harga` bigint NOT NULL,
   `status_po` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
   `tanggal_kirim` date DEFAULT NULL,
@@ -2947,6 +2974,8 @@ CREATE TABLE IF NOT EXISTS `purchase_orders` (
   `tanggal_persetujuan` datetime DEFAULT NULL,
   `catatan_approval` text COLLATE utf8mb4_unicode_ci COMMENT 'Approval notes from admin',
   `pembayaran_id` bigint unsigned DEFAULT NULL,
+  `linked_record_id` bigint unsigned DEFAULT NULL,
+  `linked_record_type` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `can_edit` tinyint(1) NOT NULL DEFAULT '0',
   `terakhir_diajukan` datetime DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
@@ -2954,6 +2983,8 @@ CREATE TABLE IF NOT EXISTS `purchase_orders` (
   PRIMARY KEY (`id`),
   KEY `purchase_orders_disetujui_oleh_foreign` (`disetujui_oleh`),
   KEY `purchase_orders_pembayaran_id_foreign` (`pembayaran_id`),
+  KEY `purchase_orders_batch_id_index` (`batch_id`),
+  KEY `idx_po_linked_record` (`linked_record_type`,`linked_record_id`),
   CONSTRAINT `purchase_orders_disetujui_oleh_foreign` FOREIGN KEY (`disetujui_oleh`) REFERENCES `users` (`id`) ON DELETE SET NULL,
   CONSTRAINT `purchase_orders_pembayaran_id_foreign` FOREIGN KEY (`pembayaran_id`) REFERENCES `pembayarans` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -3058,7 +3089,7 @@ CREATE TABLE IF NOT EXISTS `rentals` (
   `uang_makan` bigint NOT NULL DEFAULT '0',
   `total_biaya_sopir` bigint NOT NULL DEFAULT '0',
   `tf_sopir` decimal(15,2) DEFAULT NULL,
-  `bukti_tf_sopir` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `bukti_tf_sopir` text COLLATE utf8mb4_unicode_ci,
   `tarif_sopir` decimal(15,2) DEFAULT NULL,
   `lampiran` text COLLATE utf8mb4_unicode_ci,
   `lampiran_sopir` json DEFAULT NULL,
@@ -3217,9 +3248,25 @@ CREATE TABLE IF NOT EXISTS `segmentasis` (
 CREATE TABLE IF NOT EXISTS `serahterima_book` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT,
   `id_rental` bigint unsigned NOT NULL,
-  `tanggal` date NOT NULL,
+  `jam_keluar` time DEFAULT NULL,
+  `jam_masuk` time DEFAULT NULL,
+  `kondisi_kendaraan_masuk` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `kondisi_kendaraan_keluar` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `kilometer_masuk` int DEFAULT NULL,
+  `kilometer_keluar` int DEFAULT NULL,
+  `indikator_bbm_keluar` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'Level BBM saat keluar (1/4, 1/2, 3/4, Full, Empty)',
+  `indikator_bbm_masuk` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'Level BBM saat masuk (1/4, 1/2, 3/4, Full, Empty)',
+  `nama_penerima_keluar` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `nama_penerima_masuk` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `nama_penyerah_keluar` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `nama_penyerah_masuk` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `no_telp` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `tanggal_keluar` date DEFAULT NULL,
+  `tanggal_masuk` date DEFAULT NULL,
   `file_masuk` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `file_keluar` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `catatan_masuk` text COLLATE utf8mb4_unicode_ci,
+  `catatan_keluar` text COLLATE utf8mb4_unicode_ci,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
@@ -3234,9 +3281,25 @@ CREATE TABLE IF NOT EXISTS `serahterima_kontrak` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT,
   `idkontrak` bigint unsigned DEFAULT NULL,
   `id_rental` bigint unsigned NOT NULL,
-  `tanggal` date NOT NULL,
+  `jam_keluar` time DEFAULT NULL,
+  `jam_masuk` time DEFAULT NULL,
+  `kondisi_kendaraan_masuk` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `kondisi_kendaraan_keluar` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `kilometer_masuk` int DEFAULT NULL,
+  `kilometer_keluar` int DEFAULT NULL,
+  `indikator_bbm_keluar` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'Level BBM saat keluar (1/4, 1/2, 3/4, Full, Empty)',
+  `indikator_bbm_masuk` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'Level BBM saat masuk (1/4, 1/2, 3/4, Full, Empty)',
+  `nama_penerima_keluar` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `nama_penerima_masuk` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `nama_penyerah_keluar` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `nama_penyerah_masuk` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `no_telp` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `tanggal_keluar` date DEFAULT NULL,
+  `tanggal_masuk` date DEFAULT NULL,
   `file_masuk` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `file_keluar` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `catatan_masuk` text COLLATE utf8mb4_unicode_ci,
+  `catatan_keluar` text COLLATE utf8mb4_unicode_ci,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
@@ -3362,14 +3425,14 @@ CREATE TABLE IF NOT EXISTS `service_categories` (
 
 -- Dumping data for table apyrent.service_categories: ~8 rows (approximately)
 INSERT INTO `service_categories` (`id`, `nama`, `jumlah_stok`, `created_at`, `updated_at`) VALUES
-	(1, 'Mesin', 0, '2026-12-05 17:51:35', '2026-12-05 17:51:35'),
-	(2, 'Kaki-kaki', 0, '2026-12-05 17:51:35', '2026-12-05 17:51:35'),
-	(3, 'Elektrikal', 0, '2026-12-05 17:51:35', '2026-12-05 17:51:35'),
-	(4, 'Ban', 0, '2026-12-05 17:51:35', '2026-12-05 17:51:35'),
-	(5, 'Transmisi', 0, '2026-12-05 17:51:35', '2026-12-05 17:51:35'),
-	(6, 'AC', 0, '2026-12-05 17:51:35', '2026-12-05 17:51:35'),
-	(7, 'Bodi', 0, '2026-12-05 17:51:35', '2026-12-05 17:51:35'),
-	(8, 'Lainnya', 0, '2026-12-05 17:51:35', '2026-12-05 17:51:35');
+	(1, 'Mesin', 0, '2026-12-17 15:56:54', '2026-12-17 15:56:54'),
+	(2, 'Kaki-kaki', 0, '2026-12-17 15:56:54', '2026-12-17 15:56:54'),
+	(3, 'Elektrikal', 0, '2026-12-17 15:56:54', '2026-12-17 15:56:54'),
+	(4, 'Ban', 0, '2026-12-17 15:56:54', '2026-12-17 15:56:54'),
+	(5, 'Transmisi', 0, '2026-12-17 15:56:54', '2026-12-17 15:56:54'),
+	(6, 'AC', 0, '2026-12-17 15:56:54', '2026-12-17 15:56:54'),
+	(7, 'Bodi', 0, '2026-12-17 15:56:54', '2026-12-17 15:56:54'),
+	(8, 'Lainnya', 0, '2026-12-17 15:56:54', '2026-12-17 15:56:54');
 
 -- Dumping structure for table apyrent.service_category_limits
 CREATE TABLE IF NOT EXISTS `service_category_limits` (
@@ -3619,7 +3682,7 @@ CREATE TABLE IF NOT EXISTS `settings` (
 
 -- Dumping data for table apyrent.settings: ~0 rows (approximately)
 INSERT INTO `settings` (`id`, `nama_perusahaan`, `alamat`, `telepon`, `no_telepon_2`, `fax`, `email`, `website`, `logo`, `nama_bank`, `nomor_rekening`, `atas_nama_rekening`, `kode_pos`, `batas_reminder`, `satuan_reminder`, `ppn_default`, `pph_default`, `created_at`, `updated_at`) VALUES
-	(1, 'PT Rental Kendaraan Indonesia', 'Jl. Sudirman No. 123, Jakarta Pusat', '021-12345678', NULL, NULL, 'info@rentalkendaraan.co.id', 'https://rentalkendaraan.co.id', NULL, 'Bank BCA', '1234567890', 'PT Rental Kendaraan Indonesia', '10110', 1, 'bulan', 0.00, 0.00, '2026-12-05 17:51:50', '2026-12-05 17:51:50');
+	(1, 'PT Rental Kendaraan Indonesia', 'Jl. Sudirman No. 123, Jakarta Pusat', '021-12345678', NULL, NULL, 'info@rentalkendaraan.co.id', 'https://rentalkendaraan.co.id', NULL, 'Bank BCA', '1234567890', 'PT Rental Kendaraan Indonesia', '10110', 1, 'bulan', 0.00, 0.00, '2026-12-17 15:57:05', '2026-12-17 15:57:05');
 
 -- Dumping structure for table apyrent.shift_lemburs
 CREATE TABLE IF NOT EXISTS `shift_lemburs` (
@@ -3717,13 +3780,13 @@ CREATE TABLE IF NOT EXISTS `sopirs` (
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Dumping data for table apyrent.sopirs: ~0 rows (approximately)
+-- Dumping data for table apyrent.sopirs: ~5 rows (approximately)
 INSERT INTO `sopirs` (`id`, `nama`, `nik`, `kk`, `jenis_kelamin`, `tempat_lahir`, `tanggal_lahir`, `email`, `alamat`, `no_telepon`, `sim`, `jenis_sim`, `masa_berlaku_sim`, `tanggal_bergabung`, `tarif`, `nama_bank`, `no_rekening`, `status_aktif`, `status_kerja`, `status_bayar`, `file_attachments`, `created_at`, `updated_at`) VALUES
-	(1, 'Budi Santoso', NULL, NULL, NULL, NULL, NULL, NULL, 'Jl. Merdeka No. 15, Jakarta Selatan', '081234567890', NULL, NULL, NULL, NULL, NULL, 'BCA', '1234567890', 'free', 'permanent', 'lunas', '[]', '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(2, 'Ahmad Wijaya', NULL, NULL, NULL, NULL, NULL, NULL, 'Jl. Sudirman No. 88, Jakarta Pusat', '081298765432', NULL, NULL, NULL, NULL, NULL, 'Mandiri', '9876543210', 'free', 'permanent', 'lunas', '[]', '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(3, 'Dwi Kurniawan', NULL, NULL, NULL, NULL, NULL, NULL, 'Jl. Gatot Subroto No. 25, Jakarta Barat', '082134567891', NULL, NULL, NULL, NULL, NULL, 'BNI', '5678901234', 'aktif', 'on-call', 'belum', '[]', '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(4, 'Eko Prasetyo', NULL, NULL, NULL, NULL, NULL, NULL, 'Jl. Thamrin No. 101, Jakarta Utara', '085678901234', NULL, NULL, NULL, NULL, NULL, 'BRI', '3456789012', 'free', 'freelance', 'lunas', '[]', '2026-12-05 17:51:50', '2026-12-05 17:51:50'),
-	(5, 'Fajar Ramadhan', NULL, NULL, NULL, NULL, NULL, NULL, 'Jl. HR Rasuna Said No. 77, Jakarta Timur', '087890123456', NULL, NULL, NULL, NULL, NULL, 'CIMB Niaga', '7890123456', 'aktif', 'contract', 'belum', '[]', '2026-12-05 17:51:50', '2026-12-05 17:51:50');
+	(1, 'Budi Santoso', NULL, NULL, NULL, NULL, NULL, NULL, 'Jl. Merdeka No. 15, Jakarta Selatan', '081234567890', NULL, NULL, NULL, NULL, NULL, 'BCA', '1234567890', 'free', 'permanent', 'lunas', '[]', '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(2, 'Ahmad Wijaya', NULL, NULL, NULL, NULL, NULL, NULL, 'Jl. Sudirman No. 88, Jakarta Pusat', '081298765432', NULL, NULL, NULL, NULL, NULL, 'Mandiri', '9876543210', 'free', 'permanent', 'lunas', '[]', '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(3, 'Dwi Kurniawan', NULL, NULL, NULL, NULL, NULL, NULL, 'Jl. Gatot Subroto No. 25, Jakarta Barat', '082134567891', NULL, NULL, NULL, NULL, NULL, 'BNI', '5678901234', 'aktif', 'on-call', 'belum', '[]', '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(4, 'Eko Prasetyo', NULL, NULL, NULL, NULL, NULL, NULL, 'Jl. Thamrin No. 101, Jakarta Utara', '085678901234', NULL, NULL, NULL, NULL, NULL, 'BRI', '3456789012', 'free', 'freelance', 'lunas', '[]', '2026-12-17 15:57:05', '2026-12-17 15:57:05'),
+	(5, 'Fajar Ramadhan', NULL, NULL, NULL, NULL, NULL, NULL, 'Jl. HR Rasuna Said No. 77, Jakarta Timur', '087890123456', NULL, NULL, NULL, NULL, NULL, 'CIMB Niaga', '7890123456', 'aktif', 'contract', 'belum', '[]', '2026-12-17 15:57:05', '2026-12-17 15:57:05');
 
 -- Dumping structure for table apyrent.sopir_keluargas
 CREATE TABLE IF NOT EXISTS `sopir_keluargas` (
@@ -3921,7 +3984,7 @@ CREATE TABLE IF NOT EXISTS `users` (
 
 -- Dumping data for table apyrent.users: ~0 rows (approximately)
 INSERT INTO `users` (`id`, `name`, `username`, `email`, `password`, `no_telp`, `foto`, `role`, `departemen`, `status`, `remember_token`, `created_at`, `updated_at`) VALUES
-	(1, 'Test User', 'testuser', 'test@example.com', '$2y$12$D8kvJ/7gzL.7mJytJSoO2uhiPRa9Cl7mZPLPM8dn5BHUlxr0qBI6O', '08123456789', NULL, 'superadmin', NULL, 'aktif', NULL, '2026-12-05 17:51:50', '2026-12-05 17:51:50');
+	(1, 'Test User', 'testuser', 'test@example.com', '$2y$12$VKImRN6dsJX3FsOaKXPVBeGln3ZFdkgUgu1l5YWbNGVzNpAsmsYE.', '08123456789', NULL, 'superadmin', NULL, 'aktif', NULL, '2026-12-17 15:57:04', '2026-12-17 15:57:04');
 
 -- Dumping structure for table apyrent.user_accesses
 CREATE TABLE IF NOT EXISTS `user_accesses` (

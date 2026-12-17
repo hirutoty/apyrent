@@ -71,6 +71,11 @@ class GpsKendaraanController extends Controller
             $query->whereYear('tanggal_habis', $request->tahun);
         }
 
+        // Filter persetujuan
+        if ($request->filled('persetujuan')) {
+            $query->where('persetujuan', $request->persetujuan);
+        }
+
         $data = $query->paginate(15)->withQueryString();
 
         $setting = Setting::first();
@@ -264,22 +269,67 @@ class GpsKendaraanController extends Controller
             // Step 1: Intercept data dari form
             $interceptedData = $interceptor->intercept($request, 'gps');
             
-            // Step 2: Save ke Purchase Order (bukan Pembayaran)
-            $po = $interceptor->saveToPurchaseOrder($interceptedData, 'gps');
+            // Step 2: Save ke Purchase Order - SPLIT per item (1 GPS = 1 PO)
+            $purchaseOrders = $interceptor->saveToPurchaseOrderSplit($interceptedData, 'gps');
             
             // Step 3: Upload temporary files ke PO temp storage
-            $uploadedFiles = $interceptor->uploadTemporaryFiles($request, $po->id, 'purchase_order');
+            // For multi-PO, store files once and reference in all POs
+            $firstPO = $purchaseOrders[0];
+            $uploadedFiles = $interceptor->uploadTemporaryFiles($request, $firstPO->id, 'purchase_order');
             
-            // Step 4: Update source_data dengan file info
-            $sourceData = $po->source_data;
-            $sourceData['temp_files'] = $uploadedFiles;
-            $po->update(['source_data' => $sourceData]);
+            // Step 4: Create GPS records IMMEDIATELY with status "Menunggu Approve PO"
+            $createdGpsRecords = [];
+            
+            foreach ($purchaseOrders as $index => $po) {
+                // Update source_data dengan file info
+                $sourceData = $po->source_data;
+                $sourceData['temp_files'] = $uploadedFiles;
+                
+                // Extract single GPS item from source_data
+                $gpsItem = $sourceData['gps_items'][0] ?? null;
+                
+                if (!$gpsItem) {
+                    throw new \Exception("GPS item tidak ditemukan di PO {$po->po_id}");
+                }
+                
+                // Create GPS Kendaraan record immediately
+                $gpsRecord = GpsKendaraan::create([
+                    'purchase_order_id' => $po->id,
+                    'kendaraan_id'      => $request->kendaraan_id,
+                    'gps_id'            => $gpsItem['gps_id'],
+                    'type'              => $gpsItem['type'],
+                    'status_gps'        => 'nonaktif', // Will be aktif after payment approved
+                    'tanggal_pasang'    => $request->tanggal_bayar, // Use tanggal_bayar as tanggal_pasang
+                    'tanggal_habis'     => $request->tanggal_habis,
+                    'biaya_sewa'        => $gpsItem['biaya_sewa'],
+                    'durasi_bulan'      => $gpsItem['durasi_bulan'] ?? 0,
+                    'status_sewa'       => 'tidak_aktif', // Will be aktif after payment
+                    'keterangan'        => $request->keterangan,
+                    'nama_bank'         => $gpsItem['nama_bank'] ?? null,
+                    'no_rekening'       => $gpsItem['no_rekening'] ?? null,
+                    'nama_pemilik'      => $gpsItem['nama_pemilik'] ?? null,
+                    'persetujuan'       => 'Menunggu Approve PO', // NEW STATUS
+                    'tanggal_bayar'     => null, // Will be filled after payment
+                    'tanggal_buat'      => now()->toDateString(),
+                ]);
+                
+                $createdGpsRecords[] = $gpsRecord;
+                
+                // Update PO with linked_record reference (bi-directional)
+                $sourceData['linked_gps_id'] = $gpsRecord->id; // Keep in source_data for backward compat
+                $po->update([
+                    'source_data' => $sourceData,
+                    'linked_record_id' => $gpsRecord->id,
+                    'linked_record_type' => 'gps_kendaraan',
+                ]);
+            }
 
-            // Tidak ada Step 5 — record GPS dibuat saat PO disetujui di updateLinkedRecord()
-            // Data item GPS sudah tersimpan di source_data['gps_items'] via interceptor
-
+            $gpsCount = count($createdGpsRecords);
+            $poCount = count($purchaseOrders);
+            
             return back()
-                ->with('success', 'Pengajuan GPS berhasil dikirim ke Purchase Order. Menunggu approval dari Superadmin.');
+                ->with('success', "Berhasil membuat {$gpsCount} GPS dan {$poCount} Purchase Order. Status: Menunggu Approve PO dari Superadmin.");
+
                 
         } catch (\Exception $e) {
             \Log::error('Error intercepting GPS kendaraan submission: ' . $e->getMessage());

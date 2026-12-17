@@ -45,6 +45,8 @@ class Pembayaran extends Model
         'source_type',
         'source_data',
         'target_id',
+        'linked_record_id',
+        'linked_record_type',
         'can_edit',
         // Rekening & informasi tambahan
         'nama_rekening',

@@ -2132,6 +2132,12 @@ class PembayaranController extends Controller
                 'tanggal_persetujuan' => now(),
             ]);
             
+            // NEW: Update linked record status: Menunggu Approve Pembayaran → Disetujui
+            // Also activate the record (status_aktif = aktif, status_sewa = aktif, etc.)
+            if ($pembayaran->linked_record_id && $pembayaran->linked_record_type) {
+                $this->activateLinkedRecord($pembayaran);
+            }
+            
             DB::commit();
             
             return redirect()
@@ -2189,7 +2195,12 @@ class PembayaranController extends Controller
                 'can_edit' => true,  // User bisa edit & ajukan ulang
             ]);
 
-            // Sync persetujuan ke tabel sumber jika ada existing_record_id
+            // NEW: Update linked record status: Menunggu Approve Pembayaran → Ditolak Pembayaran
+            if ($pembayaran->linked_record_id && $pembayaran->linked_record_type) {
+                $this->updateLinkedRecordStatus($pembayaran, 'Ditolak Pembayaran');
+            }
+
+            // Sync persetujuan ke tabel sumber jika ada existing_record_id (backward compat)
             $this->syncPersetujuanToSource($pembayaran, 'Ditolak');
 
             // Untuk GPS (tambah baru): update semua record yang terkait pembayaran ini ke 'Ditolak'
@@ -4831,3 +4842,87 @@ class PembayaranController extends Controller
         }
     }
 }
+
+    /**
+     * Update linked record status (simple update)
+     */
+    protected function updateLinkedRecordStatus(Pembayaran $pembayaran, string $newStatus): void
+    {
+        $modelMap = [
+            'gps_kendaraan' => \App\Models\GpsKendaraan::class,
+            'pajak_kendaraan' => \App\Models\PajakKendaraan::class,
+            'asuransi_kendaraan' => \App\Models\AsuransiKendaraan::class,
+            'kir' => \App\Models\Kir::class,
+            'service_part' => \App\Models\ServicePart::class,
+            'service_asuransi' => \App\Models\ServiceAsuransi::class,
+            'service_incident' => \App\Models\ServiceIncident::class,
+        ];
+        
+        $modelClass = $modelMap[$pembayaran->linked_record_type] ?? null;
+        
+        if ($modelClass && class_exists($modelClass)) {
+            $modelClass::where('id', $pembayaran->linked_record_id)
+                ->update(['persetujuan' => $newStatus]);
+        }
+    }
+
+    /**
+     * Activate linked record after Pembayaran approved
+     * Update status: Menunggu Approve Pembayaran → Disetujui
+     * Activate record: status_aktif/status_sewa/status = aktif
+     */
+    protected function activateLinkedRecord(Pembayaran $pembayaran): void
+    {
+        $modelMap = [
+            'gps_kendaraan' => \App\Models\GpsKendaraan::class,
+            'pajak_kendaraan' => \App\Models\PajakKendaraan::class,
+            'asuransi_kendaraan' => \App\Models\AsuransiKendaraan::class,
+            'kir' => \App\Models\Kir::class,
+            'service_part' => \App\Models\ServicePart::class,
+            'service_asuransi' => \App\Models\ServiceAsuransi::class,
+            'service_incident' => \App\Models\ServiceIncident::class,
+        ];
+        
+        $modelClass = $modelMap[$pembayaran->linked_record_type] ?? null;
+        
+        if (!$modelClass || !class_exists($modelClass)) {
+            return;
+        }
+        
+        $record = $modelClass::find($pembayaran->linked_record_id);
+        
+        if (!$record) {
+            return;
+        }
+        
+        // Update based on record type
+        $updates = ['persetujuan' => 'Disetujui'];
+        
+        switch ($pembayaran->linked_record_type) {
+            case 'gps_kendaraan':
+                $updates['status_gps'] = 'aktif';
+                $updates['status_sewa'] = 'aktif';
+                $updates['tanggal_bayar'] = now()->toDateString();
+                break;
+                
+            case 'pajak_kendaraan':
+            case 'asuransi_kendaraan':
+            case 'kir':
+                $updates['status_aktif'] = 'aktif';
+                $updates['tanggal_bayar'] = now()->toDateString();
+                $updates['tanggal_approval'] = now();
+                break;
+                
+            case 'service_part':
+                $updates['status'] = 'Terpasang';
+                $updates['tanggal_approval'] = now();
+                break;
+                
+            case 'service_asuransi':
+            case 'service_incident':
+                $updates['status'] = 'aktif';
+                break;
+        }
+        
+        $record->update($updates);
+    }
