@@ -303,10 +303,17 @@ class AsuransiKendaraanController extends Controller
             // NEW FLOW: Intercept dan kirim ke Purchase Order (bukan langsung Pembayaran)
             // ===========================================================================
 
-            // Step 1: Simpan record asuransi_kendaraan dengan persetujuan=Pending
-            // (belum muncul di tabel utama sampai PO disetujui)
+            // Step 1: Intercept & prepare data
+            $interceptedData = $interceptor->intercept($request, 'asuransi_kendaraan');
+
+            // Step 2: Create Purchase Order - SPLIT (single item jadi 1 PO)
+            $purchaseOrders = $interceptor->saveToPurchaseOrderSplit($interceptedData, 'asuransi_kendaraan');
+            $po = $purchaseOrders[0]; // Asuransi always single item, so only 1 PO
+
+            // Step 3: Create Asuransi record IMMEDIATELY with status "Menunggu Approve PO"
             $asuransi = AsuransiKendaraan::create([
-                'pembayaran_id'     => null, // Diisi setelah PO disetujui & Pembayaran dibuat
+                'purchase_order_id' => $po->id,
+                'pembayaran_id'     => null,
                 'kendaraan_id'      => $request->kendaraan_id,
                 'asuransi_id'       => $request->asuransi_id,
                 'jenis_asuransi_id' => $request->jenis_asuransi_id,
@@ -316,35 +323,38 @@ class AsuransiKendaraanController extends Controller
                 'biaya'             => $request->biaya,
                 'bukti_bayar'       => null,
                 'tanggal_buat'      => $request->tgl_mulai ?? now()->toDateString(),
-                'status_aktif'      => 'tidak_aktif',      // ← rename: status_kendaraan → status_aktif
-                'persetujuan'       => 'Pending',
-                'tanggal_approval'  => null,               // ← tambah: diisi saat pembayaran disetujui
+                'status_aktif'      => 'tidak_aktif',      // Will be aktif after payment approved
+                'persetujuan'       => 'Menunggu Approve PO', // NEW STATUS
+                'tanggal_approval'  => null,
                 'nama_rekening'     => $request->nama_rekening,
                 'nama_bank'         => $request->nama_bank,
                 'no_rekening'       => $request->no_rekening,
             ]);
 
-            // Step 2: Simpan lampiran
+            // Step 4: Save attachments
             if ($request->hasFile('bukti_attachment')) {
                 $this->simpanAttachments($request->file('bukti_attachment'), $asuransi->id);
             }
 
-            // Step 3: Intercept & buat Purchase Order
-            $interceptedData = $interceptor->intercept($request, 'asuransi_kendaraan');
+            // Step 5: Upload temp files to PO storage
+            $uploadedFiles = $interceptor->uploadTemporaryFiles($request, $po->id, 'purchase_order');
 
-            // Sematkan existing_record_id agar PO approval bisa update record yang sudah ada
-            $interceptedData['source_data']['existing_record_id'] = $asuransi->id;
-
-            $po = $interceptor->saveToPurchaseOrder($interceptedData, 'asuransi_kendaraan');
-
-            // Step 4: Update source_data PO
+            // Step 6: Update PO with linked_record reference (bi-directional)
             $sourceData = $po->source_data;
-            $sourceData['existing_record_id'] = $asuransi->id;
-            $po->update(['source_data' => $sourceData]);
+            $sourceData['existing_record_id'] = $asuransi->id; // Keep for backward compat
+            if (!empty($uploadedFiles)) {
+                $sourceData['temp_files'] = $uploadedFiles;
+            }
+            
+            $po->update([
+                'source_data'        => $sourceData,
+                'linked_record_id'   => $asuransi->id,
+                'linked_record_type' => 'asuransi_kendaraan',
+            ]);
 
             return redirect()
                 ->route('asuransi-kendaraan.index')
-                ->with('success', 'Pengajuan asuransi berhasil dikirim. Menunggu approval dari Superadmin.');
+                ->with('success', 'Pengajuan asuransi berhasil dibuat. Status: Menunggu Approve PO dari Superadmin.');
 
         } catch (\Exception $e) {
             \Log::error('Error store asuransi kendaraan: ' . $e->getMessage());

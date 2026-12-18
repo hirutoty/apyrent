@@ -39,6 +39,10 @@ class PajakController extends Controller
         $query->where('status', $request->status);
     }
 
+    if ($request->filled('persetujuan')) {
+        $query->where('persetujuan', $request->persetujuan);
+    }
+
     if ($request->filled('hari')) {
         $query->whereDay('jatuh_tempo', $request->hari);
     }
@@ -298,58 +302,61 @@ class PajakController extends Controller
             // NEW FLOW: Kirim ke Purchase Order (bukan langsung Pembayaran)
             // ===========================================================================
 
-            // Step 1: Buat record pajak dengan persetujuan=Pending
-            // (belum muncul di tabel utama sampai PO disetujui)
-            $pajak = PajakKendaraan::create([
-                'pembayaran_id' => null,
-                'kendaraan_id'  => $request->kendaraan_id,
-                'jenis_pajak'   => $request->jenis_pajak,
-                'nominal'       => $request->nominal,
-                'jatuh_tempo'   => $request->jatuh_tempo,
-                'tanggal_bayar' => $request->tanggal_bayar,
-                'tanggal_buat'  => $request->tanggal_bayar ?? now()->toDateString(),
-                'status'        => 'belum_bayar',
-                'status_aktif'  => 'tidak_aktif',      // ← status aktif: belum aktif sampai pembayaran disetujui
-                'keterangan'    => 'tambah-pajak-' . ($kendaraan->merk ?? '') . '-' . ($kendaraan->nopol ?? ''),
-                'nama_pemilik'  => $request->nama_pemilik,
-                'nama_bank'     => $request->nama_bank,
-                'no_rekening'   => $request->no_rekening,
-                'persetujuan'   => 'Pending',
-                'tanggal_approval' => null,            // ← tanggal approval: diisi saat pembayaran disetujui
-            ]);
-
-            // Step 2: Simpan lampiran
-            if ($request->hasFile('bukti_attachment')) {
-                $this->simpanAttachments($request->file('bukti_attachment'), $pajak->id);
-            }
-
-            // Step 3: Intercept & buat Purchase Order
+            // Step 1: Intercept & prepare data
             $request->merge([
                 'nama_rekening' => $request->nama_pemilik,
                 'keterangan'    => 'tambah-pajak-' . ($kendaraan->merk ?? '') . '-' . ($kendaraan->nopol ?? ''),
             ]);
             $interceptedData = $interceptor->intercept($request, 'pajak');
 
-            // Sematkan existing_record_id agar PO approval bisa update record yang sudah ada
-            $interceptedData['source_data']['existing_record_id'] = $pajak->id;
+            // Step 2: Create Purchase Order - SPLIT (single item jadi 1 PO)
+            $purchaseOrders = $interceptor->saveToPurchaseOrderSplit($interceptedData, 'pajak');
+            $po = $purchaseOrders[0]; // Pajak always single item, so only 1 PO
 
-            $po = $interceptor->saveToPurchaseOrder($interceptedData, 'pajak');
+            // Step 3: Create Pajak record IMMEDIATELY with status "Menunggu Approve PO"
+            $pajak = PajakKendaraan::create([
+                'purchase_order_id' => $po->id,
+                'pembayaran_id'     => null,
+                'kendaraan_id'      => $request->kendaraan_id,
+                'jenis_pajak'       => $request->jenis_pajak,
+                'nominal'           => $request->nominal,
+                'jatuh_tempo'       => $request->jatuh_tempo,
+                'tanggal_bayar'     => null, // Will be filled after payment approved
+                'tanggal_buat'      => now()->toDateString(),
+                'status'            => 'belum_bayar',
+                'status_aktif'      => 'tidak_aktif',      // Will be aktif after payment approved
+                'keterangan'        => 'tambah-pajak-' . ($kendaraan->merk ?? '') . '-' . ($kendaraan->nopol ?? ''),
+                'nama_pemilik'      => $request->nama_pemilik,
+                'nama_bank'         => $request->nama_bank,
+                'no_rekening'       => $request->no_rekening,
+                'persetujuan'       => 'Menunggu Approve PO', // NEW STATUS
+                'tanggal_approval'  => null,
+            ]);
 
-            // Step 4: Update source_data PO — sematkan existing_record_id + temp files lampiran
-            $sourceData = $po->source_data;
-            $sourceData['existing_record_id'] = $pajak->id;
+            // Step 4: Save attachments
+            if ($request->hasFile('bukti_attachment')) {
+                $this->simpanAttachments($request->file('bukti_attachment'), $pajak->id);
+            }
 
-            // Upload lampiran ke temp storage PO agar tampil di expand row index PO
+            // Step 5: Upload temp files to PO storage
             $uploadedFiles = $interceptor->uploadTemporaryFiles($request, $po->id, 'purchase_order');
+
+            // Step 6: Update PO with linked_record reference (bi-directional)
+            $sourceData = $po->source_data;
+            $sourceData['existing_record_id'] = $pajak->id; // Keep for backward compat
             if (!empty($uploadedFiles)) {
                 $sourceData['temp_files'] = $uploadedFiles;
             }
-
-            $po->update(['source_data' => $sourceData]);
+            
+            $po->update([
+                'source_data'        => $sourceData,
+                'linked_record_id'   => $pajak->id,
+                'linked_record_type' => 'pajak_kendaraan',
+            ]);
 
             return redirect()
                 ->route('pajak.index')
-                ->with('success', 'Pengajuan pajak berhasil dikirim. Menunggu approval dari Superadmin.');
+                ->with('success', 'Pengajuan pajak berhasil dibuat. Status: Menunggu Approve PO dari Superadmin.');
 
         } catch (\Exception $e) {
             \Log::error('Error creating pajak: ' . $e->getMessage());

@@ -12,6 +12,7 @@ class PajakKendaraan extends Model
     protected $table = 'pajak_kendaraans';
 
     protected $fillable = [
+        'purchase_order_id',
         'kendaraan_id',
         'jenis_pajak',
         'nominal',
@@ -27,7 +28,7 @@ class PajakKendaraan extends Model
         'no_rekening',
         'pembayaran_id',
         'persetujuan',
-        'tanggal_approval',    // ← Tambah: tanggal saat pembayaran disetujui
+        'tanggal_approval',
     ];
 
     protected $casts = [
@@ -55,5 +56,15 @@ class PajakKendaraan extends Model
     {
         return $this->hasMany(Attachment::class, 'relation_id')
             ->where('relation_type', 'pajak');
+    }
+
+    public function purchaseOrder()
+    {
+        return $this->belongsTo(\App\Models\PurchaseOrder::class, 'purchase_order_id');
+    }
+
+    public function pembayaran()
+    {
+        return $this->belongsTo(\App\Models\Pembayaran::class, 'pembayaran_id');
     }
 }

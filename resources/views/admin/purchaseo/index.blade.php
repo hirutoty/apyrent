@@ -380,10 +380,11 @@
                                 <thead>
                                     <tr class="bg-gray-50/80 border-b border-gray-100">
                                         <th class="w-6 px-2 py-2.5"></th>
+                                        <th class="text-left text-[11px] font-semibold uppercase text-gray-400 px-4 py-2.5">PO Number</th>
+                                        <th class="text-left text-[11px] font-semibold uppercase text-gray-400 px-4 py-2.5">Batch</th>
                                         <th class="text-left text-[11px] font-semibold uppercase text-gray-400 px-4 py-2.5">Kendaraan</th>
                                         <th class="text-left text-[11px] font-semibold uppercase text-gray-400 px-4 py-2.5">Vendor</th>
-                                        <th class="text-left text-[11px] font-semibold uppercase text-gray-400 px-4 py-2.5">Pemohon</th>
-                                        <th class="text-left text-[11px] font-semibold uppercase text-gray-400 px-4 py-2.5">Departemen</th>
+                                        <th class="text-left text-[11px] font-semibold uppercase text-gray-400 px-4 py-2.5">Linked Record</th>
                                         <th class="text-left text-[11px] font-semibold uppercase text-gray-400 px-4 py-2.5">Items</th>
                                         <th class="text-right text-[11px] font-semibold uppercase text-gray-400 px-4 py-2.5">Total Harga</th>
                                         <th class="text-left text-[11px] font-semibold uppercase text-gray-400 px-4 py-2.5">Status</th>
@@ -471,6 +472,28 @@
                                                 <i id="chv-{{ $poRowId }}" class="fa fa-chevron-right text-[10px] text-gray-300 transition-transform duration-200"></i>
                                             @endif
                                         </td>
+                                        
+                                        {{-- PO Number --}}
+                                        <td class="px-4 py-3">
+                                            <div class="flex flex-col gap-0.5">
+                                                <span class="text-xs font-semibold text-gray-800">{{ $po->po_id }}</span>
+                                                <span class="text-[10px] text-gray-400">{{ \Carbon\Carbon::parse($po->tanggal_po)->format('d M Y') }}</span>
+                                            </div>
+                                        </td>
+                                        
+                                        {{-- Batch ID --}}
+                                        <td class="px-4 py-3">
+                                            @if($po->batch_id)
+                                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-indigo-50 text-indigo-600 border border-indigo-200">
+                                                    <i class="fa fa-layer-group text-[8px]"></i>
+                                                    {{ $po->batch_id }}
+                                                </span>
+                                            @else
+                                                <span class="text-gray-300 text-xs">—</span>
+                                            @endif
+                                        </td>
+                                        
+                                        {{-- Kendaraan --}}
                                         <td class="px-4 py-3 text-xs text-gray-700">
                                             @php
                                                 $kendaraanId = $sourceData['kendaraan_id'] ?? null;
@@ -484,6 +507,46 @@
                                             @endif
                                         </td>
                                         <td class="px-4 py-3 text-xs text-gray-700">{{ $po->vendor ?? '-' }}</td>
+                                        
+                                        {{-- Linked Record --}}
+                                        <td class="px-4 py-3">
+                                            @if($po->linked_record_type && $po->linked_record_id)
+                                                @php
+                                                    $linkedModel = $po->linkedRecord;
+                                                    $linkedLabel = match($po->linked_record_type) {
+                                                        'App\\Models\\GpsKendaraan' => 'GPS',
+                                                        'App\\Models\\PajakKendaraan' => 'Pajak',
+                                                        'App\\Models\\AsuransiKendaraan' => 'Asuransi',
+                                                        'App\\Models\\Kir' => 'KIR',
+                                                        'App\\Models\\Stnk' => 'STNK',
+                                                        'App\\Models\\ServicePart' => 'Service Part',
+                                                        'App\\Models\\ServiceAsuransi' => 'Service Asuransi',
+                                                        'App\\Models\\ServiceIncident' => 'Service Incident',
+                                                        default => 'Record'
+                                                    };
+                                                    $linkedBg = match($po->linked_record_type) {
+                                                        'App\\Models\\GpsKendaraan' => 'bg-purple-50 text-purple-700 border-purple-200',
+                                                        'App\\Models\\PajakKendaraan' => 'bg-blue-50 text-blue-700 border-blue-200',
+                                                        'App\\Models\\AsuransiKendaraan' => 'bg-green-50 text-green-700 border-green-200',
+                                                        'App\\Models\\Kir' => 'bg-orange-50 text-orange-700 border-orange-200',
+                                                        'App\\Models\\Stnk' => 'bg-pink-50 text-pink-700 border-pink-200',
+                                                        default => 'bg-gray-50 text-gray-700 border-gray-200'
+                                                    };
+                                                @endphp
+                                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold border {{ $linkedBg }}">
+                                                    <i class="fa fa-link text-[8px]"></i>
+                                                    {{ $linkedLabel }} #{{ $po->linked_record_id }}
+                                                </span>
+                                                @if($linkedModel && isset($linkedModel->persetujuan))
+                                                    <div class="mt-1">
+                                                        <x-status-badge :status="$linkedModel->persetujuan" size="sm" />
+                                                    </div>
+                                                @endif
+                                            @else
+                                                <span class="text-gray-300 text-xs">—</span>
+                                            @endif
+                                        </td>
+                                        
                                         <td class="px-4 py-3 text-xs text-gray-700">{{ $po->pemohon ?? '-' }}</td>
                                         <td class="px-4 py-3 text-xs text-gray-700">{{ $po->departemen ?? '-' }}</td>
                                         <td class="px-4 py-3 text-xs text-gray-700 text-center">
@@ -830,19 +893,7 @@
                                                     $_badgeStatus = $po->status;
                                                 }
                                             @endphp
-                                            @if($_badgeStatus === 'Pending')
-                                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-yellow-100 text-yellow-700">
-                                                    <i class="fa fa-clock text-[8px]"></i> Pending
-                                                </span>
-                                            @elseif($_badgeStatus === 'Disetujui')
-                                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-green-100 text-green-700">
-                                                    <i class="fa fa-check text-[8px]"></i> Disetujui
-                                                </span>
-                                            @elseif($_badgeStatus === 'Ditolak')
-                                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-red-100 text-red-700">
-                                                    <i class="fa fa-times text-[8px]"></i> Ditolak
-                                                </span>
-                                            @endif
+                                            <x-status-badge :status="$_badgeStatus" />
                                         </td>
                                         <td class="px-4 py-3" onclick="event.stopPropagation()">
                                             <div class="flex items-center justify-center gap-1.5">

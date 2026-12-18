@@ -179,30 +179,49 @@ class ServiceAsuransiController extends Controller
             $request->merge(['keterangan' => $keterangan]);
             $interceptedData = $interceptor->intercept($request, 'service_asuransi');
 
-            // ── Step 2: Save ke Purchase Order ──────────────────────────────
-            $po = $interceptor->saveToPurchaseOrder($interceptedData, 'service_asuransi');
+            // ── Step 2: Save ke Purchase Order - SPLIT per kejadian (1 kejadian = 1 PO)
+            $purchaseOrders = $interceptor->saveToPurchaseOrderSplit($interceptedData, 'service_asuransi');
 
-            // ── Step 3: Hitung total biaya (tidak buat record dulu) ─────────
-            // Record service_asuransi dibuat saat PO disetujui via updateLinkedRecord()
-            $biayaTotal = 0;
-            foreach (($request->kejadians ?? []) as $kej) {
-                $biayaTotal += (int) ($kej['biaya'] ?? 0);
-            }
-
-            // ── Step 4: Upload lampiran per-kejadian ke temp storage ─────────
-            $kejadians     = $request->input('kejadians', []);
-            $kejadiansMeta = [];
-            foreach ($kejadians as $idx => $kej) {
+            // ── Step 3: Create ServiceAsuransi records IMMEDIATELY with status "Menunggu Approve PO"
+            $createdRecords = [];
+            
+            foreach ($purchaseOrders as $index => $po) {
+                // Extract single kejadian from source_data
+                $kejadianData = $po->source_data['kejadians'][0] ?? null;
+                
+                if (!$kejadianData) {
+                    throw new \Exception("Kejadian data tidak ditemukan di PO {$po->po_id}");
+                }
+                
+                // Create ServiceAsuransi record immediately
+                $serviceAsuransi = ServiceAsuransi::create([
+                    'purchase_order_id' => $po->id,
+                    'kendaraan_id'      => $request->kendaraan_id,
+                    'nama_asuransi'     => $kejadianData['nama_kejadian'] ?? 'Service Asuransi',
+                    'jenis_asuransi_id' => $request->jenis_asuransi_id ?? null,
+                    'tanggal_service'   => $kejadianData['tanggal'] ?? now()->toDateString(),
+                    'periode_mulai'     => $kejadianData['periode_mulai'] ?? null,
+                    'periode_selesai'   => $kejadianData['periode_selesai'] ?? null,
+                    'kilometer'         => $request->kilometer ?? 0,
+                    'biaya'             => $kejadianData['biaya'] ?? 0,
+                    'keterangan'        => $keterangan,
+                    'status'            => 'tidak_aktif', // Will be aktif after payment approved
+                    'persetujuan'       => 'Menunggu Approve PO', // NEW STATUS
+                ]);
+                
+                $createdRecords[] = $serviceAsuransi;
+                
+                // ── Step 4: Upload lampiran per-kejadian ke temp storage ─────────
                 $lampiranPaths = [];
-                $fileKey = "kejadians.{$idx}.lampiran";
+                $fileKey = "kejadians.{$index}.lampiran";
                 if ($request->hasFile($fileKey)) {
                     $files = $request->file($fileKey);
                     if (!is_array($files)) $files = [$files];
                     foreach ($files as $li => $file) {
                         if (!$file->isValid()) continue;
                         $ts         = time();
-                        $storedName = "{$ts}_{$idx}_{$li}_{$file->getClientOriginalName()}";
-                        $tempDir    = "purchase_order/temp/{$po->id}/kejadians/{$idx}";
+                        $storedName = "{$ts}_{$index}_{$li}_{$file->getClientOriginalName()}";
+                        $tempDir    = "purchase_order/temp/{$po->id}/kejadians/0"; // Always 0 since split
                         $path       = $file->storeAs($tempDir, $storedName, 'public');
                         $lampiranPaths[] = [
                             'path'          => $path,
@@ -212,27 +231,25 @@ class ServiceAsuransiController extends Controller
                         ];
                     }
                 }
-                $kejadiansMeta[] = [
-                    'nama_kejadian'  => $kej['nama_kejadian'] ?? '',
-                    'biaya'          => (int) ($kej['biaya'] ?? 0),
-                    'lampiran'       => $lampiranPaths,
-                    // Date fields: tanggal, periode_mulai, periode_selesai per kejadian
-                    'tanggal'        => $kej['tanggal'] ?? null,
-                    'periode_mulai'  => $kej['periode_mulai'] ?? null,
-                    'periode_selesai'=> $kej['periode_selesai'] ?? null,
-                ];
+                
+                // ── Step 5: Update PO source_data with files and linked_record ─────
+                $sourceData = $po->source_data;
+                $sourceData['kejadians'][0]['lampiran'] = $lampiranPaths;
+                $sourceData['keterangan'] = $keterangan;
+                
+                $po->update([
+                    'source_data'        => $sourceData,
+                    'linked_record_id'   => $serviceAsuransi->id,
+                    'linked_record_type' => 'service_asuransi',
+                ]);
             }
 
-            // ── Step 5: Update source_data PO ────────────────────────────────
-            // Tidak ada service_asuransi_id — record dibuat saat PO disetujui
-            $sourceData = $po->source_data;
-            $sourceData['kejadians']  = $kejadiansMeta;
-            $sourceData['keterangan'] = $keterangan;
-            $po->update(['source_data' => $sourceData]);
-
+            $recordCount = count($createdRecords);
+            $poCount = count($purchaseOrders);
+            
             return redirect()
                 ->route('service-asuransi.index')
-                ->with('success', 'Pengajuan service asuransi berhasil dikirim ke Purchase Order. Menunggu approval Superadmin.');
+                ->with('success', "Berhasil membuat {$recordCount} Service Asuransi dan {$poCount} Purchase Order. Status: Menunggu Approve PO dari Superadmin.");
 
         } catch (\Exception $e) {
             \Log::error('Error service asuransi store: ' . $e->getMessage());

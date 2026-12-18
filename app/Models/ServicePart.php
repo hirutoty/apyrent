@@ -13,6 +13,7 @@ class ServicePart extends Model
     protected $table = 'service_parts';
 
     protected $fillable = [
+        'purchase_order_id',
         'service_history_id',
         'supplier_id',
         'kendaraan_id',
@@ -34,6 +35,7 @@ class ServicePart extends Model
         'keterangan_limit',
         'replaced_at',
         'replaced_by_part_id',
+        'replace_part_id',
         'is_request',
         'status_approval',
         'approval_by',
@@ -44,6 +46,7 @@ class ServicePart extends Model
         'nama_bank',
         'no_rekening',
         'bukti_pembayaran',
+        'pembayaran_id',
     ];
 
     protected $casts = [
@@ -84,6 +87,16 @@ class ServicePart extends Model
     public function category()
     {
         return $this->belongsTo(ServiceCategory::class, 'category_id');
+    }
+
+    public function purchaseOrder()
+    {
+        return $this->belongsTo(\App\Models\PurchaseOrder::class, 'purchase_order_id');
+    }
+
+    public function pembayaran()
+    {
+        return $this->belongsTo(\App\Models\Pembayaran::class, 'pembayaran_id');
     }
 
     public function reminder()

@@ -275,9 +275,7 @@
                                                 </span>
                                             </div>
                                         @elseif($prst === 'Disetujui')
-                                            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-700">
-                                                <i class="fa fa-check-circle text-[10px]"></i> Disetujui
-                                            </span>
+                                            <x-status-badge :status="$prst" />
                                         @elseif($prst === 'Diajukan ke Pembayaran')
                                             <div class="flex flex-col gap-1">
                                                 <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-100 text-blue-700">
@@ -290,13 +288,9 @@
                                                 @endif
                                             </div>
                                         @elseif($prst === 'Ditolak')
-                                            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-red-100 text-red-700">
-                                                <i class="fa fa-times-circle text-[10px]"></i> Ditolak
-                                            </span>
+                                            <x-status-badge :status="$prst" />
                                         @elseif($prst === 'Pending')
-                                            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-yellow-100 text-yellow-700">
-                                                <i class="fa fa-clock text-[10px]"></i> Pending
-                                            </span>
+                                            <x-status-badge :status="$prst" />
                                         @else
                                             <span class="text-gray-300 text-xs">—</span>
                                         @endif
