@@ -16,7 +16,7 @@ class Rental extends Model
         'no_rental',
         'user_id',
         'kendaraan_id',
-        'member_id',
+        'pelanggan_id',
 
         'tanggal_mulai',
         'tanggal_selesai',
@@ -124,9 +124,9 @@ class Rental extends Model
         return $this->belongsTo(Kendaraan::class)->withTrashed();
     }
 
-    public function member()
+    public function pelanggan()
     {
-        return $this->belongsTo(Pelanggan::class, 'member_id');
+        return $this->belongsTo(Pelanggan::class, 'pelanggan_id');
     }
 
     public function biayaTambahans()
@@ -191,11 +191,16 @@ class Rental extends Model
     }
 
     /**
-     * Relasi ke Booking
+     * Relasi ke Booking (Many-to-One via no_rental)
+     * 
+     * ✅ PERUBAHAN: Dari hasOne (1:1) ke belongsTo via no_rental
+     * - Multiple rentals bisa punya booking yang sama
+     * - Grouping berdasarkan no_rental (bukan rental_id)
+     * - Booking akan meng-aggregate total dari semua rentals dengan no_rental sama
      */
     public function booking()
     {
-        return $this->hasOne(Booking::class, 'rental_id');
+        return $this->belongsTo(Booking::class, 'no_rental', 'no_rental');
     }
 
     /**

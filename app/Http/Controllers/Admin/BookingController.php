@@ -205,7 +205,8 @@ class BookingController extends Controller
         // Get or create booking record
         $booking = Booking::firstOrNew(['no_rental' => $no_rental]);
 
-        // Jika record baru, ambil data dari rental pertama
+        // ❌ REMOVED: rental_id tidak dipakai lagi (relasi via no_rental)
+        // Jika record baru, langsung set no_rental
         if (!$booking->exists) {
             $firstRental = Rental::where('no_rental', $no_rental)
                 ->where('status', '!=', 'batal')
@@ -213,7 +214,8 @@ class BookingController extends Controller
             if (!$firstRental) {
                 return back()->with('error', 'Rental tidak ditemukan');
             }
-            $booking->rental_id = $firstRental->id;
+            // ✅ Set no_rental untuk booking baru
+            $booking->no_rental = $no_rental;
         }
         
         // **HITUNG DAN SIMPAN BREAKDOWN BIAYA KE DATABASE**
@@ -592,13 +594,15 @@ class BookingController extends Controller
         // Get or create booking record
         $booking = Booking::firstOrNew(['no_rental' => $no_rental]);
 
-        // Jika record baru, ambil data dari rental pertama
+        // ❌ REMOVED: rental_id tidak dipakai lagi (relasi via no_rental)
+        // Jika record baru, langsung set no_rental
         if (!$booking->exists) {
             $firstRental = Rental::where('no_rental', $no_rental)->first();
             if (!$firstRental) {
                 return back()->with('error', 'Rental tidak ditemukan');
             }
-            $booking->rental_id = $firstRental->id;
+            // ✅ Set no_rental untuk booking baru
+            $booking->no_rental = $no_rental;
         }
 
         // Simpan SEMUA input dari user (user bebas edit semua field)
