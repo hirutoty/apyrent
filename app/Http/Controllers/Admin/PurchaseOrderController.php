@@ -53,8 +53,8 @@ class PurchaseOrderController extends Controller
                   });
             });
         } elseif ($statusFilter === 'Pending') {
-            // Tab Pending: exclude PO yang total_barang = 0 (semua item sudah locked/approved)
-            $query->where('status', 'Pending')->where('total_barang', '>', 0);
+            // Tab Pending: 1 PO = 1 item, tidak perlu filter total_barang
+            $query->where('status', 'Pending');
         } elseif ($statusFilter !== 'semua') {
             $query->where('status', $statusFilter);
         }
@@ -200,7 +200,7 @@ class PurchaseOrderController extends Controller
 
         // ── Count per PO untuk badge di tab nav (terpisah dari per-item stats) ──────
         $totalPoForTab      = (clone $statsQuery)->count();
-        $totalPendingPoTab  = (clone $statsQuery)->where('status', 'Pending')->where('total_barang', '>', 0)->count();
+        $totalPendingPoTab  = (clone $statsQuery)->where('status', 'Pending')->count();
         $totalApprovedPoTab = (clone $statsQuery)->where(function ($q) {
             $q->where('status', 'Disetujui')
               ->orWhere(function ($q2) {

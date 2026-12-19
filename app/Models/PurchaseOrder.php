@@ -134,24 +134,32 @@ class PurchaseOrder extends Model
      */
     public function linkedRecord()
     {
+        return $this->morphTo(__FUNCTION__, 'linked_record_type', 'linked_record_id');
+    }
+
+    /**
+     * Ambil linked record secara langsung (non-relationship, untuk akses manual)
+     */
+    public function getLinkedRecordInstance()
+    {
+        $morphMap = [
+            'gps_kendaraan'      => \App\Models\GpsKendaraan::class,
+            'pajak_kendaraan'    => \App\Models\PajakKendaraan::class,
+            'asuransi_kendaraan' => \App\Models\AsuransiKendaraan::class,
+            'kir'                => \App\Models\Kir::class,
+            'stnk'               => \App\Models\Stnk::class,
+            'service_history'    => \App\Models\ServiceHistory::class,
+            'service_part'       => \App\Models\ServicePart::class,
+            'service_asuransi'   => \App\Models\ServiceAsuransi::class,
+            'service_incident'   => \App\Models\ServiceIncident::class,
+        ];
+
         if (empty($this->linked_record_type) || empty($this->linked_record_id)) {
             return null;
         }
 
-        $modelMap = [
-            'gps_kendaraan' => \App\Models\GpsKendaraan::class,
-            'pajak_kendaraan' => \App\Models\PajakKendaraan::class,
-            'asuransi_kendaraan' => \App\Models\AsuransiKendaraan::class,
-            'kir' => \App\Models\Kir::class,
-            'stnk' => \App\Models\Stnk::class,
-            'service_history' => \App\Models\ServiceHistory::class,
-            'service_part' => \App\Models\ServicePart::class,
-            'service_asuransi' => \App\Models\ServiceAsuransi::class,
-            'service_incident' => \App\Models\ServiceIncident::class,
-        ];
+        $modelClass = $morphMap[$this->linked_record_type] ?? null;
 
-        $modelClass = $modelMap[$this->linked_record_type] ?? null;
-        
         if (!$modelClass || !class_exists($modelClass)) {
             return null;
         }

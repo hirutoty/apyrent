@@ -85,7 +85,6 @@ class KirController extends Controller
         if ($request->filled('persetujuan')) {
             $query->where('persetujuan', $request->persetujuan);
         }
-        }
 
         // Filter status_aktif (aktif / nonaktif / expired)
         if ($request->filled('status_aktif') && in_array($request->status_aktif, ['aktif', 'nonaktif', 'expired'])) {

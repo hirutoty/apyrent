@@ -35,7 +35,7 @@ class ServicePart extends Model
         'keterangan_limit',
         'replaced_at',
         'replaced_by_part_id',
-        'replace_part_id',
+        // 'replace_part_id', // REMOVED: Column doesn't exist in database, use replaced_by_part_id instead
         'is_request',
         'status_approval',
         'approval_by',

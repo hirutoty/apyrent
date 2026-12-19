@@ -6,6 +6,7 @@ use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Pagination\Paginator;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use App\Models\Setting;
 
 
@@ -33,6 +34,18 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        Relation::morphMap([
+            'gps_kendaraan'      => \App\Models\GpsKendaraan::class,
+            'pajak_kendaraan'    => \App\Models\PajakKendaraan::class,
+            'asuransi_kendaraan' => \App\Models\AsuransiKendaraan::class,
+            'kir'                => \App\Models\Kir::class,
+            'stnk'               => \App\Models\Stnk::class,
+            'service_history'    => \App\Models\ServiceHistory::class,
+            'service_part'       => \App\Models\ServicePart::class,
+            'service_asuransi'   => \App\Models\ServiceAsuransi::class,
+            'service_incident'   => \App\Models\ServiceIncident::class,
+        ]);
+
         Paginator::defaultView('vendor.pagination.custom-purple');
 
         // Daftarkan sebagai Blade directive supaya bisa @formatSisaWaktu($detik)

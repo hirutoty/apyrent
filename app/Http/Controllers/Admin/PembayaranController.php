@@ -4841,7 +4841,6 @@ class PembayaranController extends Controller
             }
         }
     }
-}
 
     /**
      * Update linked record status (simple update)
@@ -4926,3 +4925,4 @@ class PembayaranController extends Controller
         
         $record->update($updates);
     }
+}
