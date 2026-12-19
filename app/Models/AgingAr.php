@@ -14,7 +14,7 @@ class AgingAr extends Model
     protected $table = 'aging_ars';
 
     protected $fillable = [
-        'member_id',
+        'pelanggan_id',
         'invoice_id',
         'jatuh_tempo',
         'total',
@@ -61,9 +61,9 @@ class AgingAr extends Model
         return 'Overdue 4';
     }
 
-    public function member()
+    public function pelanggan()
     {
-        return $this->belongsTo(Pelanggan::class, 'member_id');
+        return $this->belongsTo(Pelanggan::class, 'pelanggan_id');
     }
 
     public function invoice()

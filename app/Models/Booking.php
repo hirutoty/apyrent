@@ -10,7 +10,7 @@ class Booking extends Model
     use HasFactory;
 
     protected $fillable = [
-        'rental_id',
+        // 'rental_id', // ❌ REMOVED: Tidak dipakai lagi (relasi via no_rental)
         'id_penawaran',
         'no_rental',
         'biaya_kendaraan',
@@ -62,12 +62,186 @@ class Booking extends Model
     }
 
     /**
-     * Relationship: Booking belongs to Rental
+     * Relationship: Booking has many Rentals (One-to-Many via no_rental)
+     * 
+     * ✅ PERUBAHAN: Dari belongsTo (1:1) ke hasMany via no_rental
+     * - Satu booking bisa punya banyak rentals dengan no_rental sama
+     * - Total biaya di booking = SUM dari semua rentals
+     */
+    public function rentals()
+    {
+        return $this->hasMany(Rental::class, 'no_rental', 'no_rental');
+    }
+
+    /**
+     * BACKWARD COMPATIBILITY: Alias untuk rental() tunggal
+     * Untuk code lama yang masih pakai ->rental (singular)
+     * Ini akan return rental pertama dari collection
      */
     public function rental()
     {
-        return $this->belongsTo(Rental::class);
+        return $this->rentals()->first();
     }
+
+    /*
+    |--------------------------------------------------------------------------
+    | AGGREGATE METHODS - Hitung Total dari Semua Rentals
+    |--------------------------------------------------------------------------
+    | Booking sekarang meng-aggregate data dari banyak rentals dengan no_rental sama
+    | Methods ini menghitung SUM dari semua rentals untuk:
+    | - subtotal (biaya murni sebelum PPN/PPH)
+    | - ppn_nominal
+    | - pph_nominal  
+    | - total_biaya (grand total setelah PPN/PPH)
+    */
+
+    /**
+     * Recalculate dan update semua field aggregate dari rentals
+     * Call method ini setiap kali ada perubahan di rentals (create/update/delete)
+     * 
+     * @return $this
+     */
+    public function recalculateFromRentals()
+    {
+        $rentals = $this->rentals;
+        
+        if ($rentals->isEmpty()) {
+            // Jika tidak ada rental, set semua ke 0
+            $this->biaya_kendaraan = 0;
+            $this->biaya_driver = 0;
+            $this->biaya_tambahan = 0;
+            $this->subtotal = 0;
+            $this->ppn_nominal = 0;
+            $this->pph_nominal = 0;
+            $this->total_biaya = 0;
+            $this->sisa_tagihan = 0;
+            return $this;
+        }
+
+        // Aggregate biaya dari semua rentals
+        $this->biaya_kendaraan = $rentals->sum('biaya_dasar');
+        
+        // Biaya driver (dari field lama + sopir baru)
+        $this->biaya_driver = $rentals->sum(function($rental) {
+            $biayaDriver = $rental->biaya_driver ?? 0;
+            
+            // Tambahkan biaya sopir jika dengan sopir
+            if ($rental->status_kunci === 'dengan_sopir') {
+                if ($rental->status_pembookingan === 'include') {
+                    $biayaDriver += $rental->total_biaya_sopir ?? 0;
+                } elseif ($rental->status_pembookingan === 'exclude') {
+                    $biayaDriver += $rental->harga_zona ?? 0;
+                }
+            }
+            
+            return $biayaDriver;
+        });
+        
+        $this->biaya_tambahan = $rentals->sum('biaya_tambahan_total');
+        
+        // Subtotal = SUM semua biaya murni (tanpa PPN/PPH)
+        $this->subtotal = $rentals->sum('subtotal');
+        
+        // PPN & PPH: Ambil persen dari rental pertama (asumsi sama semua)
+        $firstRental = $rentals->first();
+        $ppnPersen = floatval($firstRental->ppn ?? 0);
+        $pphPersen = floatval($firstRental->pph ?? 0);
+        
+        // Simpan persen untuk referensi
+        $this->ppn_persen = $ppnPersen;
+        $this->pph_persen = $pphPersen;
+        
+        // Hitung nominal PPN & PPH dari subtotal
+        $this->ppn_nominal = round($this->subtotal * $ppnPersen / 100);
+        $afterPpn = $this->subtotal + $this->ppn_nominal;
+        $this->pph_nominal = round($afterPpn * $pphPersen / 100);
+        
+        // Total biaya final = Subtotal + PPN - PPH
+        $this->total_biaya = $afterPpn - $this->pph_nominal;
+        
+        // Sisa tagihan = Total - Total Paid
+        $totalDp = $rentals->sum('nominal_dp');
+        $totalPelunasan = $rentals->sum('nominal_pelunasan');
+        $this->sisa_tagihan = max(0, $this->total_biaya - $totalDp - $totalPelunasan);
+        
+        return $this;
+    }
+
+    /**
+     * Get subtotal (tanpa PPN/PPH) - Sum dari semua rentals
+     * 
+     * @return int
+     */
+    public function getSubtotalAttribute()
+    {
+        // Jika sudah ada di database, gunakan itu
+        if (isset($this->attributes['subtotal']) && $this->attributes['subtotal'] > 0) {
+            return $this->attributes['subtotal'];
+        }
+        
+        // Fallback: hitung dari rentals
+        return $this->rentals->sum('subtotal');
+    }
+
+    /**
+     * Get total biaya (dengan PPN/PPH) - Sum dari semua rentals
+     * 
+     * @return int
+     */
+    public function getTotalBiayaAttribute()
+    {
+        // Jika sudah ada di database, gunakan itu
+        if (isset($this->attributes['total_biaya']) && $this->attributes['total_biaya'] > 0) {
+            return $this->attributes['total_biaya'];
+        }
+        
+        // Fallback: hitung dari rentals
+        return $this->rentals->sum('total_biaya');
+    }
+
+    /**
+     * Get PPN nominal - Sum dari semua rentals
+     * 
+     * @return int
+     */
+    public function getPpnNominalAttribute()
+    {
+        // Jika sudah ada di database, gunakan itu
+        if (isset($this->attributes['ppn_nominal']) && $this->attributes['ppn_nominal'] > 0) {
+            return $this->attributes['ppn_nominal'];
+        }
+        
+        // Fallback: hitung dari subtotal × ppn_persen
+        $subtotal = $this->subtotal ?? 0;
+        $ppnPersen = $this->ppn_persen ?? 0;
+        return round($subtotal * $ppnPersen / 100);
+    }
+
+    /**
+     * Get PPH nominal - Sum dari semua rentals
+     * 
+     * @return int
+     */
+    public function getPphNominalAttribute()
+    {
+        // Jika sudah ada di database, gunakan itu
+        if (isset($this->attributes['pph_nominal']) && $this->attributes['pph_nominal'] > 0) {
+            return $this->attributes['pph_nominal'];
+        }
+        
+        // Fallback: hitung dari (subtotal + PPN) × pph_persen
+        $subtotal = $this->subtotal ?? 0;
+        $ppnNominal = $this->ppn_nominal ?? 0;
+        $afterPpn = $subtotal + $ppnNominal;
+        $pphPersen = $this->pph_persen ?? 0;
+        return round($afterPpn * $pphPersen / 100);
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | END AGGREGATE METHODS
+    |--------------------------------------------------------------------------
+    */
 
     /**
      * Distribute DP Booking ke semua Rentals (dibagi sama rata)

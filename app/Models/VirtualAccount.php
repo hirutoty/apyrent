@@ -9,7 +9,7 @@ class VirtualAccount extends Model
 {
     protected $fillable = [
         'va_number',
-        'member_id',
+        'pelanggan_id',
         'invoice_id',
         'bukti_pembayaran',
         'bank',
@@ -23,7 +23,7 @@ class VirtualAccount extends Model
         'expired_at' => 'datetime',
     ];
 
-    public function member()
+    public function pelanggan()
     {
         return $this->belongsTo(Pelanggan::class);
     }

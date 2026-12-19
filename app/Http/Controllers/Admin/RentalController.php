@@ -617,7 +617,38 @@ class RentalController extends Controller
 
             /*
             |------------------------------------------------------------------
-            | 4. PASS 2: Simpan rental + booking dengan total_biaya proporsional
+            | 4. BUAT 1 BOOKING DULU (Many-to-One)
+            |------------------------------------------------------------------
+            | ✅ PERUBAHAN BESAR: Buat 1 booking untuk semua rentals
+            | - Booking meng-aggregate total dari semua rentals
+            | - Rentals kemudian di-link via no_rental (bukan rental_id)
+            */
+            
+            \Log::info("🟢 RentalController store - Creating ONE booking for {$insertedCount} rentals");
+            
+            $booking = Booking::create([
+                // ❌ REMOVED: 'rental_id' - tidak dipakai lagi
+                'no_rental' => $noRental,
+                'biaya_kendaraan' => $subtotalSebelumPajak, // Sum biaya_dasar semua rentals
+                'biaya_driver' => array_sum(array_column($rentalDataTemp, 'biaya_driver')) + array_sum(array_column($rentalDataTemp, 'biaya_sopir')),
+                'biaya_tambahan' => 0, // Bisa diisi nanti
+                'ppn_persen' => $ppnPctGlobal,
+                'pph_persen' => $pphPctGlobal,
+                'ppn_nominal' => $ppnNominalGlobal, // Global total PPN
+                'pph_nominal' => $pphNominalGlobal, // Global total PPH
+                'subtotal' => $subtotalSebelumPajak, // Sum subtotal semua rentals
+                'total_biaya' => $grandTotal, // Grand total setelah PPN/PPH
+                'sisa_tagihan' => $grandTotal, // Default belum bayar
+                'status_pembayaran' => 'belum_bayar',
+                'status_dokumen' => 'belum_lengkap',
+                'user_id' => auth()->id() ?? 1,
+            ]);
+            
+            \Log::info("✅ RentalController store - Booking created: ID = {$booking->id}, no_rental = {$noRental}");
+            
+            /*
+            |------------------------------------------------------------------
+            | 5. PASS 2: Simpan semua rentals (linked via no_rental)
             |------------------------------------------------------------------
             */
             foreach ($rentalDataTemp as $data) {
@@ -635,7 +666,7 @@ class RentalController extends Controller
                 \Log::info("🟢 RentalController store - About to create rental for kendaraan_id: {$data['kendaraan_id']}");
                 
                 $rental = Rental::create([
-                    'no_rental'            => $noRental,
+                    'no_rental'            => $noRental, // ✅ Link ke booking via no_rental
                     'user_id'              => auth()->id() ?? 1,
                     'kendaraan_id'         => $data['kendaraan_id'],
                     'member_id'            => $member->id,
@@ -710,28 +741,8 @@ class RentalController extends Controller
                 
                 $insertedCount++;
                 
-                // ✅ Buat record Booking untuk rental ini
-                \Log::info("🟢 RentalController store - About to create Booking for rental_id: {$rental->id}");
-                
-                Booking::create([
-                    'rental_id' => $rental->id,
-                    'no_rental' => $noRental,
-                    'biaya_kendaraan' => $data['biaya_dasar'],
-                    'biaya_driver' => $data['biaya_driver'] + $data['biaya_sopir'],
-                    'biaya_tambahan' => 0, // Bisa diisi nanti
-                    'ppn_persen' => $ppnPctGlobal,
-                    'pph_persen' => $pphPctGlobal,
-                    'ppn_nominal' => $ppnNominalItem,
-                    'pph_nominal' => $pphNominalItem,
-                    'subtotal' => $data['total_biaya_item'], // Sebelum PPN/PPH
-                    'total_biaya' => $totalBiayaFinal, // Sudah + PPN - PPH
-                    'sisa_tagihan' => $totalBiayaFinal, // Default belum bayar
-                    'status_pembayaran' => 'belum_bayar',
-                    'status_dokumen' => 'belum_lengkap',
-                    'user_id' => auth()->id() ?? 1,
-                ]);
-                
-                \Log::info("✅ RentalController store - Booking created successfully for rental_id: {$rental->id}");
+                // ❌ REMOVED: Tidak lagi buat booking per rental!
+                // Booking sudah dibuat sebelumnya (1 untuk semua rentals)
                 
                 // Update status_aktif sopir jika dengan sopir
                 if ($data['sopir_id'] && $data['status_kunci'] === 'dengan_sopir') {
@@ -751,16 +762,18 @@ class RentalController extends Controller
 
             DB::commit();
 
-            $message = "Berhasil membuat booking dengan No. Rental: <strong>{$noRental}</strong><br>";
-            $message .= "Total {$insertedCount} kendaraan dibooking<br>";
+            $message = "✅ Berhasil membuat 1 BOOKING dengan No. Rental: <strong>{$noRental}</strong><br>";
+            $message .= "📦 Total <strong>{$insertedCount} kendaraan</strong> dalam booking ini<br>";
+            $message .= "━━━━━━━━━━━━━━━━━━━━━━━<br>";
             $message .= "Subtotal: Rp " . number_format($subtotalSebelumPajak, 0, ',', '.') . "<br>";
             if ($ppnPctGlobal > 0) {
-                $message .= "PPN ({$ppnPctGlobal}%): Rp " . number_format($ppnNominalGlobal, 0, ',', '.') . "<br>";
+                $message .= "PPN ({$ppnPctGlobal}%): +Rp " . number_format($ppnNominalGlobal, 0, ',', '.') . "<br>";
             }
             if ($pphPctGlobal > 0) {
                 $message .= "PPH ({$pphPctGlobal}%): -Rp " . number_format($pphNominalGlobal, 0, ',', '.') . "<br>";
             }
-            $message .= "<strong>Grand Total: Rp " . number_format($grandTotal, 0, ',', '.') . "</strong>";
+            $message .= "━━━━━━━━━━━━━━━━━━━━━━━<br>";
+            $message .= "<strong>💰 Grand Total: Rp " . number_format($grandTotal, 0, ',', '.') . "</strong>";
 
             return redirect()->route('rental.index')
                 ->with('success', $message);
