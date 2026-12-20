@@ -520,9 +520,27 @@ Issues: _______________________________________________
 
 ## Known Issues / Limitations
 
-1. **ServiceIncidentController** masih menggunakan manual PO creation (belum pakai interceptor split)
+1. ~~**ServiceIncidentController** masih menggunakan manual PO creation (belum pakai interceptor split)~~ 
 2. **Partial approval legacy code** masih ada untuk backward compatibility
 3. **Data lama** (PO multi-item) tetap compatible tapi approval flow berbeda
+
+### Bug Fixes Applied
+- ✅ **[2026-12-20 00:17]** Fixed missing `purchase_order_id` column in `service_parts` table
+  - Migration `2026_12_20_001707_add_purchase_order_id_to_service_parts_table.php` created
+  - Column was missed in original `fix_purchase_order_foreign_keys` migration
+  - Issue: SQL error when creating service parts → Fixed
+
+- ✅ **[2026-12-20 00:18]** Fixed missing `replace_part_id` column error
+  - Removed `replace_part_id` from ServicePart model `$fillable`
+  - Column doesn't exist in database (only `replaced_by_part_id` exists)
+  - `replace_part_id` was used in form data but not persisted → Cleaned up model
+  - Issue: SQL error "Unknown column 'replace_part_id'" → Fixed
+
+- ✅ **[2026-12-20 00:22]** Fixed `service_history_id` NOT NULL constraint error
+  - Migration `2026_12_20_002256_make_service_history_id_nullable_in_service_parts.php` created
+  - Made `service_history_id` nullable in `service_parts` table
+  - Reason: With split system, ServicePart created before ServiceHistory (linked to PO first)
+  - Issue: SQL error "Field 'service_history_id' doesn't have a default value" → Fixed
 
 ---
 

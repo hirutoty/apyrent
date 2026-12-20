@@ -50,7 +50,7 @@ class DatabaseSeeder extends Seeder
             // // ServiceHistorySeeder::class,
             // // ServiceDetailSeeder::class,
             // // ServiceDummySeeder::class,
-             KirSeeder::class,
+            //  KirSeeder::class,
             // MemberSeeder::class,             // Tambah: standalone, tidak ada dependency
             // PelangganSeeder::class,
             // RentalSeeder::class,
