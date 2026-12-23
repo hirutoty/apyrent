@@ -421,6 +421,7 @@
                                 <tr>
                                     <th class="border p-2">No Rental</th>
                                     <th class="border p-2">Kendaraan</th>
+                                    <th class="border p-2">Karoseri</th>
                                     <th class="border p-2">Qty</th>
                                     <th class="border p-2">Tahun</th>
                                     <th class="border p-2">Rental Price</th>
@@ -596,6 +597,7 @@
                         <thead class="bg-gray-100">
                             <tr>
                                 <th class="border p-2">Kendaraan</th>
+                                <th class="border p-2">Karoseri</th>
                                 <th class="border p-2">Qty</th>
                                 <th class="border p-2">Tahun</th>
                                 <th class="border p-2">Harga</th>
@@ -760,6 +762,7 @@
                         <thead class="bg-gray-100">
                             <tr>
                                 <th class="border p-2 text-left">Kendaraan</th>
+                                <th class="border p-2">Karoseri</th>
                                 <th class="border p-2">Qty</th>
                                 <th class="border p-2">Tahun</th>
                                 <th class="border p-2 text-right">Harga</th>
@@ -811,11 +814,15 @@
                     @foreach ($kendaraans as $k)
                         <option value="{{ $k->id }}"
                             data-tahun="{{ $k->tahun_pembuatan ?? '' }}"
-                            data-harga="{{ (int)($k->harga_sewa_per_hari ?? 0) }}">
+                            data-harga="{{ (int)($k->harga_sewa_per_hari ?? 0) }}"
+                            data-karoseri="{{ $k->karoseri ?? '' }}">
                             {{ $k->merk }} - {{ $k->nopol }}
                         </option>
                     @endforeach
                 </select>
+            </td>
+            <td class="border p-2 karoseri-cell">
+                <input type="text" name="karoseri_display[]" class="karoseri-display w-full border rounded p-2 bg-gray-100 text-gray-500 text-xs" placeholder="—" readonly>
             </td>
             <td class="border p-2">
                 <input type="number" name="qty[]" value="1" min="1"
@@ -1004,7 +1011,7 @@
                     const idUsed    = excludeIds.includes(String(k.id)) && !isSelf;
                     const merkUsed  = excludeMerks.includes(k.merk) && !isSelf;
                     const disabled  = idUsed || merkUsed;
-                    opts += `<option value="${k.id}" data-tahun="${k.tahun}" data-harga="${k.harga}" ${isSelf ? 'selected' : ''} ${disabled ? 'disabled' : ''}>${k.nama}</option>`;
+                    opts += `<option value="${k.id}" data-tahun="${k.tahun}" data-harga="${k.harga}" data-karoseri="${k.karoseri || ''}" ${isSelf ? 'selected' : ''} ${disabled ? 'disabled' : ''}>${k.nama}</option>`;
                 });
                 return opts;
             }
@@ -1024,7 +1031,7 @@
                 if (!kend) return 0;
 
                 const hargaPerHari = parseInt(kend.harga) || 0;
-                const hargaPerBulan = parseInt(kend.harga_bulan) || 0; // dari field harga_sewa_per_jam (typo, sebenarnya per bulan)
+                const hargaPerBulan = parseInt(kend.harga_bulan) || 0; // dari field harga_sewa_per_bulan (typo, sebenarnya per bulan)
 
                 // ✅ Return harga per satuan, TIDAK dikali durasi
                 switch(satuan) {
@@ -1094,6 +1101,8 @@
             function buildEditRow(item = {}) {
                 const kend = kendaraanOptions.find(k => String(k.id) === String(item.kendaraan_id ?? ''));
                 const tahun = kend ? kend.tahun : (item.tahun_unit ?? '');
+                const karoseri = kend?.karoseri || '';
+                const karoseriDisplay = karoseri ? `style=""` : `style="display:none"`;
                 const satuan = item.satuan_durasi ?? 'Bulan';
                 const durasi = item.durasi ?? 1;
                 // ✅ CHANGED: Use item.price directly (from penawaran item), not calculated
@@ -1107,6 +1116,9 @@
                         ${buildKendaraanSelect(item.kendaraan_id ?? '', [], [])}
                     </select>
                     <input type="hidden" name="rental_id[]" class="rental-id" value="${rentalId}">
+                </td>
+                <td class="border p-2 karoseri-cell-edit" ${karoseriDisplay}>
+                    <input type="text" class="karoseri-display-edit w-full border rounded p-2 bg-gray-100 text-gray-500 text-xs" value="${karoseri || '—'}" readonly>
                 </td>
                 <td class="border p-2">
                     <input type="number" name="qty[]" value="1" min="1" class="qty w-full border rounded p-2 bg-gray-50" readonly>
@@ -1137,7 +1149,24 @@
                 const row = sel.closest('tr');
                 const container = document.getElementById('editItemContainer');
                 const kend = kendaraanOptions.find(k => String(k.id) === sel.value);
+                
+                // Auto-fill tahun
                 row.querySelector('.tahun-unit').value = kend ? kend.tahun : '';
+                
+                // Auto-fill karoseri (jika ada)
+                const karoseriDisplay = row.querySelector('.karoseri-display-edit');
+                const karoseriCell = row.querySelector('.karoseri-cell-edit');
+                if (karoseriDisplay && karoseriCell) {
+                    const karoseriValue = kend?.karoseri || '';
+                    if (karoseriValue) {
+                        karoseriDisplay.value = karoseriValue;
+                        karoseriCell.style.display = '';
+                    } else {
+                        karoseriDisplay.value = '—';
+                        karoseriCell.style.display = 'none';
+                    }
+                }
+                
                 updateRowPrice(row);
                 refreshAllSelects(container);
                 hitungEditTotal();
@@ -1226,11 +1255,26 @@
                 qtyInput.value = rental.qty || 1;
                 console.log('Qty set:', rental.qty || 1);
                 
-                // ✅ AMBIL TAHUN DARI DATA KENDARAAN (bukan dari rental)
+                // ✅ AMBIL TAHUN DAN KAROSERI DARI DATA KENDARAAN (bukan dari rental)
                 const kend = kendaraanOptions.find(k => String(k.id) === String(rental.kendaraan_id));
                 if (kend) {
                     newRow.querySelector('.tahun-unit').value = kend.tahun || '';
                     console.log('Tahun set:', kend.tahun);
+                    
+                    // Set karoseri
+                    const karoseriDisplay = newRow.querySelector('.karoseri-display');
+                    const karoseriCell = newRow.querySelector('.karoseri-cell');
+                    if (karoseriDisplay && karoseriCell) {
+                        const karoseriValue = kend.karoseri || '';
+                        if (karoseriValue) {
+                            karoseriDisplay.value = karoseriValue;
+                            karoseriCell.style.display = '';
+                        } else {
+                            karoseriDisplay.value = '—';
+                            karoseriCell.style.display = 'none';
+                        }
+                        console.log('Karoseri set:', karoseriValue || '(none)');
+                    }
                 } else {
                     newRow.querySelector('.tahun-unit').value = '';
                     console.log('Kendaraan not found in options!', rental.kendaraan_id);
@@ -1278,11 +1322,28 @@
                 console.log('tambahBarisFromRental END');
             }
 
-            // Tambah modal: kendaraan change → auto-fill tahun & harga
+            // Tambah modal: kendaraan change → auto-fill tahun, karoseri & harga
             function onTambahKendaraanChange(sel) {
                 const row = sel.closest('tr');
                 const kend = kendaraanOptions.find(k => String(k.id) === String(sel.value));
+                
+                // Auto-fill tahun
                 row.querySelector('.tahun-unit').value = kend ? kend.tahun : '';
+                
+                // Auto-fill karoseri (jika ada)
+                const karoseriDisplay = row.querySelector('.karoseri-display');
+                const karoseriCell = row.querySelector('.karoseri-cell');
+                if (karoseriDisplay && karoseriCell) {
+                    const karoseriValue = kend?.karoseri || '';
+                    if (karoseriValue) {
+                        karoseriDisplay.value = karoseriValue;
+                        karoseriCell.style.display = '';
+                    } else {
+                        karoseriDisplay.value = '—';
+                        karoseriCell.style.display = 'none';
+                    }
+                }
+                
                 updateTambahRowPrice(row);
                 refreshAllSelects(itemContainer);
                 hitungTotal();
@@ -1634,7 +1695,7 @@
                 if (!items.length) {
                     showItemContainer.innerHTML = `
             <tr>
-                <td colspan="7" class="text-center py-4 text-gray-500 border">Tidak ada kendaraan.</td>
+                <td colspan="8" class="text-center py-4 text-gray-500 border">Tidak ada kendaraan.</td>
             </tr>`;
                 }
 
@@ -1644,10 +1705,16 @@
                     const durasi = Number(item.durasi ?? 1);
                     const subtotal = qty * price * durasi; // Grand Total = qty × price × durasi
                     total += subtotal;
+                    
+                    // Get karoseri data
+                    const kend = kendaraanOptions.find(k => String(k.id) === String(item.kendaraan_id));
+                    const karoseri = kend?.karoseri || '';
+                    const karoseriCell = karoseri ? `<td class="border p-2 text-center">${karoseri}</td>` : `<td class="border p-2 text-center text-gray-400">—</td>`;
 
                     showItemContainer.innerHTML += `
             <tr>
                 <td class="border p-2">${getKendaraanName(item.kendaraan_id)}</td>
+                ${karoseriCell}
                 <td class="border p-2 text-center">${item.qty ?? 0}</td>
                 <td class="border p-2 text-center">${item.tahun_unit ?? '-'}</td>
                 <td class="border p-2 text-right">${formatRupiah(item.price)}</td>

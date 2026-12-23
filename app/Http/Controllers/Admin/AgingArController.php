@@ -39,7 +39,7 @@ class AgingArController extends Controller
     public function store(Request $request)
     {
         $request->validate([
-            'member_id'   => 'required|exists:member,id',
+            'member_id'   => 'required|exists:pelanggans,id',
             'invoice_id'  => 'required|exists:invoices,id',
             'jatuh_tempo' => 'required|date',
             'total'       => 'required|numeric',
@@ -62,7 +62,7 @@ class AgingArController extends Controller
     public function update(Request $request, $id)
     {
         $request->validate([
-            'member_id'   => 'required|exists:member,id',
+            'member_id'   => 'required|exists:pelanggans,id',
             'invoice_id'  => 'required|exists:invoices,id',
             'jatuh_tempo' => 'required|date',
             'total'       => 'required|numeric',

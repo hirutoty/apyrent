@@ -103,9 +103,9 @@ CREATE TABLE kendaraan (
     no_rangka VARCHAR(100) NULL,
     no_mesin VARCHAR(100) NULL,
     
-    -- Pricing (⚠️ NAMING MISLEADING!)
+    -- Pricing
     harga_sewa_per_hari BIGINT DEFAULT 0,         -- Harga per hari
-    harga_sewa_per_jam BIGINT DEFAULT 0,          -- ⚠️ ACTUALLY: Harga per BULAN!
+    harga_sewa_per_bulan BIGINT DEFAULT 0,        -- Harga per bulan
     
     -- Status Tracking
     status_kendaraan ENUM('tersedia','disewa','service','bermasalah') DEFAULT 'tersedia',
@@ -129,7 +129,6 @@ CREATE TABLE kendaraan (
 
 **Key Points:**
 - `status_kendaraan`: tersedia ↔ disewa (lifecycle dalam booking)
-- ⚠️ **BUG NAMING:** `harga_sewa_per_jam` sebenarnya harga per BULAN!
 - Support soft delete (kendaraan dihapus tapi rental history tetap ada)
 
 ---
@@ -296,8 +295,8 @@ CREATE TABLE member (
        // ✅ Hitung Biaya Dasar
        $biayaDasar = match($tipeRental) {
            'hari'  => $durasi * $kendaraan->harga_sewa_per_hari,
-           'bulan' => $durasi * $kendaraan->harga_sewa_per_jam, // jam = bulan!
-           'tahun' => $durasi * 12 * $kendaraan->harga_sewa_per_jam,
+           'bulan' => $durasi * $kendaraan->harga_sewa_per_bulan,
+           'tahun' => $durasi * 12 * $kendaraan->harga_sewa_per_bulan,
            default => 0,
        };
        
@@ -1211,34 +1210,18 @@ public function uploadBuktiTf(Request $request, $id) {
 
 **Problem:**
 ```sql
--- Misleading column name!
-harga_sewa_per_jam BIGINT  -- ❌ Actually: harga per BULAN
+-- Column sudah direnamed
+harga_sewa_per_bulan BIGINT  -- ✅ Sudah benar: harga per BULAN
 ```
 
 **Usage:**
 ```php
 // In calculation:
-'bulan' => $durasi * $kendaraan->harga_sewa_per_jam, // Confusing!
-'tahun' => $durasi * 12 * $kendaraan->harga_sewa_per_jam,
+'bulan' => $durasi * $kendaraan->harga_sewa_per_bulan,
+'tahun' => $durasi * 12 * $kendaraan->harga_sewa_per_bulan,
 ```
 
-**Solution:**
-```sql
--- Option 1: Rename column (breaking change)
-ALTER TABLE kendaraan 
-CHANGE COLUMN harga_sewa_per_jam harga_sewa_per_bulan BIGINT;
-
--- Option 2: Add alias in model (non-breaking)
-protected $appends = ['harga_sewa_per_bulan'];
-
-public function getHargaSewaPerBulanAttribute() {
-    return $this->harga_sewa_per_jam;
-}
-```
-
-**Recommended:** Option 1 (rename) untuk clarity jangka panjang
-
-**Impact:** MEDIUM (code readability, future maintenance)
+**Status:** ✅ RESOLVED - Column sudah direnamed untuk clarity
 
 ---
 
@@ -1420,7 +1403,7 @@ function updateDatePicker(rowId) {
 |----------|------|--------|--------|--------|
 | 🔴 HIGH | Fix `uploadBuktiTf()` financial recording | Financial integrity | Medium | ⏳ Pending |
 | 🔴 HIGH | Multi-kendaraan form UI | User experience | High | ⏳ Pending |
-| 🟡 MEDIUM | Rename `harga_sewa_per_jam` | Code clarity | Low | ⏳ Pending |
+| ✅ MEDIUM | Rename `harga_sewa_per_bulan` | Code clarity | Low | ✅ **RESOLVED** |
 | 🟡 MEDIUM | Add history/audit table | Debugging/audit | Medium | 💡 Nice to have |
 | 🟢 LOW | Refund mechanism | Business rule | Medium | 💡 Future |
 
@@ -1435,9 +1418,9 @@ function updateDatePicker(rowId) {
      - `_table.blade.php`
      - `_scripts.blade.php`
 
-2. **Inconsistent Naming**
-   - `harga_sewa_per_jam` (actually per bulan)
-   - `status_pembayaran` vs `jenis_pembayaran` (confusing difference)
+2. **Naming sudah konsisten**
+   - Column naming sudah diperbaiki
+   - `status_pembayaran` vs `jenis_pembayaran` (clear difference)
 
 3. **No Unit Tests**
    - Critical logic like conflict detection has no tests
@@ -1463,9 +1446,9 @@ function updateDatePicker(rowId) {
 4. ✅ Prevent duplicate kendaraan selection
 
 #### **Phase 3: Data Quality (Week 3)**
-1. ✅ Rename `harga_sewa_per_jam` → `harga_sewa_per_bulan`
-2. ✅ Update all references
-3. ✅ Run migration on production (scheduled downtime)
+1. ✅ **DONE** - Renamed `harga_sewa_per_bulan` → `harga_sewa_per_bulan`
+2. ✅ **DONE** - Updated all references
+3. ⏳ Run migration on production (scheduled downtime)
 
 #### **Phase 4: Observability (Week 4+)**
 1. ✅ Create `rental_history` table

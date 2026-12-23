@@ -30,10 +30,10 @@ class RentalController extends Controller
     public function index(Request $request)
     {
         // Query dasar untuk mendapatkan data rental
-        $query = Rental::with(['kendaraan', 'member', 'sopir']);
+        $query = Rental::with(['kendaraan', 'pelanggan', 'sopir']);
 
         if ($request->search) {
-            $query->whereHas('member', function ($q) use ($request) {
+            $query->whereHas('pelanggan', function ($q) use ($request) {
                 $q->where('nama_pelanggan', 'like', '%' . $request->search . '%');
             })->orWhereHas('kendaraan', function ($q) use ($request) {
                 $q->where('merk', 'like', '%' . $request->search . '%')
@@ -53,7 +53,7 @@ class RentalController extends Controller
             $first = $group->first();
             return (object) [
                 'no_rental' => $first->no_rental,
-                'member' => $first->member,
+                'member' => $first->pelanggan,
                 'created_at' => $first->created_at,
                 'total_kendaraan' => $group->count(),
                 'total_biaya' => $group->sum('total_biaya'),
@@ -83,7 +83,7 @@ class RentalController extends Controller
         $summaryQuery    = Rental::query();
         if ($request->search) {
             $summaryQuery->where(function ($q) use ($request) {
-                $q->whereHas('member', function ($q2) use ($request) {
+                $q->whereHas('pelanggan', function ($q2) use ($request) {
                     $q2->where('nama_pelanggan', 'like', '%' . $request->search . '%');
                 })->orWhereHas('kendaraan', function ($q2) use ($request) {
                     $q2->where('merk', 'like', '%' . $request->search . '%')
@@ -203,7 +203,17 @@ class RentalController extends Controller
             'countSelesai'     => $countSelesai,
             'countBatal'       => $countBatal,
             'members'          => Pelanggan::all(),
-            'pelangganJson'    => Pelanggan::select('id', 'nama_pelanggan', 'kontak_pelanggan', 'email_pelanggan', 'jenis_pelanggan', 'alamat')->get(),
+            'pelangganJson'    => Pelanggan::select(
+                                    'id', 'nama_pelanggan', 'kontak_pelanggan', 'email_pelanggan',
+                                    'jenis_pelanggan', 'alamat',
+                                    // Field identitas
+                                    'no_ktp', 'nama_perusahaan', 'jabatan', 'no_whatsapp',
+                                    'website', 'kode_pos', 'negara', 'sumber_customer', 'catatan',
+                                    // Path file (untuk indikator sudah ada)
+                                    'id_card', 'sim', 'npwp', 'foto_dengan_ktp',
+                                    'kk', 'copy_pbb', 'surat_sewa_tempat', 'copy_rekening_listrik',
+                                    'nomor_akta', 'nomor_siup', 'nomor_nib'
+                                )->get(),
             'kendaraans'       => Kendaraan::all(),
             'jenis'            => \App\Models\Jenis::all(), // ✅ NEW: Data jenis untuk dropdown manual input
             'sopirs'           => \App\Models\Sopir::where('status_aktif', 'free')->select('id', 'nama', 'no_telepon', 'alamat', 'nama_bank', 'no_rekening')->get(),
@@ -238,7 +248,7 @@ class RentalController extends Controller
         $request->validate([
             // Data Pelanggan
             'nama_pelanggan'      => 'required_without:member_id|string|max:255',
-            'member_id'           => 'nullable|exists:member,id',
+            'member_id'           => 'nullable|exists:pelanggans,id',
             'kontak_pelanggan'    => 'nullable|string|max:50',
             'email_pelanggan'     => 'nullable|email|max:255',
             'alamat_pelanggan'    => 'nullable|string',
@@ -251,6 +261,8 @@ class RentalController extends Controller
             'manual_merk.*'         => 'required_if:is_manual_kendaraan.*,1|string|max:255',
             'manual_jenis_id'       => 'nullable|array',
             'manual_jenis_id.*'     => 'required_if:is_manual_kendaraan.*,1|exists:jenis,id',
+            'manual_karoseri'       => 'nullable|array',
+            'manual_karoseri.*'     => 'nullable|string|max:255',
             'manual_tahun'          => 'nullable|array',
             'manual_tahun.*'        => 'required_if:is_manual_kendaraan.*,1|integer|min:1901|max:2155',
             
@@ -307,6 +319,63 @@ class RentalController extends Controller
             // Simple flat array: lampiran_kendaraan[] = all files for all kendaraan
             'lampiran_kendaraan'    => 'nullable|array',
             'lampiran_kendaraan.*'  => 'nullable|file|mimes:jpg,jpeg,png,pdf,doc,docx|max:5120',
+
+            // ✅ NEW: Dokumen identitas pelanggan (array per kendaraan, hanya index 0 yang dipakai)
+            'plg_no_ktp'                   => 'nullable|array',
+            'plg_no_ktp.*'                 => 'nullable|string|max:20',
+            'plg_no_ktp_perusahaan'        => 'nullable|array',
+            'plg_no_ktp_perusahaan.*'      => 'nullable|string|max:20',
+            'plg_nama_perusahaan'          => 'nullable|array',
+            'plg_nama_perusahaan.*'        => 'nullable|string|max:255',
+            'plg_jabatan'                  => 'nullable|array',
+            'plg_jabatan.*'                => 'nullable|string|max:255',
+            'plg_kontak_perusahaan'        => 'nullable|array',
+            'plg_kontak_perusahaan.*'      => 'nullable|string|max:50',
+            'plg_no_whatsapp'              => 'nullable|array',
+            'plg_no_whatsapp.*'            => 'nullable|string|max:50',
+            'plg_website'                  => 'nullable|array',
+            'plg_website.*'                => 'nullable|string|max:255',
+            'plg_alamat'                   => 'nullable|array',
+            'plg_alamat.*'                 => 'nullable|string',
+            'plg_province_id'              => 'nullable|array',
+            'plg_province_id.*'            => 'nullable|string|max:100',
+            'plg_city_id'                  => 'nullable|array',
+            'plg_city_id.*'                => 'nullable|string|max:100',
+            'plg_kode_pos'                 => 'nullable|array',
+            'plg_kode_pos.*'               => 'nullable|string|max:10',
+            'plg_negara'                   => 'nullable|array',
+            'plg_negara.*'                 => 'nullable|string|max:100',
+            'plg_sumber_customer'          => 'nullable|array',
+            'plg_sumber_customer.*'        => 'nullable|string|max:255',
+            // File dokumen identitas
+            'plg_id_card'                  => 'nullable|array',
+            'plg_id_card.*'                => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
+            'plg_sim'                      => 'nullable|array',
+            'plg_sim.*'                    => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
+            'plg_npwp'                     => 'nullable|array',
+            'plg_npwp.*'                   => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
+            'plg_foto_dengan_ktp'          => 'nullable|array',
+            'plg_foto_dengan_ktp.*'        => 'nullable|file|mimes:jpg,jpeg,png|max:5120',
+            'plg_kk'                       => 'nullable|array',
+            'plg_kk.*'                     => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
+            'plg_copy_pbb'                 => 'nullable|array',
+            'plg_copy_pbb.*'               => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
+            'plg_surat_sewa_tempat'        => 'nullable|array',
+            'plg_surat_sewa_tempat.*'      => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
+            'plg_copy_rekening_listrik'    => 'nullable|array',
+            'plg_copy_rekening_listrik.*'  => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
+            'plg_id_card_perusahaan'       => 'nullable|array',
+            'plg_id_card_perusahaan.*'     => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
+            'plg_sim_perusahaan'           => 'nullable|array',
+            'plg_sim_perusahaan.*'         => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
+            'plg_npwp_perusahaan'          => 'nullable|array',
+            'plg_npwp_perusahaan.*'        => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
+            'plg_nomor_akta'               => 'nullable|array',
+            'plg_nomor_akta.*'             => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
+            'plg_nomor_siup'               => 'nullable|array',
+            'plg_nomor_siup.*'             => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
+            'plg_nomor_nib'                => 'nullable|array',
+            'plg_nomor_nib.*'              => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
             
             // Driver (optional, per kendaraan) - DEPRECATED, diganti sopir
             'nama_driver'         => 'nullable|array',
@@ -371,23 +440,126 @@ class RentalController extends Controller
             */
             if ($request->member_id) {
                 $member = Pelanggan::findOrFail($request->member_id);
-                // Update data pelanggan jika ada perubahan
-                $member->update([
-                    'kontak_pelanggan' => $request->kontak_pelanggan,
-                    'email_pelanggan'  => $request->email_pelanggan,
-                    'alamat'           => $request->alamat_pelanggan,
-                    'jenis_pelanggan'  => $request->jenis_pelanggan,
-                ]);
             } else {
-                $member = Pelanggan::firstOrCreate(
-                    ['nama_pelanggan' => $request->nama_pelanggan],
-                    [
-                        'kontak_pelanggan' => $request->kontak_pelanggan,
-                        'email_pelanggan'  => $request->email_pelanggan,
-                        'alamat'           => $request->alamat_pelanggan,
-                        'jenis_pelanggan'  => $request->jenis_pelanggan,
-                    ]
+                // Cari berdasarkan nama, buat baru jika tidak ada
+                $member = Pelanggan::firstOrNew(
+                    ['nama_pelanggan' => $request->nama_pelanggan]
                 );
+            }
+
+            // Selalu update field dasar (baik pelanggan baru maupun existing)
+            $member->fill(array_filter([
+                'kontak_pelanggan' => $request->kontak_pelanggan ?: null,
+                'email_pelanggan'  => $request->email_pelanggan  ?: null,
+                'alamat'           => $request->alamat_pelanggan ?: null,
+                'jenis_pelanggan'  => $request->jenis_pelanggan  ?: null,
+            ], fn($v) => $v !== null));
+            $member->save();
+
+            /*
+            |------------------------------------------------------------------
+            | 1b. UPDATE DOKUMEN IDENTITAS PELANGGAN (dari kendaraan pertama)
+            |     Hanya jika status_kunci[0] = lepas_kunci
+            |------------------------------------------------------------------
+            */
+            $firstStatusKunci = $request->status_kunci[0] ?? 'lepas_kunci';
+            if ($firstStatusKunci === 'lepas_kunci') {
+                $pelangganUpdateData = [];
+                $uploadDir = public_path('uploads/pelanggan');
+                if (!file_exists($uploadDir)) mkdir($uploadDir, 0777, true);
+
+                // Field dari form perorangan / perusahaan (semua optional)
+                // CATATAN: province_id & city_id di-skip karena kolom DB bertipe INT (FK ke tabel
+                // provinces/cities yang belum ada). Provinsi/kota disimpan sebagai bagian alamat.
+                $textFields = [
+                    'plg_no_ktp'            => 'no_ktp',
+                    'plg_no_ktp_perusahaan' => 'no_ktp',
+                    'plg_nama_perusahaan'   => 'nama_perusahaan',
+                    'plg_jabatan'           => 'jabatan',
+                    'plg_kontak_perusahaan' => 'kontak_pelanggan',
+                    'plg_no_whatsapp'       => 'no_whatsapp',
+                    'plg_website'           => 'website',
+                    'plg_alamat'            => 'alamat',
+                    'plg_kode_pos'          => 'kode_pos',
+                    'plg_negara'            => 'negara',
+                    'plg_sumber_customer'   => 'sumber_customer',
+                ];
+
+                // Gabungkan nama provinsi & kota ke dalam catatan
+                $provNama = '';
+                $kotaNama = '';
+                $provArr  = $request->input('plg_province_id', []);
+                $cityArr  = $request->input('plg_city_id', []);
+                $provVal  = is_array($provArr) ? ($provArr[0] ?? '') : $provArr;
+                $cityVal  = is_array($cityArr) ? ($cityArr[0] ?? '') : $cityArr;
+                if ($provVal || $cityVal) {
+                    // Konversi province ID ke nama via data static
+                    $provinsiMap = [
+                        'aceh'=>'Aceh','sumut'=>'Sumatera Utara','sumbar'=>'Sumatera Barat',
+                        'riau'=>'Riau','kepri'=>'Kepulauan Riau','jambi'=>'Jambi',
+                        'sumsel'=>'Sumatera Selatan','babel'=>'Kepulauan Bangka Belitung',
+                        'bengkulu'=>'Bengkulu','lampung'=>'Lampung','banten'=>'Banten',
+                        'dki'=>'DKI Jakarta','jabar'=>'Jawa Barat','jateng'=>'Jawa Tengah',
+                        'diy'=>'DI Yogyakarta','jatim'=>'Jawa Timur','bali'=>'Bali',
+                        'ntb'=>'Nusa Tenggara Barat','ntt'=>'Nusa Tenggara Timur',
+                        'kalbar'=>'Kalimantan Barat','kalteng'=>'Kalimantan Tengah',
+                        'kalsel'=>'Kalimantan Selatan','kaltim'=>'Kalimantan Timur',
+                        'kalut'=>'Kalimantan Utara','sulut'=>'Sulawesi Utara',
+                        'sulteng'=>'Sulawesi Tengah','sulsel'=>'Sulawesi Selatan',
+                        'sultra'=>'Sulawesi Tenggara','sulbar'=>'Sulawesi Barat',
+                        'gorontalo'=>'Gorontalo','maluku'=>'Maluku','malut'=>'Maluku Utara',
+                        'papua'=>'Papua','papbar'=>'Papua Barat',
+                    ];
+                    $provNama = $provinsiMap[$provVal] ?? $provVal;
+                    $kotaNama = $cityVal;
+                    $pelangganUpdateData['catatan'] = trim("Provinsi: {$provNama}" . ($kotaNama ? ", Kota: {$kotaNama}" : ''));
+                }
+
+                foreach ($textFields as $reqKey => $dbCol) {
+                    // Ambil dari index [0] (kendaraan pertama)
+                    $values = $request->input($reqKey, []);
+                    $val = is_array($values) ? ($values[0] ?? null) : $values;
+                    if (!empty($val)) {
+                        $pelangganUpdateData[$dbCol] = $val;
+                    }
+                }
+
+                // File uploads (index [0])
+                $fileFields = [
+                    'plg_id_card'                => 'id_card',
+                    'plg_sim'                    => 'sim',
+                    'plg_npwp'                   => 'npwp',
+                    'plg_foto_dengan_ktp'        => 'foto_dengan_ktp',
+                    'plg_kk'                     => 'kk',
+                    'plg_copy_pbb'               => 'copy_pbb',
+                    'plg_surat_sewa_tempat'      => 'surat_sewa_tempat',
+                    'plg_copy_rekening_listrik'  => 'copy_rekening_listrik',
+                    'plg_id_card_perusahaan'     => 'id_card',
+                    'plg_sim_perusahaan'         => 'sim',
+                    'plg_npwp_perusahaan'        => 'npwp',
+                    'plg_nomor_akta'             => 'nomor_akta',
+                    'plg_nomor_siup'             => 'nomor_siup',
+                    'plg_nomor_nib'              => 'nomor_nib',
+                ];
+
+                foreach ($fileFields as $reqKey => $dbCol) {
+                    $files = $request->file($reqKey);
+                    $file = is_array($files) ? ($files[0] ?? null) : $files;
+                    if ($file && $file->isValid()) {
+                        // Hapus file lama jika ada
+                        $oldPath = $member->$dbCol ?? null;
+                        if ($oldPath && file_exists(public_path($oldPath))) {
+                            @unlink(public_path($oldPath));
+                        }
+                        $filename = time() . '_' . $reqKey . '_' . uniqid() . '.' . $file->getClientOriginalExtension();
+                        $file->move($uploadDir, $filename);
+                        $pelangganUpdateData[$dbCol] = 'uploads/pelanggan/' . $filename;
+                    }
+                }
+
+                if (!empty($pelangganUpdateData)) {
+                    $member->update($pelangganUpdateData);
+                }
             }
 
             /*
@@ -432,12 +604,13 @@ class RentalController extends Controller
                         'user_id' => auth()->id() ?? 1,
                         'jenis_id' => $request->manual_jenis_id[$index],
                         'merk' => $request->manual_merk[$index],
+                        'karoseri' => $request->manual_karoseri[$index] ?? null, // ✅ NEW: Tambah karoseri
                         'tahun_perakitan' => $request->manual_tahun[$index] ?? null,
                         'tahun_pembuatan' => $request->manual_tahun[$index] ?? null, // ✅ Set sama untuk kedua field
                         'nopol' => null, // ✅ NULL - bisa diisi manual nanti di master kendaraan
                         'nama_pemilik' => auth()->user()->name ?? 'System', // Auto-fill from auth
                         'harga_sewa_per_hari' => 0, // Default, bisa diubah nanti
-                        'harga_sewa_per_jam' => 0, // Default, bisa diubah nanti
+                        'harga_sewa_per_bulan' => 0, // Default, bisa diubah nanti
                         'status_kendaraan' => 'tersedia',
                     ]);
                     
@@ -449,6 +622,7 @@ class RentalController extends Controller
                         'merk' => $kendaraan->merk,
                         'jenis_id' => $kendaraan->jenis_id,
                         'tahun' => $kendaraan->tahun_perakitan,
+                        'karoseri' => $kendaraan->karoseri,
                         'nopol' => $kendaraan->nopol,
                     ]);
                 } else {
@@ -495,8 +669,8 @@ class RentalController extends Controller
                     ? (float) $request->biaya_perkendaraan[$index]
                     : match($tipeRental) {
                         'harian'  => ($kendaraan->harga_sewa_per_hari ?? 0),
-                        'bulanan' => ($kendaraan->harga_sewa_per_jam ?? 0), // typo di DB, sebenarnya monthly
-                        'tahunan' => ($kendaraan->harga_sewa_per_jam ?? 0) * 12,
+                        'bulanan' => ($kendaraan->harga_sewa_per_bulan ?? 0),
+                        'tahunan' => ($kendaraan->harga_sewa_per_bulan ?? 0) * 12,
                         default => 0,
                     };
                 
@@ -669,7 +843,7 @@ class RentalController extends Controller
                     'no_rental'            => $noRental, // ✅ Link ke booking via no_rental
                     'user_id'              => auth()->id() ?? 1,
                     'kendaraan_id'         => $data['kendaraan_id'],
-                    'member_id'            => $member->id,
+                    'pelanggan_id'         => $member->id,
                     'tanggal_mulai'        => $data['tanggal_mulai'],
                     'tanggal_selesai'      => $data['tanggal_selesai'],
                     
@@ -1689,7 +1863,7 @@ class RentalController extends Controller
     */
     public function show($id)
     {
-        $rental = Rental::with(['kendaraan', 'member', 'biayaTambahans', 'user', 'penawaranItem.penawaran'])
+        $rental = Rental::with(['kendaraan', 'pelanggan', 'biayaTambahans', 'user', 'penawaranItem.penawaran'])
             ->findOrFail($id);
 
         // Load booking data untuk hierarchical payment logic
@@ -1765,7 +1939,7 @@ class RentalController extends Controller
      */
     public function laporanBooking($rentalId, $mode = 'single')
     {
-        $rental = Rental::with(['member', 'kendaraan'])->findOrFail($rentalId);
+        $rental = Rental::with(['pelanggan', 'kendaraan'])->findOrFail($rentalId);
         
         // Get all rentals with the same no_rental (booking group)
         // Filter: 
@@ -1831,7 +2005,7 @@ class RentalController extends Controller
      */
     public function laporanBookingCreate($rentalId)
     {
-        $rental = Rental::with(['member', 'kendaraan'])->findOrFail($rentalId);
+        $rental = Rental::with(['pelanggan', 'kendaraan'])->findOrFail($rentalId);
         
         // Get all rentals with the same no_rental (booking group)
         $rentalsInGroup = Rental::with('kendaraan')
@@ -1914,7 +2088,7 @@ class RentalController extends Controller
             'rental' => [
                 'id' => $rental->id,
                 'no_rental' => $rental->no_rental,
-                'member' => $rental->member->nama ?? '-',
+                'member' => $rental->pelanggan->nama_pelanggan ?? '-',
                 'kendaraan' => ($rental->kendaraan->merk ?? '') . ' ' . ($rental->kendaraan->nopol ?? ''),
             ],
         ]);
@@ -1925,7 +2099,7 @@ class RentalController extends Controller
      */
     public function validateCompletion($id)
     {
-        $rental = Rental::with(['kendaraan', 'member', 'penawaranItem.penawaran'])->findOrFail($id);
+        $rental = Rental::with(['kendaraan', 'pelanggan', 'penawaranItem.penawaran'])->findOrFail($id);
         $errors = [];
         $targetStatus = request('target_status');
         
@@ -2313,10 +2487,10 @@ class RentalController extends Controller
     */
     public function pdf(Request $request)
     {
-        $query = Rental::with(['kendaraan', 'member']);
+        $query = Rental::with(['kendaraan', 'pelanggan']);
 
         if ($request->search) {
-            $query->whereHas('member', function ($q) use ($request) {
+            $query->whereHas('pelanggan', function ($q) use ($request) {
                 $q->where('nama_pelanggan', 'like', '%' . $request->search . '%');
             })->orWhereHas('kendaraan', function ($q) use ($request) {
                 $q->where('merk', 'like', '%' . $request->search . '%');
@@ -2350,7 +2524,7 @@ class RentalController extends Controller
     */
     public function invoice($id)
     {
-        $rental = Rental::with(['member', 'kendaraan'])->findOrFail($id);
+        $rental = Rental::with(['pelanggan', 'kendaraan'])->findOrFail($id);
         $setting = Setting::first();
         // Base64 logo untuk DomPDF
         $logoPath = $setting?->logo ? public_path($setting->logo) : public_path('images/icon.png');
@@ -2562,7 +2736,7 @@ class RentalController extends Controller
         // DEBUG: Force output to see if this method is called
         error_log("=== invoicePdf called for ID: " . $id . " ===");
         
-        $rental = Rental::with(['member', 'kendaraan'])->findOrFail($id);
+        $rental = Rental::with(['pelanggan', 'kendaraan'])->findOrFail($id);
         
         // DEBUG: Log rental data
         error_log("Rental nama_driver: " . ($rental->nama_driver ?? 'NULL'));
@@ -2581,12 +2755,12 @@ class RentalController extends Controller
         // DISABLED: Selalu gunakan template rental, tidak redirect ke invoice
         /*
         $invoice = null;
-        if ($rental->member) {
+        if ($rental->pelanggan) {
             $invoice = \App\Models\Invoice::with([
                 'periodes.remaks', 'kendaraan', 'kendaraans',
                 'penawaran', 'kontrak', 'penawarans', 'kontraks',
             ])
-            ->where('customer_name', $rental->member->nama_pelanggan)
+            ->where('customer_name', $rental->pelanggan->nama_pelanggan ?? '')
             ->latest()
             ->first();
         }

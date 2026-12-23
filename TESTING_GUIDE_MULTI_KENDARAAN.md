@@ -11,7 +11,7 @@ php artisan migrate
 ### **2. Test Data**
 Pastikan ada minimal 3 kendaraan di database:
 ```sql
-SELECT id, merk, nopol, status_kendaraan, harga_sewa_per_hari, harga_sewa_per_jam 
+SELECT id, merk, nopol, status_kendaraan, harga_sewa_per_hari, harga_sewa_per_bulan 
 FROM kendaraan 
 WHERE status_kendaraan = 'tersedia'
 LIMIT 5;
@@ -142,7 +142,7 @@ Expected: No autocomplete, manual fill required
 #### **Scenario A: Per Bulan (Default)**
 
 **Steps:**
-1. Pilih kendaraan dengan `harga_sewa_per_jam = 5,000,000`
+1. Pilih kendaraan dengan `harga_sewa_per_bulan = 5,000,000`
 2. Tanggal mulai: 2026-11-10
 3. Tipe rental: **Per Bulan** (active by default - biru)
 4. Durasi: **3** bulan

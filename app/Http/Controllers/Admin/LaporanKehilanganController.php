@@ -85,7 +85,7 @@ class LaporanKehilanganController extends Controller
             'tanggal'         => 'required|date',
             'keterangan'      => 'nullable|string|max:2000',
             'lokasi_kejadian' => 'nullable|string|max:500',
-            'pelanggan_id'    => 'nullable|exists:member,id',
+            'pelanggan_id'    => 'nullable|exists:pelanggans,id',
             'pengurus'        => 'nullable|string|max:255',
             'informasi_gps'   => 'nullable|string|max:1000',
             'file'            => 'nullable|file|max:10240|mimes:jpg,jpeg,png,pdf,doc,docx',

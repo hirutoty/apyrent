@@ -255,12 +255,20 @@
                         <label class="text-xs font-bold text-gray-700 mb-1 block">
                             Jenis Kendaraan <span class="text-red-500">*</span>
                         </label>
-                        <select name="manual_jenis_id[]" class="manual-jenis-input w-full border-2 border-green-300 focus:border-green-500 focus:ring-2 focus:ring-green-200 rounded-lg px-3 py-2 text-sm" disabled>
+                        <select name="manual_jenis_id[]" class="manual-jenis-input w-full border-2 border-green-300 focus:border-green-500 focus:ring-2 focus:ring-green-200 rounded-lg px-3 py-2 text-sm" disabled onchange="toggleKaroseriRental(this)">
                             <option value="">-- Pilih Jenis --</option>
                             @foreach($jenis as $j)
-                                <option value="{{ $j->id }}">{{ $j->nama_jenis }}</option>
+                                <option value="{{ $j->id }}" data-nama="{{ $j->nama_jenis }}">{{ $j->nama_jenis }}</option>
                             @endforeach
                         </select>
+                    </div>
+
+                    {{-- Karoseri (hanya tampil jika jenis = Truk) --}}
+                    <div class="karoseri-wrapper-rental" style="display:none;">
+                        <label class="text-xs font-bold text-gray-700 mb-1 block">
+                            Karoseri
+                        </label>
+                        <input type="text" name="manual_karoseri[]" class="manual-karoseri-input w-full border-2 border-green-300 focus:border-green-500 focus:ring-2 focus:ring-green-200 rounded-lg px-3 py-2 text-sm" placeholder="Box, Tangki, Dump..." disabled>
                     </div>
 
                     {{-- Tahun --}}
@@ -300,8 +308,8 @@
                     @foreach($kendaraans as $k)
                         <option value="{{ $k->id }}" 
                             data-harian="{{ $k->harga_sewa_per_hari ?? 0 }}" 
-                            data-bulanan="{{ $k->harga_sewa_per_jam ?? 0 }}"
-                            data-tahunan="{{ ($k->harga_sewa_per_jam ?? 0) * 12 }}">
+                            data-bulanan="{{ $k->harga_sewa_per_bulan ?? 0 }}"
+                            data-tahunan="{{ ($k->harga_sewa_per_bulan ?? 0) * 12 }}">
                             {{ $k->merk }} - {{ $k->nopol }}
                         </option>
                     @endforeach
@@ -373,6 +381,185 @@
                     </label>
                 </div>
                 <input type="hidden" name="status_kunci[]" class="status-kunci-hidden" value="lepas_kunci">
+            </div>
+
+            {{-- ═══════════════════════════════════════════════════════════
+                 DATA PELANGGAN SECTION (NEW) - Hanya tampil saat Lepas Kunci
+                 ═══════════════════════════════════════════════════════════ --}}
+            <div class="pelanggan-section hidden md:col-span-2 bg-gradient-to-r from-teal-50 to-cyan-50 border border-teal-200 rounded-xl p-4 space-y-3">
+                <div class="flex items-center justify-between mb-1">
+                    <div class="flex items-center gap-2">
+                        <div class="w-8 h-8 bg-teal-500 rounded-lg flex items-center justify-center">
+                            <i class="fa fa-id-card text-white text-sm"></i>
+                        </div>
+                        <div>
+                            <p class="text-sm font-bold text-teal-800">
+                                Data Identitas:
+                                <span class="pelanggan-nama-display font-semibold text-teal-900 italic">—</span>
+                            </p>
+                            <p class="text-xs text-teal-600">Dokumen identitas untuk rental lepas kunci</p>
+                        </div>
+                    </div>
+                    {{-- Sync badge (tampil di kendaraan 2+) --}}
+                    <span class="pelanggan-sync-badge hidden text-[10px] px-2 py-0.5 bg-teal-100 text-teal-700 rounded-full font-semibold border border-teal-300">
+                        <i class="fa fa-sync-alt"></i> Disinkronkan dari kendaraan 1
+                    </span>
+                </div>
+
+                {{-- FORM PERORANGAN (muncul jika jenis_pelanggan = perorangan) --}}
+                    <div class="form-perorangan hidden space-y-3">
+                        <p class="text-xs font-bold text-gray-600 uppercase tracking-wide border-b border-teal-200 pb-1 mb-2">
+                            <i class="fa fa-user text-teal-600"></i> Data Perorangan
+                        </p>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="text-xs font-medium text-gray-600 mb-1 block">No. KTP</label>
+                                <input type="text" name="plg_no_ktp[]" class="plg-syncable plg-no-ktp w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" placeholder="16 digit NIK" maxlength="16" disabled>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                            @php
+                                $fileFieldsPerorangan = [
+                                    ['name' => 'plg_id_card', 'class' => 'plg-id-card', 'label' => 'KTP / ID Card', 'accept' => '.jpg,.jpeg,.png,.pdf'],
+                                    ['name' => 'plg_sim', 'class' => 'plg-sim', 'label' => 'SIM', 'accept' => '.jpg,.jpeg,.png,.pdf'],
+                                    ['name' => 'plg_npwp', 'class' => 'plg-npwp', 'label' => 'NPWP', 'accept' => '.jpg,.jpeg,.png,.pdf'],
+                                    ['name' => 'plg_foto_dengan_ktp', 'class' => 'plg-foto-ktp', 'label' => 'Foto + KTP', 'accept' => '.jpg,.jpeg,.png'],
+                                    ['name' => 'plg_kk', 'class' => 'plg-kk', 'label' => 'Kartu Keluarga', 'accept' => '.jpg,.jpeg,.png,.pdf'],
+                                    ['name' => 'plg_copy_pbb', 'class' => 'plg-copy-pbb', 'label' => 'Copy PBB', 'accept' => '.jpg,.jpeg,.png,.pdf'],
+                                    ['name' => 'plg_surat_sewa_tempat', 'class' => 'plg-surat-sewa', 'label' => 'Surat Sewa', 'accept' => '.jpg,.jpeg,.png,.pdf'],
+                                    ['name' => 'plg_copy_rekening_listrik', 'class' => 'plg-rekening-listrik', 'label' => 'Rek. Listrik', 'accept' => '.jpg,.jpeg,.png,.pdf'],
+                                ]
+                            @endphp
+                            @foreach($fileFieldsPerorangan as $f)
+                            <div class="plg-file-wrapper bg-white border border-gray-200 rounded-lg p-2 flex flex-col gap-1">
+                                <span class="text-[10px] font-semibold text-gray-500 uppercase tracking-wide">{{ $f['label'] }}</span>
+                                <label class="flex items-center gap-2 cursor-pointer group">
+                                    <span class="flex-shrink-0 text-[10px] px-2 py-1 bg-teal-50 hover:bg-teal-100 border border-teal-300 rounded text-teal-700 font-medium transition-colors">
+                                        <i class="fa fa-upload"></i> Pilih
+                                    </span>
+                                    <span class="plg-file-name text-[10px] text-gray-400 truncate">Belum dipilih</span>
+                                    <input type="file" name="{{ $f['name'] }}[]" class="{{ $f['class'] }} sr-only" accept="{{ $f['accept'] }}" disabled
+                                        onchange="updateFileName(this)">
+                                </label>
+                                <p class="plg-file-sync-note hidden text-[10px] text-teal-600 flex items-center gap-1">
+                                    <i class="fa fa-lock"></i> Sama dengan kendaraan 1
+                                </p>
+                            </div>
+                            @endforeach
+                        </div>
+                    </div>
+
+                    {{-- FORM PERUSAHAAN --}}
+                    <div class="form-perusahaan hidden space-y-3">
+                        <p class="text-xs font-bold text-gray-600 uppercase tracking-wide border-b border-teal-200 pb-1 mb-2">
+                            <i class="fa fa-building text-teal-600"></i> Data Perusahaan
+                        </p>
+                        {{-- Row 1: Nama Perusahaan, Jabatan --}}
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="text-xs font-medium text-gray-600 mb-1 block">Nama Perusahaan <span class="text-red-500">*</span></label>
+                                <input type="text" name="plg_nama_perusahaan[]" class="plg-syncable plg-nama-perusahaan w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" placeholder="PT / CV / UD..." disabled>
+                            </div>
+                            <div>
+                                <label class="text-xs font-medium text-gray-600 mb-1 block">Jabatan PIC</label>
+                                <input type="text" name="plg_jabatan[]" class="plg-syncable plg-jabatan w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" placeholder="Direktur, Manager..." disabled>
+                            </div>
+                        </div>
+                        {{-- Row 2: Kontak, No WA --}}
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="text-xs font-medium text-gray-600 mb-1 block">Kontak PIC</label>
+                                <input type="text" name="plg_kontak_perusahaan[]" class="plg-syncable plg-kontak-perusahaan w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" placeholder="08xxxxxxxxxx" disabled>
+                            </div>
+                            <div>
+                                <label class="text-xs font-medium text-gray-600 mb-1 block">No. WhatsApp</label>
+                                <input type="text" name="plg_no_whatsapp[]" class="plg-syncable plg-no-whatsapp w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" placeholder="08xxxxxxxxxx" disabled>
+                            </div>
+                        </div>
+                        {{-- Row 3: No KTP, Website --}}
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="text-xs font-medium text-gray-600 mb-1 block">No. KTP PIC</label>
+                                <input type="text" name="plg_no_ktp_perusahaan[]" class="plg-syncable plg-no-ktp-perusahaan w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" placeholder="16 digit NIK" maxlength="16" disabled>
+                            </div>
+                            <div>
+                                <label class="text-xs font-medium text-gray-600 mb-1 block">Website</label>
+                                <input type="text" name="plg_website[]" class="plg-syncable plg-website w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" placeholder="https://..." disabled>
+                            </div>
+                        </div>
+                        {{-- Row 4: Dokumen file --}}
+                        @php
+                            $fileFieldsPerusahaan = [
+                                ['name' => 'plg_id_card_perusahaan', 'class' => 'plg-id-card-perusahaan', 'label' => 'KTP PIC', 'accept' => '.jpg,.jpeg,.png,.pdf'],
+                                ['name' => 'plg_sim_perusahaan', 'class' => 'plg-sim-perusahaan', 'label' => 'SIM PIC', 'accept' => '.jpg,.jpeg,.png,.pdf'],
+                                ['name' => 'plg_npwp_perusahaan', 'class' => 'plg-npwp-perusahaan', 'label' => 'NPWP', 'accept' => '.jpg,.jpeg,.png,.pdf'],
+                                ['name' => 'plg_nomor_akta', 'class' => 'plg-nomor-akta', 'label' => 'Nomor Akta', 'accept' => '.jpg,.jpeg,.png,.pdf'],
+                                ['name' => 'plg_nomor_siup', 'class' => 'plg-nomor-siup', 'label' => 'Nomor SIUP', 'accept' => '.jpg,.jpeg,.png,.pdf'],
+                                ['name' => 'plg_nomor_nib', 'class' => 'plg-nomor-nib', 'label' => 'Nomor NIB', 'accept' => '.jpg,.jpeg,.png,.pdf'],
+                            ]
+                        @endphp
+                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                            @foreach($fileFieldsPerusahaan as $f)
+                            <div class="plg-file-wrapper bg-white border border-gray-200 rounded-lg p-2 flex flex-col gap-1">
+                                <span class="text-[10px] font-semibold text-gray-500 uppercase tracking-wide">{{ $f['label'] }}</span>
+                                <label class="flex items-center gap-2 cursor-pointer">
+                                    <span class="flex-shrink-0 text-[10px] px-2 py-1 bg-teal-50 hover:bg-teal-100 border border-teal-300 rounded text-teal-700 font-medium transition-colors">
+                                        <i class="fa fa-upload"></i> Pilih
+                                    </span>
+                                    <span class="plg-file-name text-[10px] text-gray-400 truncate">Belum dipilih</span>
+                                    <input type="file" name="{{ $f['name'] }}[]" class="{{ $f['class'] }} sr-only" accept="{{ $f['accept'] }}" disabled
+                                        onchange="updateFileName(this)">
+                                </label>
+                                <p class="plg-file-sync-note hidden text-[10px] text-teal-600 flex items-center gap-1">
+                                    <i class="fa fa-lock"></i> Sama dengan kendaraan 1
+                                </p>
+                            </div>
+                            @endforeach
+                        </div>
+                        {{-- Row 5: Alamat --}}
+                        <div>
+                            <label class="text-xs font-medium text-gray-600 mb-1 block">Alamat Perusahaan</label>
+                            <textarea name="plg_alamat[]" class="plg-syncable plg-alamat w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" rows="2" placeholder="Alamat lengkap perusahaan..." disabled></textarea>
+                        </div>
+                        {{-- Row 6: Provinsi, Kota, Kode Pos, Negara --}}
+                        <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                            <div>
+                                <label class="text-xs font-medium text-gray-600 mb-1 block">Provinsi</label>
+                                <select name="plg_province_id[]" class="plg-syncable plg-province w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" onchange="loadCitiesByProvince(this)" disabled>
+                                    <option value="">-- Pilih Provinsi --</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="text-xs font-medium text-gray-600 mb-1 block">Kota / Kabupaten</label>
+                                <select name="plg_city_id[]" class="plg-syncable plg-city w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" disabled>
+                                    <option value="">-- Pilih Provinsi dulu --</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="text-xs font-medium text-gray-600 mb-1 block">Kode Pos</label>
+                                <input type="text" name="plg_kode_pos[]" class="plg-syncable plg-kode-pos w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" placeholder="12345" maxlength="10" disabled>
+                            </div>
+                            <div>
+                                <label class="text-xs font-medium text-gray-600 mb-1 block">Negara</label>
+                                <select name="plg_negara[]" class="plg-syncable plg-negara w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" disabled>
+                                    <option value="Indonesia" selected>Indonesia</option>
+                                    <option value="Malaysia">Malaysia</option>
+                                    <option value="Singapore">Singapore</option>
+                                    <option value="Lainnya">Lainnya</option>
+                                </select>
+                            </div>
+                        </div>
+                        {{-- Row 7: Sumber Customer --}}
+                        <div>
+                            <label class="text-xs font-medium text-gray-600 mb-1 block">Sumber Customer</label>
+                            <input type="text" name="plg_sumber_customer[]" class="plg-syncable plg-sumber-customer w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" placeholder="Referral, Social Media, Website..." disabled>
+                        </div>
+                    </div>
+
+                <p class="text-xs text-teal-700 bg-teal-50 rounded px-3 py-2 border border-teal-200">
+                    <i class="fa fa-info-circle text-teal-600"></i>
+                    <strong>Info:</strong> Data identitas ini akan disimpan ke profil pelanggan. Hanya tersedia saat rental <strong>Lepas Kunci</strong>.
+                </p>
             </div>
 
             {{-- Sopir Section sudah ada di bawah dengan input tujuan/alamat di dalamnya --}}
@@ -658,6 +845,10 @@ function tambahKendaraan() {
     // ✅ Update sopir availability (disable yang sudah dipilih)
     updateSopirAvailability();
     
+    // ✅ NEW: Init pelanggan section untuk item baru
+    const newItemForPelanggan = document.querySelectorAll('.kendaraan-item');
+    initPelangganSectionForItem(newItemForPelanggan[newItemForPelanggan.length - 1]);
+    
     kendaraanCounter++;
     
     updateTotalKendaraan();
@@ -769,6 +960,9 @@ function toggleSopirSection(radio) {
                 informasiPerjalananSection.classList.add('hidden');
             }
         }
+        
+        // ✅ NEW: Sembunyikan data pelanggan saat dengan sopir
+        togglePelangganSection(item, 'dengan_sopir');
     } else {
         sopirSection.classList.add('hidden');
         // Hide status pembookingan
@@ -800,6 +994,9 @@ function toggleSopirSection(radio) {
         
         // ✅ Update sopir availability setelah reset sopir
         updateSopirAvailability();
+        
+        // ✅ NEW: Tampilkan data pelanggan saat lepas kunci
+        togglePelangganSection(item, 'lepas_kunci');
     }
     
     hitungTotalItem(radio);
@@ -1177,6 +1374,22 @@ document.addEventListener('DOMContentLoaded', function() {
     });
     
     console.log('✅ Event listener attached to kendaraan-list');
+
+    // ✅ NEW: Listen perubahan nama & jenis pelanggan di Section 1
+    const namaPelangganInput = document.getElementById('nama_pelanggan');
+    const jenisPelangganSelect = document.getElementById('jenis_pelanggan');
+
+    if (namaPelangganInput) {
+        namaPelangganInput.addEventListener('input', onSection1PelangganChange);
+        // Juga handle saat di-fill via autocomplete (autosuggest set value via JS)
+        namaPelangganInput.addEventListener('change', onSection1PelangganChange);
+    }
+    if (jenisPelangganSelect) {
+        jenisPelangganSelect.addEventListener('change', onSection1PelangganChange);
+    }
+
+    // ✅ Trigger sekali saat init — baca nilai yang mungkin sudah ada (mis. old() dari Laravel)
+    setTimeout(onSection1PelangganChange, 50);
 });
 
 // Fill sopir data when selected from dropdown
@@ -1239,6 +1452,407 @@ function updateSopirAvailability() {
     });
 }
 
+// ═══════════════════════════════════════════════════════════════
+// PELANGGAN SECTION - DATA IDENTITAS PELANGGAN (LEPAS KUNCI)
+// ═══════════════════════════════════════════════════════════════
+
+/**
+ * Update nama file yang tampil di sebelah tombol Pilih
+ */
+function updateFileName(input) {
+    const label = input.closest('label');
+    if (!label) return;
+    const nameSpan = label.querySelector('.plg-file-name');
+    if (!nameSpan) return;
+    if (input.files && input.files[0]) {
+        const name = input.files[0].name;
+        // Truncate jika terlalu panjang
+        nameSpan.textContent = name.length > 20 ? name.substring(0, 18) + '…' : name;
+        nameSpan.classList.remove('text-gray-400');
+        nameSpan.classList.add('text-gray-700');
+        // Hapus badge "File tersimpan" jika ada
+        input.closest('.plg-file-wrapper')?.querySelector('.plg-existing-file-badge')?.remove();
+    } else {
+        nameSpan.textContent = 'Belum dipilih';
+        nameSpan.classList.add('text-gray-400');
+        nameSpan.classList.remove('text-gray-700');
+    }
+}
+
+// Data provinsi Indonesia (static)
+const PROVINSI_INDONESIA = [
+    { id: 'aceh', name: 'Aceh', cities: ['Banda Aceh','Sabang','Langsa','Lhokseumawe','Subulussalam','Aceh Besar','Aceh Utara','Aceh Timur','Aceh Selatan','Aceh Barat'] },
+    { id: 'sumut', name: 'Sumatera Utara', cities: ['Medan','Binjai','Gunungsitoli','Padangsidimpuan','Pematangsiantar','Sibolga','Tanjungbalai','Tebing Tinggi','Deli Serdang','Karo'] },
+    { id: 'sumbar', name: 'Sumatera Barat', cities: ['Padang','Bukittinggi','Payakumbuh','Pariaman','Sawahlunto','Solok','Padangpanjang','Agam','Pasaman','Tanah Datar'] },
+    { id: 'riau', name: 'Riau', cities: ['Pekanbaru','Dumai','Bengkalis','Kampar','Pelalawan','Rokan Hilir','Rokan Hulu','Siak','Indragiri Hulu','Indragiri Hilir'] },
+    { id: 'kepri', name: 'Kepulauan Riau', cities: ['Tanjungpinang','Batam','Bintan','Karimun','Lingga','Natuna','Anambas'] },
+    { id: 'jambi', name: 'Jambi', cities: ['Jambi','Sungai Penuh','Batanghari','Bungo','Kerinci','Merangin','Muaro Jambi','Sarolangun','Tanjung Jabung Barat','Tanjung Jabung Timur'] },
+    { id: 'sumsel', name: 'Sumatera Selatan', cities: ['Palembang','Lubuklinggau','Pagar Alam','Prabumulih','Banyuasin','Empat Lawang','Lahat','Muara Enim','Musi Banyuasin','Musi Rawas'] },
+    { id: 'babel', name: 'Kepulauan Bangka Belitung', cities: ['Pangkalpinang','Bangka','Bangka Barat','Bangka Selatan','Bangka Tengah','Belitung','Belitung Timur'] },
+    { id: 'bengkulu', name: 'Bengkulu', cities: ['Bengkulu','Bengkulu Selatan','Bengkulu Tengah','Bengkulu Utara','Kaur','Kepahiang','Lebong','Mukomuko','Rejang Lebong','Seluma'] },
+    { id: 'lampung', name: 'Lampung', cities: ['Bandar Lampung','Metro','Lampung Barat','Lampung Selatan','Lampung Tengah','Lampung Timur','Lampung Utara','Mesuji','Pesawaran','Pringsewu'] },
+    { id: 'banten', name: 'Banten', cities: ['Serang','Cilegon','Tangerang','Tangerang Selatan','Lebak','Pandeglang','Tangerang Kab.'] },
+    { id: 'dki', name: 'DKI Jakarta', cities: ['Jakarta Pusat','Jakarta Utara','Jakarta Barat','Jakarta Selatan','Jakarta Timur','Kepulauan Seribu'] },
+    { id: 'jabar', name: 'Jawa Barat', cities: ['Bandung','Bekasi','Bogor','Cimahi','Cirebon','Depok','Sukabumi','Tasikmalaya','Bandung Barat','Garut'] },
+    { id: 'jateng', name: 'Jawa Tengah', cities: ['Semarang','Magelang','Pekalongan','Salatiga','Surakarta','Tegal','Banjarnegara','Banyumas','Batang','Blora'] },
+    { id: 'diy', name: 'DI Yogyakarta', cities: ['Yogyakarta','Bantul','Gunungkidul','Kulon Progo','Sleman'] },
+    { id: 'jatim', name: 'Jawa Timur', cities: ['Surabaya','Batu','Blitar','Kediri','Madiun','Malang','Mojokerto','Pasuruan','Probolinggo','Bangkalan'] },
+    { id: 'bali', name: 'Bali', cities: ['Denpasar','Badung','Bangli','Buleleng','Gianyar','Jembrana','Karangasem','Klungkung','Tabanan'] },
+    { id: 'ntb', name: 'Nusa Tenggara Barat', cities: ['Mataram','Bima','Dompu','Lombok Barat','Lombok Tengah','Lombok Timur','Lombok Utara','Sumbawa','Sumbawa Barat'] },
+    { id: 'ntt', name: 'Nusa Tenggara Timur', cities: ['Kupang','Alor','Belu','Ende','Flores Timur','Lembata','Manggarai','Manggarai Barat','Manggarai Timur','Nagekeo'] },
+    { id: 'kalbar', name: 'Kalimantan Barat', cities: ['Pontianak','Singkawang','Bengkayang','Kapuas Hulu','Kayong Utara','Ketapang','Kubu Raya','Landak','Melawi','Mempawah'] },
+    { id: 'kalteng', name: 'Kalimantan Tengah', cities: ['Palangka Raya','Barito Selatan','Barito Timur','Barito Utara','Gunung Mas','Kapuas','Katingan','Kotawaringin Barat','Kotawaringin Timur','Lamandau'] },
+    { id: 'kalsel', name: 'Kalimantan Selatan', cities: ['Banjarmasin','Banjarbaru','Balangan','Banjar','Barito Kuala','Hulu Sungai Selatan','Hulu Sungai Tengah','Hulu Sungai Utara','Kotabaru','Tabalong'] },
+    { id: 'kaltim', name: 'Kalimantan Timur', cities: ['Samarinda','Balikpapan','Bontang','Berau','Kutai Barat','Kutai Kartanegara','Kutai Timur','Mahakam Ulu','Paser','Penajam Paser Utara'] },
+    { id: 'kalut', name: 'Kalimantan Utara', cities: ['Tarakan','Bulungan','Malinau','Nunukan','Tana Tidung'] },
+    { id: 'sulut', name: 'Sulawesi Utara', cities: ['Manado','Bitung','Kotamobagu','Tomohon','Bolaang Mongondow','Bolaang Mongondow Selatan','Bolaang Mongondow Timur','Bolaang Mongondow Utara','Kepulauan Sangihe','Kepulauan Siau Tagulandang Biaro'] },
+    { id: 'sulteng', name: 'Sulawesi Tengah', cities: ['Palu','Banggai','Banggai Kepulauan','Banggai Laut','Buol','Donggala','Morowali','Morowali Utara','Parigi Moutong','Poso'] },
+    { id: 'sulsel', name: 'Sulawesi Selatan', cities: ['Makassar','Palopo','Parepare','Bantaeng','Barru','Bone','Bulukumba','Enrekang','Gowa','Jeneponto'] },
+    { id: 'sultra', name: 'Sulawesi Tenggara', cities: ['Kendari','Baubau','Bombana','Buton','Buton Selatan','Buton Tengah','Buton Utara','Kolaka','Kolaka Timur','Kolaka Utara'] },
+    { id: 'sulbar', name: 'Sulawesi Barat', cities: ['Mamuju','Majene','Mamasa','Mamuju Tengah','Pasangkayu','Polewali Mandar'] },
+    { id: 'gorontalo', name: 'Gorontalo', cities: ['Gorontalo','Boalemo','Bone Bolango','Gorontalo Utara','Pohuwato'] },
+    { id: 'maluku', name: 'Maluku', cities: ['Ambon','Tual','Buru','Buru Selatan','Kepulauan Aru','Maluku Barat Daya','Maluku Tengah','Maluku Tenggara','Maluku Tenggara Barat','Seram Bagian Barat'] },
+    { id: 'malut', name: 'Maluku Utara', cities: ['Sofifi','Tidore Kepulauan','Halmahera Barat','Halmahera Tengah','Halmahera Timur','Halmahera Selatan','Halmahera Utara','Kepulauan Sula','Pulau Morotai','Pulau Taliabu'] },
+    { id: 'papua', name: 'Papua', cities: ['Jayapura','Asmat','Biak Numfor','Boven Digoel','Deiyai','Dogiyai','Intan Jaya','Jayapura Kab.','Jayawijaya','Keerom'] },
+    { id: 'papbar', name: 'Papua Barat', cities: ['Manokwari','Fakfak','Kaimana','Manokwari Selatan','Maybrat','Pegunungan Arfak','Raja Ampat','Sorong','Sorong Selatan','Tambrauw','Teluk Bintuni','Teluk Wondama'] },
+];
+
+/**
+ * Isi dropdown provinsi pada elemen select yang diberikan
+ */
+function populateProvinsiDropdown(selectEl, selectedValue) {
+    selectEl.innerHTML = '<option value="">-- Pilih Provinsi --</option>';
+    PROVINSI_INDONESIA.forEach(p => {
+        const opt = document.createElement('option');
+        opt.value = p.id;
+        opt.textContent = p.name;
+        if (selectedValue && selectedValue === p.id) opt.selected = true;
+        selectEl.appendChild(opt);
+    });
+}
+
+/**
+ * Isi dropdown kota berdasarkan provinsi yang dipilih
+ */
+function loadCitiesByProvince(selectEl) {
+    const item = selectEl.closest('.kendaraan-item');
+    const citySelect = item.querySelector('.plg-city');
+    const provinsiId = selectEl.value;
+
+    citySelect.innerHTML = '<option value="">-- Pilih Kota --</option>';
+    if (!provinsiId) return;
+
+    const provinsi = PROVINSI_INDONESIA.find(p => p.id === provinsiId);
+    if (!provinsi) return;
+
+    provinsi.cities.forEach(c => {
+        const opt = document.createElement('option');
+        opt.value = c;
+        opt.textContent = c;
+        citySelect.appendChild(opt);
+    });
+}
+
+/**
+ * Toggle show/hide section data pelanggan berdasarkan status kunci
+ * Dipanggil dari toggleSopirSection() yang sudah ada
+ */
+function togglePelangganSection(item, statusKunci) {
+    const pelangganSection = item.querySelector('.pelanggan-section');
+    if (!pelangganSection) return;
+
+    if (statusKunci === 'lepas_kunci') {
+        pelangganSection.classList.remove('hidden');
+        // Sinkronkan nama dan jenis dari Section 1
+        syncNamaJenisDariSection1(item);
+    } else {
+        pelangganSection.classList.add('hidden');
+        resetPelangganForm(item);
+    }
+
+    // Update sync badge di kendaraan 2+
+    updatePelangganSyncBadge(item);
+}
+
+/**
+ * Baca nama & jenis dari Section 1 (form atas) lalu apply ke item kendaraan
+ */
+function syncNamaJenisDariSection1(item) {
+    const namaPelanggan = document.getElementById('nama_pelanggan')?.value ?? '';
+    const jenisPelanggan = document.getElementById('jenis_pelanggan')?.value ?? '';
+
+    // Tampilkan nama di header section
+    const namaDisplay = item.querySelector('.pelanggan-nama-display');
+    if (namaDisplay) namaDisplay.textContent = namaPelanggan || '—';
+
+    // Langsung terapkan jenis ke form
+    applyJenisPelangganToItem(item, jenisPelanggan);
+
+    // Tentukan apakah item ini kendaraan pertama
+    const allItems = document.querySelectorAll('.kendaraan-item');
+    const isFirst = item === allItems[0];
+
+    if (isFirst) {
+        // Kendaraan 1: aktifkan semua input (tidak readonly)
+        setPelangganItemMode(item, 'editable');
+        // Pasang event listener sync ke kendaraan lain
+        attachPelangganSyncListeners(item);
+    } else {
+        // Kendaraan 2+: readonly, sync dari kendaraan 1
+        setPelangganItemMode(item, 'readonly');
+        // Langsung salin nilai dari kendaraan 1
+        copyPelangganValuesFromFirst(item);
+    }
+}
+
+/**
+ * Set mode editable/readonly pada semua input text pelanggan di item
+ */
+function setPelangganItemMode(item, mode) {
+    const isReadonly = mode === 'readonly';
+
+    // Input text & textarea & select syncable → readonly atau editable
+    item.querySelectorAll('.plg-syncable').forEach(el => {
+        if (isReadonly) {
+            el.setAttribute('readonly', true);
+            el.classList.add('bg-gray-50', 'cursor-not-allowed');
+            // Select tidak bisa readonly via attr, disable saja
+            if (el.tagName === 'SELECT') {
+                el.disabled = true;
+            }
+        } else {
+            el.removeAttribute('readonly');
+            el.classList.remove('bg-gray-50', 'cursor-not-allowed');
+            if (el.tagName === 'SELECT') {
+                el.disabled = false;
+            }
+        }
+    });
+
+    // File input di kendaraan 2+: sembunyikan tombol pilih, tampilkan note
+    item.querySelectorAll('.plg-file-wrapper').forEach(wrapper => {
+        const fileLabel = wrapper.querySelector('label');
+        const syncNote  = wrapper.querySelector('.plg-file-sync-note');
+        const badge     = wrapper.querySelector('.plg-existing-file-badge');
+        if (isReadonly) {
+            if (fileLabel) fileLabel.classList.add('hidden');
+            if (badge)     badge.classList.add('hidden');
+            if (syncNote)  syncNote.classList.remove('hidden');
+        } else {
+            if (fileLabel) fileLabel.classList.remove('hidden');
+            if (syncNote)  syncNote.classList.add('hidden');
+        }
+    });
+}
+
+/**
+ * Pasang event listener pada input kendaraan 1 agar saat berubah,
+ * nilai disalin ke semua kendaraan lain secara real-time
+ */
+function attachPelangganSyncListeners(firstItem) {
+    // Hindari pasang listener ganda
+    if (firstItem._plgSyncAttached) return;
+    firstItem._plgSyncAttached = true;
+
+    firstItem.querySelectorAll('.plg-syncable').forEach(sourceEl => {
+        const handler = () => syncPelangganTextToOthers(firstItem, sourceEl);
+        sourceEl.addEventListener('input', handler);
+        sourceEl.addEventListener('change', handler);
+    });
+}
+
+/**
+ * Salin nilai satu field dari kendaraan 1 ke semua kendaraan lain
+ */
+function syncPelangganTextToOthers(firstItem, sourceEl) {
+    // Ambil class identifier (selain plg-syncable dan class utility)
+    const identClass = Array.from(sourceEl.classList).find(c =>
+        c.startsWith('plg-') && c !== 'plg-syncable'
+    );
+    if (!identClass) return;
+
+    const sourceValue = sourceEl.value;
+    const allItems = document.querySelectorAll('.kendaraan-item');
+
+    allItems.forEach((targetItem, idx) => {
+        if (idx === 0) return; // skip kendaraan 1
+        const targetSection = targetItem.querySelector('.pelanggan-section');
+        if (!targetSection || targetSection.classList.contains('hidden')) return;
+
+        const targetEl = targetItem.querySelector('.' + identClass);
+        if (targetEl && targetEl.value !== sourceValue) {
+            targetEl.value = sourceValue;
+            // Untuk plg-province: trigger populate kota juga
+            if (identClass === 'plg-province') {
+                loadCitiesByProvince(targetEl);
+                // Setelah kota ter-populate, salin nilai kota juga
+                setTimeout(() => {
+                    const sourceCity = firstItem.querySelector('.plg-city');
+                    const targetCity = targetItem.querySelector('.plg-city');
+                    if (sourceCity && targetCity) targetCity.value = sourceCity.value;
+                }, 50);
+            }
+        }
+    });
+}
+
+/**
+ * Salin semua nilai text dari kendaraan 1 ke item target (saat init atau tambah kendaraan)
+ */
+function copyPelangganValuesFromFirst(targetItem) {
+    const allItems = document.querySelectorAll('.kendaraan-item');
+    const firstItem = allItems[0];
+    if (!firstItem || firstItem === targetItem) return;
+
+    firstItem.querySelectorAll('.plg-syncable').forEach(sourceEl => {
+        const identClass = Array.from(sourceEl.classList).find(c =>
+            c.startsWith('plg-') && c !== 'plg-syncable'
+        );
+        if (!identClass) return;
+        const targetEl = targetItem.querySelector('.' + identClass);
+        if (targetEl) targetEl.value = sourceEl.value;
+    });
+
+    // Populate kota di target jika provinsi sudah dipilih
+    const targetProvince = targetItem.querySelector('.plg-province');
+    if (targetProvince && targetProvince.value) {
+        loadCitiesByProvince(targetProvince);
+        setTimeout(() => {
+            const sourceCity = firstItem.querySelector('.plg-city');
+            const targetCity = targetItem.querySelector('.plg-city');
+            if (sourceCity && targetCity) targetCity.value = sourceCity.value;
+        }, 50);
+    }
+}
+
+/**
+ * Tampilkan form yang sesuai berdasarkan jenis pelanggan
+ */
+function applyJenisPelangganToItem(item, jenis) {
+    const formPerorangan = item.querySelector('.form-perorangan');
+    const formPerusahaan = item.querySelector('.form-perusahaan');
+    if (!formPerorangan || !formPerusahaan) return;
+
+    if (jenis === 'perorangan') {
+        formPerorangan.classList.remove('hidden');
+        formPerusahaan.classList.add('hidden');
+        setFormPeroranganEnabled(item, true);
+        setFormPerusahaanEnabled(item, false);
+    } else if (jenis === 'perusahaan') {
+        formPerorangan.classList.add('hidden');
+        formPerusahaan.classList.remove('hidden');
+        setFormPerusahaanEnabled(item, true);
+        setFormPeroranganEnabled(item, false);
+        const provSelect = item.querySelector('.plg-province');
+        if (provSelect && provSelect.options.length <= 1) {
+            populateProvinsiDropdown(provSelect, '');
+        }
+    } else {
+        formPerorangan.classList.add('hidden');
+        formPerusahaan.classList.add('hidden');
+        setFormBaruEnabled(item, false);
+    }
+}
+
+/**
+ * Dipanggil saat user mengubah jenis_pelanggan atau nama_pelanggan di Section 1.
+ * Update semua kendaraan yang sedang menampilkan pelanggan section.
+ */
+function onSection1PelangganChange() {
+    document.querySelectorAll('.kendaraan-item').forEach(item => {
+        const pelangganSection = item.querySelector('.pelanggan-section');
+        if (pelangganSection && !pelangganSection.classList.contains('hidden')) {
+            syncNamaJenisDariSection1(item);
+        }
+    });
+}
+
+/**
+ * Enable/disable semua input di form perorangan
+ */
+function setFormPeroranganEnabled(item, enabled) {
+    const fields = item.querySelectorAll('.form-perorangan input, .form-perorangan textarea, .form-perorangan select');
+    fields.forEach(f => f.disabled = !enabled);
+}
+
+/**
+ * Enable/disable semua input di form perusahaan
+ */
+function setFormPerusahaanEnabled(item, enabled) {
+    const fields = item.querySelectorAll('.form-perusahaan input, .form-perusahaan textarea, .form-perusahaan select');
+    fields.forEach(f => f.disabled = !enabled);
+}
+
+/**
+ * Enable/disable semua input di kedua form
+ */
+function setFormBaruEnabled(item, enabled) {
+    setFormPeroranganEnabled(item, enabled);
+    setFormPerusahaanEnabled(item, enabled);
+}
+
+/**
+ * Reset semua field pada pelanggan section
+ */
+function resetPelangganForm(item) {
+    const pelangganSection = item.querySelector('.pelanggan-section');
+    if (!pelangganSection) return;
+
+    // Sembunyikan form
+    pelangganSection.querySelector('.form-perorangan')?.classList.add('hidden');
+    pelangganSection.querySelector('.form-perusahaan')?.classList.add('hidden');
+
+    // Disable semua input
+    setFormBaruEnabled(item, false);
+}
+
+/**
+ * Update badge "Disinkronkan dari kendaraan 1" di kendaraan ke-2+
+ */
+function updatePelangganSyncBadge(item) {
+    const allItems = document.querySelectorAll('.kendaraan-item');
+    const isFirst = item === allItems[0];
+    const badge = item.querySelector('.pelanggan-sync-badge');
+    if (!badge) return;
+
+    if (!isFirst) {
+        badge.classList.remove('hidden');
+    } else {
+        badge.classList.add('hidden');
+    }
+}
+
+/**
+ * Jika item ini adalah kendaraan pertama, sync state pelanggan ke semua kendaraan lainnya.
+ * Tidak diperlukan lagi karena semua driven dari Section 1 — kept for compatibility.
+ */
+function syncPelangganFromFirstIfFirst(sourceItem) {
+    // No-op: sync sekarang dilakukan via onSection1PelangganChange()
+}
+
+/**
+ * Inisialisasi pelanggan section saat kendaraan baru ditambah
+ * Dipanggil dari tambahKendaraan() setelah append item
+ */
+function initPelangganSectionForItem(item) {
+    const allItems = document.querySelectorAll('.kendaraan-item');
+
+    // Populate provinsi dropdown
+    const provSelect = item.querySelector('.plg-province');
+    if (provSelect) populateProvinsiDropdown(provSelect, '');
+
+    // Update sync badge
+    updatePelangganSyncBadge(item);
+
+    // Toggle berdasarkan status kunci default (lepas_kunci)
+    const statusKunci = item.querySelector('.status-kunci:checked')?.value ?? 'lepas_kunci';
+    togglePelangganSection(item, statusKunci);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// END PELANGGAN SECTION
+// ═══════════════════════════════════════════════════════════════
+
 // Select sopir dari autosuggest (deprecated - not used anymore)
 function selectSopir(id, nama, phone, element) {
     const item = element.closest('.kendaraan-item');
@@ -1258,6 +1872,7 @@ function toggleManualKendaraanInput(checkbox) {
     // Manual inputs
     const manualMerkInput = item.querySelector('.manual-merk-input');
     const manualJenisInput = item.querySelector('.manual-jenis-input');
+    const manualKaroseriInput = item.querySelector('.manual-karoseri-input');
     const manualTahunInput = item.querySelector('.manual-tahun-input');
     
     // Existing kendaraan select
@@ -1276,6 +1891,11 @@ function toggleManualKendaraanInput(checkbox) {
         manualTahunInput.disabled = false;
         manualTahunInput.required = true;
         
+        // Karoseri: enable tapi tidak required (akan di-toggle berdasarkan jenis)
+        if (manualKaroseriInput) {
+            manualKaroseriInput.disabled = false;
+        }
+        
         // Disable existing select + remove required
         kendaraanSelect.disabled = true;
         kendaraanSelect.required = false;
@@ -1293,6 +1913,9 @@ function toggleManualKendaraanInput(checkbox) {
         const rateInfo = item.querySelector('.rate-info');
         rateInfo.textContent = 'Input manual - isi biaya sesuai kebutuhan';
         
+        // Trigger toggle karoseri jika jenis sudah dipilih
+        toggleKaroseriRental(manualJenisInput);
+        
     } else {
         // MODE: Existing Kendaraan
         manualSection.classList.add('hidden');
@@ -1308,6 +1931,12 @@ function toggleManualKendaraanInput(checkbox) {
         manualTahunInput.disabled = true;
         manualTahunInput.required = false;
         manualTahunInput.value = ''; // Clear input
+        
+        // Disable karoseri juga
+        if (manualKaroseriInput) {
+            manualKaroseriInput.disabled = true;
+            manualKaroseriInput.value = '';
+        }
         
         // Enable existing select + set required
         kendaraanSelect.disabled = false;
@@ -1328,6 +1957,32 @@ function toggleManualKendaraanInput(checkbox) {
     
     // Recalculate total
     hitungTotalItem(checkbox);
+}
+
+// ✅ NEW: Toggle karoseri field di form rental berdasarkan jenis kendaraan
+function toggleKaroseriRental(selectElement) {
+    const item = selectElement.closest('.kendaraan-item');
+    const karoseriWrapper = item.querySelector('.karoseri-wrapper-rental');
+    const karoseriInput = item.querySelector('.manual-karoseri-input');
+    
+    if (!karoseriWrapper || !karoseriInput) return;
+    
+    const selectedOption = selectElement.options[selectElement.selectedIndex];
+    const namaJenis = selectedOption.getAttribute('data-nama') || '';
+    
+    // Cek apakah jenis mengandung kata 'truk' atau 'truck' (case insensitive)
+    if (namaJenis.toLowerCase().includes('truk') || namaJenis.toLowerCase().includes('truck')) {
+        karoseriWrapper.style.display = '';
+        // Hanya enable jika manual mode active
+        const checkbox = item.querySelector('.checkbox-manual-kendaraan');
+        if (checkbox && checkbox.checked) {
+            karoseriInput.disabled = false;
+        }
+    } else {
+        karoseriWrapper.style.display = 'none';
+        karoseriInput.value = '';
+        karoseriInput.disabled = true;
+    }
 }
 
 </script>

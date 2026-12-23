@@ -48,7 +48,7 @@
 - merk
 - status (tersedia/disewa/servis/dijual)
 - harga_sewa_per_hari
-- harga_sewa_per_jam (actually: per bulan)
+- harga_sewa_per_bulan
 - created_at, updated_at, deleted_at
 ```
 
@@ -202,9 +202,9 @@ foreach (request('kendaraan_id') as $index => $kendaraanId) {
     $durasi = request('durasi')[$index];
     
     if ($tipeRental === 'tahun') {
-        $totalBiaya = $durasi * 12 * $kendaraan->harga_sewa_per_jam; // per tahun
+        $totalBiaya = $durasi * 12 * $kendaraan->harga_sewa_per_bulan; // per tahun
     } elseif ($tipeRental === 'bulan') {
-        $totalBiaya = $durasi * $kendaraan->harga_sewa_per_jam; // per bulan
+        $totalBiaya = $durasi * $kendaraan->harga_sewa_per_bulan; // per bulan
     } else { // hari
         $totalBiaya = $durasi * $kendaraan->harga_sewa_per_hari; // per hari
     }

@@ -577,11 +577,11 @@
                             <div>
                                 <label class="block text-xs font-semibold text-gray-600 mb-1.5">Jenis Kendaraan <span
                                         class="text-red-500">*</span></label>
-                                <select name="jenis_id" required
+                                <select name="jenis_id" id="jenis_id_tambah" required onchange="toggleKaroseriTambah()"
                                     class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-400">
                                     <option value="">-- Pilih Jenis --</option>
                                     @foreach ($jenis as $j)
-                                        <option value="{{ $j->id }}" {{ old('jenis_id') == $j->id ? 'selected' : '' }}>{{ $j->nama_jenis }}</option>
+                                        <option value="{{ $j->id }}" data-nama="{{ $j->nama_jenis }}" {{ old('jenis_id') == $j->id ? 'selected' : '' }}>{{ $j->nama_jenis }}</option>
                                     @endforeach
                                 </select>
                             </div>
@@ -602,8 +602,8 @@
                             <div>
                                 <label class="block text-xs font-semibold text-gray-600 mb-1.5">Harga Sewa / Bulan <span
                                         class="text-red-500">*</span></label>
-                                <input name="harga_sewa_per_jam" required type="number" max="9999999999" placeholder="0"
-                                    value="{{ old('harga_sewa_per_jam') }}"
+                                <input name="harga_sewa_per_bulan" required type="number" max="9999999999" placeholder="0"
+                                    value="{{ old('harga_sewa_per_bulan') }}"
                                     class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-400">
                             </div>
                             <div>
@@ -627,6 +627,12 @@
                                         class="text-red-500">*</span></label>
                                 <input name="merk" required placeholder="Toyota, Honda"
                                     value="{{ old('merk') }}"
+                                    class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-400">
+                            </div>
+                            <div id="karoseri_wrapper_tambah" style="display:none;">
+                                <label class="block text-xs font-semibold text-gray-600 mb-1.5">Karoseri</label>
+                                <input name="karoseri" id="karoseri_tambah" placeholder="Box, Tangki, Minibus, Dump..."
+                                    value="{{ old('karoseri') }}"
                                     class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-400">
                             </div>
                             <div>
@@ -884,10 +890,10 @@
                         <div class="grid grid-cols-3 gap-3">
                             <div>
                                 <label class="block text-xs font-semibold text-gray-600 mb-1.5">Jenis Kendaraan</label>
-                                <select name="jenis_id" id="e_jenis_id"
+                                <select name="jenis_id" id="e_jenis_id" onchange="toggleKaroseriEdit()"
                                     class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-400">
                                     @foreach ($jenis as $j)
-                                        <option value="{{ $j->id }}">{{ $j->nama_jenis }}</option>
+                                        <option value="{{ $j->id }}" data-nama="{{ $j->nama_jenis }}">{{ $j->nama_jenis }}</option>
                                     @endforeach
                                 </select>
                             </div>
@@ -903,7 +909,7 @@
                             </div>
                             <div>
                                 <label class="block text-xs font-semibold text-gray-600 mb-1.5">Harga Sewa / Bulan</label>
-                                <input name="harga_sewa_per_jam" id="e_harga_sewa_per_jam" type="number"
+                                <input name="harga_sewa_per_bulan" id="e_harga_sewa_per_bulan" type="number"
                                     class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-400">
                             </div>
                             <div>
@@ -924,6 +930,11 @@
                             <div>
                                 <label class="block text-xs font-semibold text-gray-600 mb-1.5">Merk</label>
                                 <input name="merk" id="e_merk"
+                                    class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-400">
+                            </div>
+                            <div id="karoseri_wrapper_edit" style="display:none;">
+                                <label class="block text-xs font-semibold text-gray-600 mb-1.5">Karoseri</label>
+                                <input name="karoseri" id="e_karoseri" placeholder="Box, Tangki, Minibus, Dump..."
                                     class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-400">
                             </div>
                             <div>
@@ -1356,6 +1367,37 @@
             return n.toLocaleString('id-ID') + ' km';
         }
 
+        // -- TOGGLE KAROSERI (hanya untuk Truck) --------------------------------------
+        function toggleKaroseriTambah() {
+            const select = document.getElementById('jenis_id_tambah');
+            const wrapper = document.getElementById('karoseri_wrapper_tambah');
+            const selectedOption = select.options[select.selectedIndex];
+            const namaJenis = selectedOption.getAttribute('data-nama') || '';
+            
+            // Cek apakah nama jenis mengandung kata 'truk' atau 'truck' (case insensitive)
+            if (namaJenis.toLowerCase().includes('truk') || namaJenis.toLowerCase().includes('truck')) {
+                wrapper.style.display = '';
+            } else {
+                wrapper.style.display = 'none';
+                document.getElementById('karoseri_tambah').value = '';
+            }
+        }
+
+        function toggleKaroseriEdit() {
+            const select = document.getElementById('e_jenis_id');
+            const wrapper = document.getElementById('karoseri_wrapper_edit');
+            const selectedOption = select.options[select.selectedIndex];
+            const namaJenis = selectedOption.getAttribute('data-nama') || '';
+            
+            // Cek apakah nama jenis mengandung kata 'truk' atau 'truck' (case insensitive)
+            if (namaJenis.toLowerCase().includes('truk') || namaJenis.toLowerCase().includes('truck')) {
+                wrapper.style.display = '';
+            } else {
+                wrapper.style.display = 'none';
+                document.getElementById('e_karoseri').value = '';
+            }
+        }
+
         function badgeStatus(val) {
             var map = {
                 tersedia: ['bg-emerald-100 text-emerald-700', 'bg-emerald-500', 'Tersedia'],
@@ -1552,13 +1594,13 @@
                 }
 
                 var fields = [
-                    'jenis_id', 'nopol', 'nama_pemilik', 'alamat', 'merk',
+                    'jenis_id', 'nopol', 'nama_pemilik', 'alamat', 'merk', 'karoseri',
                     'tahun_pembuatan', 'tahun_perakitan', 'isi_silinder', 'warna',
                     'no_rangka', 'no_mesin', 'no_bpkb', 'warna_tnkb', 'bahan_bakar',
                     'kode_lokasi', 'no_urut_pendaftaran', 'batas_biaya', 'masa_berlaku',
                     'kilometer_sekarang',
                     'status_service', 'status_kendaraan',
-                    'harga_sewa_per_hari', 'harga_sewa_per_jam',
+                    'harga_sewa_per_hari', 'harga_sewa_per_bulan',
                 ];
 
                 var self = this;
@@ -1579,6 +1621,9 @@
                 if (memberHidden) {
                     memberHidden.value = self.dataset.member_id || '';
                 }
+
+                // Toggle karoseri setelah populate
+                toggleKaroseriEdit();
 
                 openModal('modalEdit');
             });

@@ -69,7 +69,7 @@ class ReminderRentalCommand extends Command
 
             $rentals = Rental::with([
                     'kendaraan',
-                    'member'
+                    'pelanggan'
                 ])
                 ->whereNotNull('tanggal_selesai')
                 ->where('status','aktif')
@@ -122,7 +122,7 @@ class ReminderRentalCommand extends Command
 
                     'kendaraan'=>$rental->kendaraan->nopol ?? '-',
 
-                    'member'=>$rental->member->nama ?? '-',
+                    'member'=>$rental->pelanggan->nama_pelanggan ?? '-',
 
                     'tanggal_selesai'=>$rental->tanggal_selesai,
 
@@ -215,17 +215,17 @@ class ReminderRentalCommand extends Command
 
 
 
-                    // Member
+                    // Pelanggan
 
                     if(
                         !empty(
-                            $rental->member?->email_pelanggan
+                            $rental->pelanggan?->email_pelanggan
                         )
                     ){
 
 
                         Mail::to(
-                            $rental->member->email_pelanggan
+                            $rental->pelanggan->email_pelanggan
                         )
                         ->send(
                             new RentalReminderMail(
@@ -291,17 +291,17 @@ class ReminderRentalCommand extends Command
 
 
 
-                    // Member
+                    // Pelanggan
 
                     if(
                         !empty(
-                            $rental->member?->email_pelanggan
+                            $rental->pelanggan?->email_pelanggan
                         )
                     ){
 
 
                         Mail::to(
-                            $rental->member->email_pelanggan
+                            $rental->pelanggan->email_pelanggan
                         )
                         ->send(
                             new RentalReminderMail(

@@ -348,7 +348,7 @@ VALUES ('RNT-2611-0001', 3, 5, ...);
 1. **No Edit After Create** - Rental tidak bisa diedit setelah dibuat (by design)
 2. **No History Table** - Tidak ada audit trail untuk perubahan status
 3. **No Refund Logic** - Rental batal, uang tidak dikembalikan
-4. **Naming Bug** - `harga_sewa_per_jam` actually per BULAN (misleading!)
+4. **Naming Bug** - `harga_sewa_per_bulan` actually per BULAN (misleading!)
 
 ### **Pending Implementation (Not in Scope):**
 - ❌ Method `uploadBuktiTf()` belum catat ke Keuangan/Bukubesar
@@ -357,7 +357,7 @@ VALUES ('RNT-2611-0001', 3, 5, ...);
 ### **Recommended Next Steps:**
 1. **HIGH:** Fix `uploadBuktiTf()` → add Keuangan & Bukubesar recording
 2. **MEDIUM:** Create `rental_history` table for audit trail
-3. **MEDIUM:** Rename `harga_sewa_per_jam` → `harga_sewa_per_bulan`
+3. **MEDIUM:** Rename `harga_sewa_per_bulan` → `harga_sewa_per_bulan`
 4. **LOW:** Implement refund mechanism for canceled rentals
 5. **LOW:** Add unit tests for core logic
 

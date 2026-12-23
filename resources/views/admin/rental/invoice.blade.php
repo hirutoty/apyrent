@@ -150,16 +150,16 @@
 
         if ($rental->durasi_bulan) {
             $satuan = 'Bulan';
-            $hargaSatuan = $rental->kendaraan->harga_sewa_per_jam ?? 0; // Jam = Bulan (per kesepakatan)
+            $hargaSatuan = $rental->kendaraan->harga_sewa_per_bulan ?? 0;
         } elseif ($rental->durasi_hari) {
             $satuan = 'Hari';
             $hargaSatuan = $rental->kendaraan->harga_sewa_per_hari ?? 0;
         } elseif ($rental->durasi_jam) {
             $satuan = 'Jam';
-            $hargaSatuan = $rental->kendaraan->harga_sewa_per_jam ?? 0;
+            $hargaSatuan = $rental->kendaraan->harga_sewa_per_bulan ?? 0;
         } elseif ($rental->durasi_tahun) {
             $satuan = 'Tahun';
-            $hargaBulan = $rental->kendaraan->harga_sewa_per_jam ?? 0;
+            $hargaBulan = $rental->kendaraan->harga_sewa_per_bulan ?? 0;
             $hargaSatuan = $hargaBulan * 12; // Tahun = Bulan × 12
         }
 

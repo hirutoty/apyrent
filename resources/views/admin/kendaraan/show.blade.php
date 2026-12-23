@@ -337,11 +337,12 @@
                                                 data-id="{{ $d->id }}" data-user="{{ $d->user->name ?? '-' }}"
                                                 data-jenis="{{ $d->jenis->nama_jenis ?? '-' }}"
                                                 data-nopol="{{ $d->nopol }}" data-foto="{{ $d->foto }}"
-                                                data-harga_jam="{{ $d->harga_sewa_per_jam }}"
+                                                data-harga_bulan="{{ $d->harga_sewa_per_bulan }}"
                                                 data-harga_hari="{{ $d->harga_sewa_per_hari }}"
                                                 data-harga_bulan="{{ $d->harga_sewa_per_bulan ?? 0 }}"
                                                 data-nama_pemilik="{{ $d->nama_pemilik }}"
                                                 data-alamat="{{ $d->alamat }}" data-merk="{{ $d->merk }}"
+                                                data-karoseri="{{ $d->karoseri }}"
                                                 data-tahun_pembuatan="{{ $d->tahun_pembuatan }}"
                                                 data-tahun_perakitan="{{ $d->tahun_perakitan }}"
                                                 data-isi_silinder="{{ $d->isi_silinder }}"
@@ -371,10 +372,11 @@
                                                 class="btn-edit inline-flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-medium bg-yellow-100 text-yellow-600 hover:bg-yellow-200 transition-colors"
                                                 data-id="{{ $d->id }}" data-user_id="{{ $d->user_id }}"
                                                 data-jenis_id="{{ $d->jenis_id }}" data-nopol="{{ $d->nopol }}"
-                                                data-harga_sewa_per_jam="{{ $d->harga_sewa_per_jam }}"
+                                                data-harga_sewa_per_bulan="{{ $d->harga_sewa_per_bulan }}"
                                                 data-harga_sewa_per_hari="{{ $d->harga_sewa_per_hari }}"
                                                 data-nama_pemilik="{{ $d->nama_pemilik }}"
                                                 data-alamat="{{ $d->alamat }}" data-merk="{{ $d->merk }}"
+                                                data-karoseri="{{ $d->karoseri }}"
                                                 data-tahun_pembuatan="{{ $d->tahun_pembuatan }}"
                                                 data-tahun_perakitan="{{ $d->tahun_perakitan }}"
                                                 data-isi_silinder="{{ $d->isi_silinder }}"
@@ -622,13 +624,18 @@
 
                             <div class="flex flex-col gap-0.5">
                                 <span class="text-[10px] font-semibold uppercase tracking-widest text-gray-400">Merk</span>
-                                <span id="d_merk" class="text-sm text-gray-800 font-semibold">�</span>
+                                <span id="d_merk" class="text-sm text-gray-800 font-semibold">—</span>
+                            </div>
+
+                            <div id="d_karoseri_wrapper" class="flex flex-col gap-0.5" style="display:none;">
+                                <span class="text-[10px] font-semibold uppercase tracking-widest text-gray-400">Karoseri</span>
+                                <span id="d_karoseri" class="text-sm text-gray-700 font-medium">—</span>
                             </div>
 
                             <div class="flex flex-col gap-0.5">
                                 <span
                                     class="text-[10px] font-semibold uppercase tracking-widest text-gray-400">Warna</span>
-                                <span id="d_warna" class="text-sm text-gray-700 font-medium">�</span>
+                                <span id="d_warna" class="text-sm text-gray-700 font-medium">—</span>
                             </div>
 
                             <div class="flex flex-col gap-0.5">
@@ -914,9 +921,9 @@
                                         class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-400">
                                 </div>
                                 <div>
-                                    <label class="block text-xs font-semibold text-gray-600 mb-1.5">Harga Sewa / Jam <span
+                                    <label class="block text-xs font-semibold text-gray-600 mb-1.5">Harga Sewa / Bulan <span
                                             class="text-red-500">*</span></label>
-                                    <input name="harga_sewa_per_jam" required type="number" placeholder="0"
+                                    <input name="harga_sewa_per_bulan" required type="number" placeholder="0"
                                         class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-400">
                                 </div>
                                 <div>
@@ -938,6 +945,11 @@
                                     <label class="block text-xs font-semibold text-gray-600 mb-1.5">Merk <span
                                             class="text-red-500">*</span></label>
                                     <input name="merk" required placeholder="Toyota, Honda"
+                                        class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-400">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-gray-600 mb-1.5">Karoseri</label>
+                                    <input name="karoseri" placeholder="Contoh: Box, Tangki, Minibus, Dump..."
                                         class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-400">
                                 </div>
                                 <div>
@@ -1142,10 +1154,10 @@
                             <div class="grid grid-cols-3 gap-3">
                                 <div>
                                     <label class="block text-xs font-semibold text-gray-600 mb-1.5">Jenis Kendaraan</label>
-                                    <select name="jenis_id" id="e_jenis_id"
+                                    <select name="jenis_id" id="e_jenis_id" onchange="toggleKaroseriEditShow()"
                                         class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-400">
                                         @foreach ($jenis as $j)
-                                            <option value="{{ $j->id }}">{{ $j->nama_jenis }}</option>
+                                            <option value="{{ $j->id }}" data-nama="{{ $j->nama_jenis }}">{{ $j->nama_jenis }}</option>
                                         @endforeach
                                     </select>
                                 </div>
@@ -1162,8 +1174,8 @@
                                 </div>
                                 <div>
                                     <label class="block text-xs font-semibold text-gray-600 mb-1.5">Harga Sewa /
-                                        Jam</label>
-                                    <input name="harga_sewa_per_jam" id="e_harga_sewa_per_jam" type="number"
+                                        Bulan</label>
+                                    <input name="harga_sewa_per_bulan" id="e_harga_sewa_per_bulan" type="number"
                                         class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-400">
                                 </div>
                                 <div>
@@ -1183,6 +1195,12 @@
                                 <div>
                                     <label class="block text-xs font-semibold text-gray-600 mb-1.5">Merk</label>
                                     <input name="merk" id="e_merk"
+                                        class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-400">
+                                </div>
+                                <div id="karoseri_wrapper_edit_show" style="display:none;">
+                                    <label class="block text-xs font-semibold text-gray-600 mb-1.5">Karoseri</label>
+                                    <input name="karoseri" id="e_karoseri"
+                                        placeholder="Contoh: Box, Tangki, Minibus, Dump..."
                                         class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-400">
                                 </div>
                                 <div>
@@ -1583,6 +1601,22 @@
                 return n.toLocaleString('id-ID') + ' km';
             }
 
+            // -- TOGGLE KAROSERI (hanya untuk Truck) --------------------------------------
+            function toggleKaroseriEditShow() {
+                const select = document.getElementById('e_jenis_id');
+                const wrapper = document.getElementById('karoseri_wrapper_edit_show');
+                const selectedOption = select.options[select.selectedIndex];
+                const namaJenis = selectedOption.getAttribute('data-nama') || '';
+                
+                // Cek apakah nama jenis mengandung kata 'truk' atau 'truck' (case insensitive)
+                if (namaJenis.toLowerCase().includes('truk') || namaJenis.toLowerCase().includes('truck')) {
+                    wrapper.style.display = '';
+                } else {
+                    wrapper.style.display = 'none';
+                    document.getElementById('e_karoseri').value = '';
+                }
+            }
+
             function badgeStatus(val) {
                 var map = {
                     tersedia: ['bg-emerald-100 text-emerald-700', 'bg-emerald-500', 'Tersedia'],
@@ -1630,6 +1664,16 @@
                     document.getElementById('d_nama_pemilik').textContent = d.nama_pemilik || '�';
                     document.getElementById('d_alamat').textContent = d.alamat || '�';
                     document.getElementById('d_harga_jam').textContent = fmtRupiah(d.harga_jam);
+                    
+                    // Karoseri: hanya tampilkan jika jenis = Truck atau Truk
+                    var karoseriWrapper = document.getElementById('d_karoseri_wrapper');
+                    if (d.jenis && (d.jenis.toLowerCase().includes('truk') || d.jenis.toLowerCase().includes('truck'))) {
+                        document.getElementById('d_karoseri').textContent = d.karoseri || '-';
+                        karoseriWrapper.style.display = '';
+                    } else {
+                        karoseriWrapper.style.display = 'none';
+                    }
+                    
                     document.getElementById('d_harga_hari').textContent = fmtRupiah(d.harga_hari);
 
                     document.getElementById('d_tahun_pembuatan').textContent = d.tahun_pembuatan || '�';
@@ -1752,13 +1796,13 @@
                     }
 
                     var fields = [
-                        'jenis_id', 'nopol', 'nama_pemilik', 'alamat', 'merk',
+                        'jenis_id', 'nopol', 'nama_pemilik', 'alamat', 'merk', 'karoseri',
                         'tahun_pembuatan', 'tahun_perakitan', 'isi_silinder', 'warna',
                         'no_rangka', 'no_mesin', 'no_bpkb', 'warna_tnkb', 'bahan_bakar',
                         'kode_lokasi', 'no_urut_pendaftaran', 'batas_biaya', 'masa_berlaku',
                         'kilometer_sekarang',
                         'status_service', 'status_kendaraan', 'member_id',
-                        'harga_sewa_per_hari', 'harga_sewa_per_jam',
+                        'harga_sewa_per_hari', 'harga_sewa_per_bulan',
                     ];
 
                     var self = this;
@@ -1806,6 +1850,9 @@
 
                     // Reset warning member
                     document.getElementById('member_warning_edit').classList.add('hidden');
+
+                    // Toggle karoseri setelah populate
+                    toggleKaroseriEditShow();
 
                     openModal('modalEdit');
                 });

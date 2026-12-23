@@ -306,6 +306,16 @@ if (memberInput && memberResult) {
                 document.getElementById('email_pelanggan').value = member.email_pelanggan ?? '';
                 document.getElementById('jenis_pelanggan').value = member.jenis_pelanggan ?? '';
                 memberResult.classList.add('hidden');
+
+                // Trigger sync ke section identitas kendaraan
+                if (typeof onSection1PelangganChange === 'function') {
+                    onSection1PelangganChange();
+                }
+
+                // Prefill field identitas di kendaraan pertama (setelah section muncul)
+                setTimeout(function() {
+                    prefillIdentitasFromMember(member);
+                }, 80);
             };
             memberResult.appendChild(item);
         });
@@ -318,6 +328,98 @@ if (memberInput && memberResult) {
             memberResult.classList.add('hidden');
         }
     });
+}
+
+/**
+ * Prefill field identitas di kendaraan pertama dari data pelanggan existing
+ */
+function prefillIdentitasFromMember(member) {
+    const firstItem = document.querySelector('.kendaraan-item');
+    if (!firstItem) return;
+
+    const pelangganSection = firstItem.querySelector('.pelanggan-section');
+    if (!pelangganSection || pelangganSection.classList.contains('hidden')) return;
+
+    // Map field pelanggan → selector input di form
+    const textMap = {
+        'no_ktp'           : '.plg-no-ktp',
+        'no_ktp'           : '.plg-no-ktp-perusahaan',  // sama field, keduanya diisi
+        'nama_perusahaan'  : '.plg-nama-perusahaan',
+        'jabatan'          : '.plg-jabatan',
+        'kontak_pelanggan' : '.plg-kontak-perusahaan',
+        'no_whatsapp'      : '.plg-no-whatsapp',
+        'website'          : '.plg-website',
+        'alamat'           : '.plg-alamat',
+        'kode_pos'         : '.plg-kode-pos',
+        'negara'           : '.plg-negara',
+        'sumber_customer'  : '.plg-sumber-customer',
+    };
+
+    // Isi text fields
+    for (const [memberKey, selector] of Object.entries(textMap)) {
+        const val = member[memberKey] ?? '';
+        if (!val) continue;
+        firstItem.querySelectorAll(selector).forEach(el => {
+            el.value = val;
+            // Trigger sync ke kendaraan lain
+            el.dispatchEvent(new Event('input'));
+        });
+    }
+
+    // No KTP khusus (perorangan & perusahaan pakai selector berbeda)
+    const noKtp = member.no_ktp ?? '';
+    if (noKtp) {
+        ['.plg-no-ktp', '.plg-no-ktp-perusahaan'].forEach(sel => {
+            const el = firstItem.querySelector(sel);
+            if (el) { el.value = noKtp; el.dispatchEvent(new Event('input')); }
+        });
+    }
+
+    // File fields: tampilkan badge "File sudah ada" jika ada path
+    const fileMap = {
+        'id_card'               : '.plg-id-card, .plg-id-card-perusahaan',
+        'sim'                   : '.plg-sim, .plg-sim-perusahaan',
+        'npwp'                  : '.plg-npwp, .plg-npwp-perusahaan',
+        'foto_dengan_ktp'       : '.plg-foto-ktp',
+        'kk'                    : '.plg-kk',
+        'copy_pbb'              : '.plg-copy-pbb',
+        'surat_sewa_tempat'     : '.plg-surat-sewa',
+        'copy_rekening_listrik' : '.plg-rekening-listrik',
+        'nomor_akta'            : '.plg-nomor-akta',
+        'nomor_siup'            : '.plg-nomor-siup',
+        'nomor_nib'             : '.plg-nomor-nib',
+    };
+
+    for (const [memberKey, selectors] of Object.entries(fileMap)) {
+        const path = member[memberKey] ?? '';
+        selectors.split(',').forEach(sel => {
+            const fileInput = firstItem.querySelector(sel.trim());
+            if (!fileInput) return;
+            const wrapper = fileInput.closest('.plg-file-wrapper');
+            if (!wrapper) return;
+
+            // Hapus badge lama jika ada
+            wrapper.querySelector('.plg-existing-file-badge')?.remove();
+
+            const fileNameSpan = wrapper.querySelector('.plg-file-name');
+
+            if (path) {
+                const badge = document.createElement('div');
+                badge.className = 'plg-existing-file-badge flex items-center gap-1 mt-0.5 text-[10px] text-green-600';
+                badge.innerHTML = '<i class="fa fa-check-circle flex-shrink-0"></i>'
+                    + '<span class="font-medium">Tersimpan</span>'
+                    + '<span class="text-gray-400">· ganti jika perlu</span>'
+                    + ' <a href="/' + path + '" target="_blank" class="ml-1 text-blue-500 hover:text-blue-700 hover:underline font-medium">'
+                    + '<i class="fa fa-eye"></i> Lihat</a>';
+                wrapper.appendChild(badge);
+                if (fileNameSpan) {
+                    fileNameSpan.textContent = '(sudah ada)';
+                    fileNameSpan.classList.remove('text-gray-400');
+                    fileNameSpan.classList.add('text-green-600');
+                }
+            }
+        });
+    }
 }
 </script>
 

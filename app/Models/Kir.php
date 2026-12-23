@@ -56,8 +56,6 @@ class Kir extends Model
             ->where('relation_type', 'kir');
     }
 
-}
-
     public function purchaseOrder()
     {
         return $this->belongsTo(\App\Models\PurchaseOrder::class, 'purchase_order_id');
@@ -67,3 +65,5 @@ class Kir extends Model
     {
         return $this->belongsTo(\App\Models\Pembayaran::class, 'pembayaran_id');
     }
+
+}

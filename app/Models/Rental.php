@@ -145,7 +145,7 @@ class Rental extends Model
         $k = $this->kendaraan;
 
         $dasar = ($this->durasi_hari * $k->harga_sewa_per_hari)
-            + ($this->durasi_jam * $k->harga_sewa_per_jam);
+            + ($this->durasi_jam * $k->harga_sewa_per_bulan);
 
         $tambahan = $this->biayaTambahans->sum('pivot.subtotal');
 

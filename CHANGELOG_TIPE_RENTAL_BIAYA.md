@@ -91,8 +91,8 @@ http://127.0.0.1:8000/admin/fix-rental-tipe-biaya
 ```php
 match($tipeRental) {
     'harian'  => $kendaraan->harga_sewa_per_hari,
-    'bulanan' => $kendaraan->harga_sewa_per_jam, // typo di DB, sebenarnya monthly
-    'tahunan' => $kendaraan->harga_sewa_per_jam * 12,
+    'bulanan' => $kendaraan->harga_sewa_per_bulan,
+    'tahunan' => $kendaraan->harga_sewa_per_bulan * 12,
 }
 ```
 
@@ -133,8 +133,8 @@ $biaya_dasar = $biaya_perkendaraan × $durasi
 ```
 tipe_rental => kendaraan field
 'harian'    => kendaraan.harga_sewa_per_hari
-'bulanan'   => kendaraan.harga_sewa_per_jam (typo, sebenarnya monthly)
-'tahunan'   => kendaraan.harga_sewa_per_jam × 12
+'bulanan'   => kendaraan.harga_sewa_per_bulan
+'tahunan'   => kendaraan.harga_sewa_per_bulan × 12
 ```
 
 ### 2. Prioritas Data saat Store

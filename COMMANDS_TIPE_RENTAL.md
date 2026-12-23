@@ -155,7 +155,7 @@ SELECT
   k.merk,
   k.nopol,
   k.harga_sewa_per_hari as rate_harian,
-  k.harga_sewa_per_jam as rate_bulanan
+  k.harga_sewa_per_bulan as rate_bulanan
 FROM rentals r
 LEFT JOIN kendaraan k ON r.kendaraan_id = k.id
 WHERE r.created_at >= '2026-11-24'
@@ -369,8 +369,8 @@ COMMANDS_TIPE_RENTAL.md (this file)
 Tipe Rental  →  Kendaraan Field           →  Formula
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 harian       →  harga_sewa_per_hari       →  rate × durasi_hari
-bulanan      →  harga_sewa_per_jam        →  rate × durasi_bulan
-tahunan      →  harga_sewa_per_jam × 12   →  rate × durasi_tahun
+bulanan      →  harga_sewa_per_bulan      →  rate × durasi_bulan
+tahunan      →  harga_sewa_per_bulan × 12 →  rate × durasi_tahun
 ```
 
 ---

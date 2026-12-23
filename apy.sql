@@ -1548,7 +1548,7 @@ CREATE TABLE IF NOT EXISTS `kendaraan` (
   `kode_lokasi` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `no_urut_pendaftaran` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `harga_sewa_per_hari` bigint NOT NULL DEFAULT '0',
-  `harga_sewa_per_jam` bigint NOT NULL DEFAULT '0',
+  `harga_sewa_per_bulan` bigint NOT NULL DEFAULT '0',
   `batas_biaya` bigint NOT NULL DEFAULT '0',
   `dokumen` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `masa_berlaku` date DEFAULT NULL,
@@ -1573,7 +1573,7 @@ CREATE TABLE IF NOT EXISTS `kendaraan` (
 ) ENGINE=InnoDB AUTO_INCREMENT=54 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Dumping data for table apyrent.kendaraan: ~53 rows (approximately)
-INSERT INTO `kendaraan` (`id`, `user_id`, `member_id`, `jenis_id`, `nopol`, `foto`, `foto_masalah`, `catatan_masalah`, `nama_pemilik`, `alamat`, `merk`, `tahun_pembuatan`, `tahun_perakitan`, `isi_silinder`, `warna`, `no_rangka`, `no_mesin`, `no_bpkb`, `warna_tnkb`, `bahan_bakar`, `kode_lokasi`, `no_urut_pendaftaran`, `harga_sewa_per_hari`, `harga_sewa_per_jam`, `batas_biaya`, `dokumen`, `masa_berlaku`, `kilometer_sekarang`, `limit_km_service`, `limit_biaya_bulanan_service`, `limit_biaya_tahunan_service`, `km_terakhir_service`, `tanggal_terakhir_service`, `status_service`, `status_kendaraan`, `created_at`, `updated_at`, `deleted_at`) VALUES
+INSERT INTO `kendaraan` (`id`, `user_id`, `member_id`, `jenis_id`, `nopol`, `foto`, `foto_masalah`, `catatan_masalah`, `nama_pemilik`, `alamat`, `merk`, `tahun_pembuatan`, `tahun_perakitan`, `isi_silinder`, `warna`, `no_rangka`, `no_mesin`, `no_bpkb`, `warna_tnkb`, `bahan_bakar`, `kode_lokasi`, `no_urut_pendaftaran`, `harga_sewa_per_hari`, `harga_sewa_per_bulan`, `batas_biaya`, `dokumen`, `masa_berlaku`, `kilometer_sekarang`, `limit_km_service`, `limit_biaya_bulanan_service`, `limit_biaya_tahunan_service`, `km_terakhir_service`, `tanggal_terakhir_service`, `status_service`, `status_kendaraan`, `created_at`, `updated_at`, `deleted_at`) VALUES
 	(1, 1, NULL, 1, 'AA 1011 BE', NULL, NULL, NULL, 'Pemilik Kendaraan 1', 'Wonosobo', 'Toyota Avanza', '2020', '2020', '1500 CC', 'Hitam', 'NRFC5E3E437C60E', 'NMEAA566D8', 'BPKB000001', 'Hitam', 'Pertalite', 'AA', '001234', 347000, 58000, 965000, NULL, '2027-05-17', 36952, 5000, 0, 0, 33133, '2025-12-17', 'aman', 'tersedia', '2026-01-27 07:01:33', '2026-01-27 07:01:33', NULL),
 	(2, 1, NULL, 2, 'AB 1022 CF', NULL, NULL, NULL, 'Pemilik Kendaraan 2', 'Magelang', 'Toyota Innova', '2024', '2024', '1500 CC', 'Putih', 'NR347D8BAA75F0E', 'NMA267766B', 'BPKB000002', 'Hitam', 'Pertamax', 'AB', '002468', 361000, 69000, 1654000, NULL, '2028-09-17', 36886, 5000, 0, 0, 29759, '2026-05-17', 'service', 'disewa', '2026-02-10 09:42:07', '2026-02-10 09:42:07', NULL),
 	(3, 1, NULL, 3, 'AD 1033 DG', NULL, NULL, NULL, 'Pemilik Kendaraan 3', 'Purworejo', 'Toyota Rush', '2022', '2022', '1000 CC', 'Silver', 'NR05BCAB37A5B5E', 'NM7DA12124', 'BPKB000003', 'Hitam', 'Solar', 'AD', '003702', 443000, 60000, 1437000, NULL, '2026-10-17', 45309, 5000, 0, 0, 41272, '2026-09-17', 'aman', 'service', '2026-03-30 01:18:07', '2026-03-30 01:18:07', NULL),

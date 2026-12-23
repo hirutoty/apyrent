@@ -26,7 +26,7 @@ FROM rentals
 WHERE no_rental = 'RNT-202611-XXXX';
 
 -- Expected:
--- biaya_perkendaraan = harga_sewa_per_jam (dari kendaraan master)
+-- biaya_perkendaraan = harga_sewa_per_bulan (dari kendaraan master)
 -- biaya_dasar = biaya_perkendaraan × 12
 -- status = 'booking'
 ```

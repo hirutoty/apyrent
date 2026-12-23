@@ -293,7 +293,7 @@
                         <td>{{ $d->nopol ?? '-' }}</td>
                         <td>{{ $d->nama_pemilik ?? '-' }}</td>
                         <td>{{ $d->alamat ?? '-' }}</td>
-                        <td class="text-right">Rp {{ number_format($d->harga_sewa_per_jam ?? 0, 0, ',', '.') }}</td>
+                        <td class="text-right">Rp {{ number_format($d->harga_sewa_per_bulan ?? 0, 0, ',', '.') }}</td>
                         <td class="text-right">Rp {{ number_format($d->harga_sewa_per_hari ?? 0, 0, ',', '.') }}</td>
                         <td class="text-center">{{ $d->tahun_pembuatan ?? '-' }}</td>
                         <td class="text-center">{{ $d->tahun_perakitan ?? '-' }}</td>

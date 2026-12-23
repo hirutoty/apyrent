@@ -642,7 +642,7 @@ CREATE TABLE `kendaraan` (
   `kode_lokasi` varchar(255) DEFAULT NULL,
   `no_urut_pendaftaran` varchar(255) DEFAULT NULL,
   `harga_sewa_per_hari` bigint(20) NOT NULL DEFAULT 0,
-  `harga_sewa_per_jam` bigint(20) NOT NULL DEFAULT 0,
+  `harga_sewa_per_bulan` bigint(20) NOT NULL DEFAULT 0,
   `batas_biaya` bigint(20) NOT NULL DEFAULT 0,
   `dokumen` varchar(255) DEFAULT NULL,
   `masa_berlaku` date DEFAULT NULL,
@@ -661,7 +661,7 @@ CREATE TABLE `kendaraan` (
 -- Dumping data untuk tabel `kendaraan`
 --
 
-INSERT INTO `kendaraan` (`id`, `user_id`, `jenis_id`, `nopol`, `foto`, `nama_pemilik`, `alamat`, `merk`, `tahun_pembuatan`, `tahun_perakitan`, `isi_silinder`, `warna`, `no_rangka`, `no_mesin`, `no_bpkb`, `warna_tnkb`, `bahan_bakar`, `kode_lokasi`, `no_urut_pendaftaran`, `harga_sewa_per_hari`, `harga_sewa_per_jam`, `batas_biaya`, `dokumen`, `masa_berlaku`, `kilometer_sekarang`, `limit_km_service`, `limit_bulan_service`, `km_terakhir_service`, `tanggal_terakhir_service`, `status_service`, `status_kendaraan`, `created_at`, `updated_at`) VALUES
+INSERT INTO `kendaraan` (`id`, `user_id`, `jenis_id`, `nopol`, `foto`, `nama_pemilik`, `alamat`, `merk`, `tahun_pembuatan`, `tahun_perakitan`, `isi_silinder`, `warna`, `no_rangka`, `no_mesin`, `no_bpkb`, `warna_tnkb`, `bahan_bakar`, `kode_lokasi`, `no_urut_pendaftaran`, `harga_sewa_per_hari`, `harga_sewa_per_bulan`, `batas_biaya`, `dokumen`, `masa_berlaku`, `kilometer_sekarang`, `limit_km_service`, `limit_bulan_service`, `km_terakhir_service`, `tanggal_terakhir_service`, `status_service`, `status_kendaraan`, `created_at`, `updated_at`) VALUES
 (1, 1, 1, 'AA 1234 ZX', NULL, 'Budi Santoso', 'Wonosobo', 'Toyota Avanza', '2021', '2021', '1500 CC', 'Hitam', 'MHKS12345678901', 'ENG123456', 'BPKB001122', 'Hitam', 'Pertalite', 'AA', '123456', 350000, 50000, 1000000, NULL, '2027-06-11', 45000, 5000, 6, 40000, '2026-04-11', 'aman', 'disewa', '2026-06-10 20:04:03', '2026-06-21 21:07:47'),
 (2, 1, 2, 'AA 5678 YY', 'kendaraan/foto/1781399355_ChatGPT Image 31 Mei 2026, 21.18.42.png', 'Joko Widodo', 'Magelang', 'Honda Brio', '2020', '2020', '1200 CC', 'Merah', 'MHKS987654321', 'ENG998877', 'BPKB9988', 'Hitam', 'Pertamax', 'AA', '654321', 300000, 45000, 900000, 'kendaraan/dokumen/1781397755_data-rental (9).pdf', NULL, 60000, 5000, 6, 55000, NULL, 'service', 'tersedia', '2026-06-10 20:04:03', '2026-06-21 20:47:28'),
 (3, 1, 3, 'AA 9090 KK', NULL, 'Andi Saputra', 'Temanggung', 'Mitsubishi Xpander', '2022', '2022', '1500 CC', 'Putih', 'MTRX00112233', 'MESIN778899', 'BPKB778899', 'Hitam', 'Solar', 'AA', '998877', 450000, 70000, 1200000, NULL, NULL, 22000, 5000, 100000, 18000, NULL, 'aman', 'tersedia', '2026-06-10 20:04:03', '2026-06-10 21:35:20');

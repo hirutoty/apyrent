@@ -68,7 +68,8 @@ class InvPenawaranController
         'merk'  => $k->merk,
         'tahun' => $k->tahun_pembuatan ?? '',
         'harga' => (int) ($k->harga_sewa_per_hari ?? 0),
-        'harga_bulan' => (int) ($k->harga_sewa_per_jam ?? 0), // typo: sebenarnya harga per bulan
+        'harga_bulan' => (int) ($k->harga_sewa_per_bulan ?? 0),
+        'karoseri' => $k->karoseri ?? '',
     ])->values()->toArray();
 
     // Setting reminder
@@ -328,8 +329,8 @@ class InvPenawaranController
                         $rental->total_biaya = $newTotalBiaya;
                         $rental->save();
                         
-                        // ✅ Update booking juga (if exists)
-                        $booking = \App\Models\Booking::where('rental_id', $rental->id)->first();
+                        // ✅ Update booking juga (if exists) - gunakan no_rental karena rental_id sudah dihapus
+                        $booking = \App\Models\Booking::where('no_rental', $rental->no_rental)->first();
                         if ($booking) {
                             $booking->biaya_kendaraan = $newBiayaDasar;
                             $booking->ppn_nominal = $ppnNominal;
@@ -547,8 +548,8 @@ class InvPenawaranController
                         $rental->total_biaya = $newTotalBiaya;
                         $rental->save();
                         
-                        // ✅ Update booking juga (if exists)
-                        $booking = \App\Models\Booking::where('rental_id', $rental->id)->first();
+                        // ✅ Update booking juga (if exists) - gunakan no_rental karena rental_id sudah dihapus
+                        $booking = \App\Models\Booking::where('no_rental', $rental->no_rental)->first();
                         if ($booking) {
                             $booking->biaya_kendaraan = $newBiayaDasar;
                             $booking->ppn_nominal = $ppnNominal;
@@ -814,7 +815,13 @@ class InvPenawaranController
             ]);
             
             // 2. Set id_penawaran di tabel bookings (hanya untuk rental yang approved)
-            $bookingsToUpdate = \App\Models\Booking::whereIn('rental_id', $approvedRentalIds)->get();
+            // ✅ Karena rental_id dihapus dari bookings, kita pakai no_rental untuk matching
+            $approvedNoRentals = \App\Models\Rental::whereIn('id', $approvedRentalIds)
+                ->pluck('no_rental')
+                ->unique()
+                ->toArray();
+            
+            $bookingsToUpdate = \App\Models\Booking::whereIn('no_rental', $approvedNoRentals)->get();
             
             foreach ($bookingsToUpdate as $booking) {
                 $booking->id_penawaran = $penawaran->id;
@@ -1025,7 +1032,7 @@ class InvPenawaranController
      */
     public function getRentalBookings()
     {
-        $rentals = \App\Models\Rental::with(['kendaraan', 'member'])
+        $rentals = \App\Models\Rental::with(['kendaraan', 'pelanggan'])
             ->where('status', 'booking')
             ->whereIn('tipe_rental', ['bulanan', 'tahunan']) // ✅ FILTER: hanya bulanan & tahunan
             ->orderBy('created_at', 'desc')
@@ -1095,7 +1102,7 @@ class InvPenawaranController
                             'no_rental' => $firstRental->no_rental,
                             'kendaraan_id' => $firstRental->kendaraan_id,
                             'tipe_rental' => $firstRental->tipe_rental,
-                            'member_name' => $firstRental->member->nama_pelanggan ?? '',
+                            'member_name' => $firstRental->pelanggan->nama_pelanggan ?? '',
                             'tanggal_mulai' => $firstRental->tanggal_mulai ? \Carbon\Carbon::parse($firstRental->tanggal_mulai)->format('d M Y') : '',
                             'tanggal_selesai' => $firstRental->tanggal_selesai ? \Carbon\Carbon::parse($firstRental->tanggal_selesai)->format('d M Y') : '',
                             'durasi_hari' => $firstRental->durasi_hari ?? 0,
@@ -1126,7 +1133,7 @@ class InvPenawaranController
                             'no_rental' => $rental->no_rental,
                             'kendaraan_id' => $rental->kendaraan_id,
                             'tipe_rental' => $rental->tipe_rental,
-                            'member_name' => $rental->member->nama_pelanggan ?? '',
+                            'member_name' => $rental->pelanggan->nama_pelanggan ?? '',
                             'tanggal_mulai' => $rental->tanggal_mulai ? \Carbon\Carbon::parse($rental->tanggal_mulai)->format('d M Y') : '',
                             'tanggal_selesai' => $rental->tanggal_selesai ? \Carbon\Carbon::parse($rental->tanggal_selesai)->format('d M Y') : '',
                             'durasi_hari' => $rental->durasi_hari ?? 0,
@@ -1162,7 +1169,7 @@ class InvPenawaranController
      */
     public function getRentalByNoRental($noRental)
     {
-        $rental = \App\Models\Rental::with(['kendaraan', 'member'])
+        $rental = \App\Models\Rental::with(['kendaraan', 'pelanggan'])
             ->where('no_rental', $noRental)
             ->where('status', 'booking')
             ->first();
@@ -1185,8 +1192,8 @@ class InvPenawaranController
                 'kendaraan_tahun' => $rental->kendaraan->tahun_kendaraan ?? '',
                 'kendaraan_merk' => $rental->kendaraan->merk_kendaraan ?? '',
                 'kendaraan_warna' => $rental->kendaraan->warna_kendaraan ?? '',
-                'member_name' => $rental->member->nama_pelanggan ?? '',
-                'member_contact' => $rental->member->kontak_pelanggan ?? '',
+                'member_name' => $rental->pelanggan->nama_pelanggan ?? '',
+                'member_contact' => $rental->pelanggan->kontak_pelanggan ?? '',
                 'tanggal_mulai' => $rental->tanggal_mulai,
                 'tanggal_selesai' => $rental->tanggal_selesai,
                 'durasi_hari' => $rental->durasi_hari ?? 0,

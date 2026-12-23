@@ -111,7 +111,7 @@ class DashboardController extends Controller
         /* =====================
         | RENTAL
         ======================*/
-        $rentalQuery = Rental::with('kendaraan', 'member');
+        $rentalQuery = Rental::with('kendaraan', 'pelanggan');
 
         if ($tahun) {
             $rentalQuery->whereYear('created_at', $tahun);

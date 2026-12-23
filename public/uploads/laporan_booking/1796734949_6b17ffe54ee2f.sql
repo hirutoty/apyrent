@@ -1617,7 +1617,7 @@ CREATE TABLE `kendaraan` (
   `kode_lokasi` varchar(255) DEFAULT NULL,
   `no_urut_pendaftaran` varchar(255) DEFAULT NULL,
   `harga_sewa_per_hari` bigint(20) NOT NULL DEFAULT 0,
-  `harga_sewa_per_jam` bigint(20) NOT NULL DEFAULT 0,
+  `harga_sewa_per_bulan` bigint(20) NOT NULL DEFAULT 0,
   `batas_biaya` bigint(20) NOT NULL DEFAULT 0,
   `dokumen` varchar(255) DEFAULT NULL,
   `masa_berlaku` date DEFAULT NULL,
@@ -1638,7 +1638,7 @@ CREATE TABLE `kendaraan` (
 -- Dumping data untuk tabel `kendaraan`
 --
 
-INSERT INTO `kendaraan` (`id`, `user_id`, `member_id`, `jenis_id`, `nopol`, `foto`, `foto_masalah`, `catatan_masalah`, `nama_pemilik`, `alamat`, `merk`, `tahun_pembuatan`, `tahun_perakitan`, `isi_silinder`, `warna`, `no_rangka`, `no_mesin`, `no_bpkb`, `warna_tnkb`, `bahan_bakar`, `kode_lokasi`, `no_urut_pendaftaran`, `harga_sewa_per_hari`, `harga_sewa_per_jam`, `batas_biaya`, `dokumen`, `masa_berlaku`, `kilometer_sekarang`, `limit_km_service`, `limit_biaya_bulanan_service`, `limit_biaya_tahunan_service`, `km_terakhir_service`, `tanggal_terakhir_service`, `status_service`, `status_kendaraan`, `created_at`, `updated_at`, `deleted_at`) VALUES
+INSERT INTO `kendaraan` (`id`, `user_id`, `member_id`, `jenis_id`, `nopol`, `foto`, `foto_masalah`, `catatan_masalah`, `nama_pemilik`, `alamat`, `merk`, `tahun_pembuatan`, `tahun_perakitan`, `isi_silinder`, `warna`, `no_rangka`, `no_mesin`, `no_bpkb`, `warna_tnkb`, `bahan_bakar`, `kode_lokasi`, `no_urut_pendaftaran`, `harga_sewa_per_hari`, `harga_sewa_per_bulan`, `batas_biaya`, `dokumen`, `masa_berlaku`, `kilometer_sekarang`, `limit_km_service`, `limit_biaya_bulanan_service`, `limit_biaya_tahunan_service`, `km_terakhir_service`, `tanggal_terakhir_service`, `status_service`, `status_kendaraan`, `created_at`, `updated_at`, `deleted_at`) VALUES
 (1, 1, NULL, 1, 'AA 1011 BE', NULL, NULL, NULL, 'Pemilik Kendaraan 1', 'Wonosobo', 'Toyota Avanza', '2024', '2024', '500 CC', 'Hitam', 'NRFC5E3E437C60E', 'NMEAA566D8', 'BPKB000001', 'Hitam', 'Pertalite', 'AA', '001234', 301000, 75000, 868000, NULL, '2027-05-05', 34897, 5000, 0, 0, 32077, '2026-07-05', 'aman', 'tersedia', '2026-01-31 02:18:51', '2026-01-31 02:18:51', NULL),
 (2, 1, NULL, 2, 'AB 1022 CF', NULL, NULL, NULL, 'Pemilik Kendaraan 2', 'Magelang', 'Toyota Innova', '2020', '2020', '1500 CC', 'Putih', 'NR347D8BAA75F0E', 'NMA267766B', 'BPKB000002', 'Hitam', 'Pertamax', 'AB', '002468', 267000, 31000, 1421000, NULL, '2027-05-05', 37606, 5000, 0, 0, 31393, '2026-08-05', 'service', 'disewa', '2026-02-26 08:33:54', '2026-02-26 08:33:54', NULL),
 (3, 1, NULL, 3, 'AD 1033 DG', NULL, NULL, NULL, 'Pemilik Kendaraan 3', 'Purworejo', 'Toyota Rush', '2020', '2020', '500 CC', 'Silver', 'NR05BCAB37A5B5E', 'NM7DA12124', 'BPKB000003', 'Hitam', 'Solar', 'AD', '003702', 255000, 60000, 939000, NULL, '2028-12-05', 55015, 5000, 0, 0, 52594, '2026-03-05', 'aman', 'service', '2026-03-18 04:08:32', '2026-03-18 04:08:32', NULL),

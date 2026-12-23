@@ -63,7 +63,7 @@ class KendaraanSeeder extends Seeder
                 'kode_lokasi'           => $prefixNopol[($i - 1) % count($prefixNopol)],
                 'no_urut_pendaftaran'   => str_pad($i * 1234 % 999999, 6, '0', STR_PAD_LEFT),
                 'harga_sewa_per_hari'   => rand(200, 600) * 1000,
-                'harga_sewa_per_jam'    => rand(30, 80) * 1000,
+                'harga_sewa_per_bulan'    => rand(30, 80) * 1000,
                 'batas_biaya'           => rand(500, 2000) * 1000,
                 'dokumen'               => null,
                 'masa_berlaku'          => Carbon::now()->addMonths(rand(-3, 24)),

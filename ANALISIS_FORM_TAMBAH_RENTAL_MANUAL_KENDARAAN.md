@@ -30,7 +30,7 @@ Ketika checkbox **"Belum ada kendaraan? Input kendaraan manual"** diaktifkan:
    - `nopol`: auto-generate `TEMP-{timestamp}-{index}`
    - `nama_pemilik`: `auth()->user()->name`
    - `harga_sewa_per_hari`: 0 (default, bisa edit nanti)
-   - `harga_sewa_per_jam`: 0 (default, bisa edit nanti)
+   - `harga_sewa_per_bulan`: 0 (default, bisa edit nanti)
    - `status_kendaraan`: 'tersedia'
 
 4. **Kendaraan tersimpan di stok** (tabel `kendaraan`) dan bisa dilengkapi nanti di menu Master Kendaraan
@@ -48,7 +48,7 @@ nopol                VARCHAR(50)   NOT NULL
 nama_pemilik         VARCHAR(255)  NOT NULL
 merk                 VARCHAR(255)  NOT NULL
 harga_sewa_per_hari  INTEGER       DEFAULT 0
-harga_sewa_per_jam   INTEGER       DEFAULT 0
+harga_sewa_per_bulan INTEGER       DEFAULT 0
 status_kendaraan     VARCHAR(50)   DEFAULT 'tersedia'
 ```
 
@@ -61,7 +61,7 @@ status_kendaraan     VARCHAR(50)   DEFAULT 'tersedia'
 - `nopol` → `TEMP-{timestamp}-{index}`
 - `nama_pemilik` → `auth()->user()->name`
 - `harga_sewa_per_hari` → 0
-- `harga_sewa_per_jam` → 0
+- `harga_sewa_per_bulan` → 0
 - `status_kendaraan` → 'tersedia'
 
 ---
@@ -134,7 +134,7 @@ foreach ($request->kendaraan_id as $index => $kendaraanId) {
             'nopol' => 'TEMP-' . time() . '-' . $index,
             'nama_pemilik' => auth()->user()->name ?? 'System',
             'harga_sewa_per_hari' => 0,
-            'harga_sewa_per_jam' => 0,
+            'harga_sewa_per_bulan' => 0,
             'status_kendaraan' => 'tersedia',
         ]);
         

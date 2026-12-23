@@ -385,16 +385,16 @@
                             <p class="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-2">
                                 <i class="fa fa-user mr-1 text-blue-400"></i> Pelanggan
                             </p>
-                            <p class="text-sm font-bold text-gray-800">{{ $rental->member->nama_pelanggan ?? '-' }}</p>
+                            <p class="text-sm font-bold text-gray-800">{{ $rental->pelanggan->nama_pelanggan ?? '-' }}</p>
                             <p class="text-xs text-gray-500 mt-0.5">
-                                <i class="fa fa-phone mr-1"></i>{{ $rental->member->kontak_pelanggan ?? '-' }}
+                                <i class="fa fa-phone mr-1"></i>{{ $rental->pelanggan->kontak_pelanggan ?? '-' }}
                             </p>
                             <p class="text-xs text-gray-500 mt-0.5">
-                                <i class="fa fa-envelope mr-1"></i>{{ $rental->member->email_pelanggan ?? '-' }}
+                                <i class="fa fa-envelope mr-1"></i>{{ $rental->pelanggan->email_pelanggan ?? '-' }}
                             </p>
-                            @if ($rental->member->alamat ?? false)
+                            @if ($rental->pelanggan->alamat ?? false)
                                 <p class="text-xs text-gray-500 mt-0.5">
-                                    <i class="fa fa-map-marker-alt mr-1"></i>{{ $rental->member->alamat }}
+                                    <i class="fa fa-map-marker-alt mr-1"></i>{{ $rental->pelanggan->alamat }}
                                 </p>
                             @endif
                         </div>

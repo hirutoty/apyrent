@@ -39,7 +39,7 @@ return new class extends Migration {
 
             // 💰 BIAYA UTAMA KENDARAAN
             $table->bigInteger('harga_sewa_per_hari')->default(0);
-            $table->bigInteger('harga_sewa_per_jam')->default(0);
+            $table->bigInteger('harga_sewa_per_bulan')->default(0);
 
             $table->bigInteger('batas_biaya')->default(0);
 

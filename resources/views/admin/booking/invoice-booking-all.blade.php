@@ -167,11 +167,11 @@
         // Harga per satuan
         $hargaPerSatuan = 0;
         if ($rental->durasi_bulan) {
-            $hargaPerSatuan = (float) ($rental->kendaraan->harga_sewa_per_jam ?? 0);
+            $hargaPerSatuan = (float) ($rental->kendaraan->harga_sewa_per_bulan ?? 0);
         } elseif ($rental->durasi_hari) {
             $hargaPerSatuan = (float) ($rental->kendaraan->harga_sewa_per_hari ?? 0);
         } elseif ($rental->durasi_tahun) {
-            $hargaBulan = (float) ($rental->kendaraan->harga_sewa_per_jam ?? 0);
+            $hargaBulan = (float) ($rental->kendaraan->harga_sewa_per_bulan ?? 0);
             $hargaPerSatuan = $hargaBulan * 12;
         }
         

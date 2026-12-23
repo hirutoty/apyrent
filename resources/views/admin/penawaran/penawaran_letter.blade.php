@@ -164,11 +164,21 @@ body {
 </div>
 
 {{-- ── TASK 5: TABEL KENDARAAN — header putih, kolom proporsional, format Rp. ── --}}
+@php
+    // Cek apakah ada item yang punya karoseri
+    $hasKaroseri = $penawaran->items->some(function($item) {
+        return !empty($item->kendaraan->karoseri);
+    });
+@endphp
+
 <table class="car-table">
     <thead>
         <tr>
             <th width="5%">No.</th>
-            <th width="35%" style="text-align:left;">Car Model</th>
+            <th width="{{ $hasKaroseri ? '25%' : '35%' }}" style="text-align:left;">Car Model</th>
+            @if($hasKaroseri)
+            <th width="10%" style="text-align:left;">Karoseri</th>
+            @endif
             <th width="9%">Year</th>
             <th width="7%">Qty</th>
             <th width="28%">Rental Price/Unit (Rp)</th>
@@ -180,13 +190,16 @@ body {
         <tr>
             <td class="c">{{ $i + 1 }}.</td>
             <td>{{ $item->kendaraan->merk ?? '-' }}</td>
+            @if($hasKaroseri)
+            <td>{{ $item->kendaraan->karoseri ?? '-' }}</td>
+            @endif
             <td class="c">{{ $item->tahun_unit ?? ($item->kendaraan->tahun_pembuatan ?? '-') }}</td>
             <td class="c">{{ $item->qty ?? 1 }}</td>
             <td class="r">Rp. {{ number_format($item->price ?? 0, 0, ',', '.') }},-</td>
             <td class="c">{{ $item->durasi ?? '' }} {{ $item->satuan_durasi ?? '' }}</td>
         </tr>
         @empty
-        <tr><td colspan="6" class="c" style="color:#888; font-style:italic;">Belum ada item</td></tr>
+        <tr><td colspan="{{ $hasKaroseri ? '7' : '6' }}" class="c" style="color:#888; font-style:italic;">Belum ada item</td></tr>
         @endforelse
     </tbody>
 </table>

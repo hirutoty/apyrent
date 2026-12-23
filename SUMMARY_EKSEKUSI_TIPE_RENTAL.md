@@ -53,8 +53,8 @@
 - ✅ Saat ubah tipe rental → rate auto-update sesuai tipe
 - ✅ Mapping:
   - Harian → `kendaraan.harga_sewa_per_hari`
-  - Bulanan → `kendaraan.harga_sewa_per_jam`
-  - Tahunan → `kendaraan.harga_sewa_per_jam × 12`
+  - Bulanan → `kendaraan.harga_sewa_per_bulan`
+  - Tahunan → `kendaraan.harga_sewa_per_bulan × 12`
 
 ### 2. Editable Rate (Manual Override)
 - ✅ User bisa edit manual biaya_perkendaraan (untuk diskon/perubahan khusus)

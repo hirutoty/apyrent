@@ -26,6 +26,7 @@ class Kendaraan extends Model
         'nama_pemilik',
         'alamat',
         'merk',
+        'karoseri',
 
         'tahun_pembuatan',
         'tahun_perakitan',
@@ -45,7 +46,7 @@ class Kendaraan extends Model
 
         // 💰 biaya rental
         'harga_sewa_per_hari',
-        'harga_sewa_per_jam',
+        'harga_sewa_per_bulan',
         'batas_biaya',
 
         'dokumen',
@@ -170,7 +171,7 @@ class Kendaraan extends Model
         'tahun_perakitan' => 'integer',
 
         'harga_sewa_per_hari' => 'integer',
-        'harga_sewa_per_jam' => 'integer',
+        'harga_sewa_per_bulan' => 'integer',
         'batas_biaya' => 'integer',
 
         'kilometer_sekarang' => 'integer',

@@ -1857,8 +1857,8 @@ Route::get('/admin/fix-rental-tipe-biaya', function () {
                 // Fallback: ambil dari data kendaraan
                 $biayaPerkendaraan = match($tipeRental) {
                     'harian' => $rental->kendaraan->harga_sewa_per_hari ?? 0,
-                    'bulanan' => $rental->kendaraan->harga_sewa_per_jam ?? 0,
-                    'tahunan' => ($rental->kendaraan->harga_sewa_per_jam ?? 0) * 12,
+                    'bulanan' => $rental->kendaraan->harga_sewa_per_bulan ?? 0,
+                    'tahunan' => ($rental->kendaraan->harga_sewa_per_bulan ?? 0) * 12,
                     default => 0,
                 };
             }

@@ -218,10 +218,11 @@ class KendaraanController extends Controller
             'dokumen' => $dokumen,
 
             'harga_sewa_per_hari' => $request->harga_sewa_per_hari,
-            'harga_sewa_per_jam' => $request->harga_sewa_per_jam,
+            'harga_sewa_per_bulan' => $request->harga_sewa_per_bulan,
             'nama_pemilik' => $request->nama_pemilik,
             'alamat' => $request->alamat,
             'merk' => $request->merk,
+            'karoseri' => $request->karoseri,
             'warna' => $request->warna,
 
             'tahun_pembuatan' => $request->tahun_pembuatan,
@@ -306,10 +307,11 @@ class KendaraanController extends Controller
             'dokumen' => $dokumen,
 
             'harga_sewa_per_hari' => $request->harga_sewa_per_hari,
-            'harga_sewa_per_jam' => $request->harga_sewa_per_jam,
+            'harga_sewa_per_bulan' => $request->harga_sewa_per_bulan,
             'nama_pemilik' => $request->nama_pemilik,
             'alamat' => $request->alamat,
             'merk' => $request->merk,
+            'karoseri' => $request->karoseri,
             'warna' => $request->warna,
 
             'tahun_pembuatan' => $request->tahun_pembuatan,

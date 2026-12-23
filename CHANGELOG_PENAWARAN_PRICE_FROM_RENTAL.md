@@ -196,8 +196,8 @@ const harga = item.price ?? 0;
 ```
 Penawaran Price = kalkulasi dari kendaraan master
 ├─ Harian  : kendaraan.harga_sewa_per_hari
-├─ Bulanan : kendaraan.harga_sewa_per_jam
-└─ Tahunan : kendaraan.harga_sewa_per_jam × 12
+├─ Bulanan : kendaraan.harga_sewa_per_bulan
+└─ Tahunan : kendaraan.harga_sewa_per_bulan × 12
 
 ❌ Harga di penawaran TIDAK editable
 ❌ Tidak sync dengan rental.biaya_perkendaraan

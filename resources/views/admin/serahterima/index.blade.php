@@ -154,9 +154,9 @@
                             <td class="px-4 py-3.5">
                                 <div class="flex items-center gap-2">
                                     <div class="w-7 h-7 rounded-full bg-green-50 text-green-600 flex items-center justify-center text-xs font-bold flex-shrink-0">
-                                        {{ strtoupper(substr($d->rental->member->nama_pelanggan ?? 'U', 0, 1)) }}
+                                        {{ strtoupper(substr($d->rental->pelanggan->nama_pelanggan ?? 'U', 0, 1)) }}
                                     </div>
-                                    <span class="text-sm text-gray-700">{{ $d->rental->member->nama_pelanggan ?? '-' }}</span>
+                                    <span class="text-sm text-gray-700">{{ $d->rental->pelanggan->nama_pelanggan ?? '-' }}</span>
                                 </div>
                             </td>
                             <td class="px-4 py-3.5">
@@ -195,7 +195,7 @@
                                             data-id="{{ $d->id }}"
                                             data-id_rental="{{ $d->id_rental }}"
                                             data-nopol="{{ $d->rental->kendaraan->nopol ?? '-' }}"
-                                            data-penyewa="{{ $d->rental->member->nama_pelanggan ?? '-' }}"
+                                            data-penyewa="{{ $d->rental->pelanggan->nama_pelanggan ?? '-' }}"
                                             data-jam_masuk="{{ $d->jam_masuk }}"
                                             data-kondisi_kendaraan_masuk="{{ $d->kondisi_kendaraan_masuk }}"
                                             data-kilometer_masuk="{{ $d->kilometer_masuk }}"
@@ -242,7 +242,7 @@
                                         data-no_rental="{{ $d->rental->no_rental ?? '-' }}"
                                         data-nopol="{{ $d->rental->kendaraan->nopol ?? '-' }}"
                                         data-merk="{{ $d->rental->kendaraan->merk ?? '-' }}"
-                                        data-penyewa="{{ $d->rental->member->nama_pelanggan ?? '-' }}"
+                                        data-penyewa="{{ $d->rental->pelanggan->nama_pelanggan ?? '-' }}"
                                         data-tanggal_keluar="{{ $d->tanggal_keluar?->format('d/m/Y') }}"
                                         data-jam_keluar="{{ $d->jam_keluar }}"
                                         data-tanggal_masuk="{{ $d->tanggal_masuk?->format('d/m/Y') }}"
@@ -354,9 +354,9 @@
                             <td class="px-4 py-3.5">
                                 <div class="flex items-center gap-2">
                                     <div class="w-7 h-7 rounded-full bg-green-50 text-green-600 flex items-center justify-center text-xs font-bold flex-shrink-0">
-                                        {{ strtoupper(substr($d->rental->member->nama_pelanggan ?? 'U', 0, 1)) }}
+                                        {{ strtoupper(substr($d->rental->pelanggan->nama_pelanggan ?? 'U', 0, 1)) }}
                                     </div>
-                                    <span class="text-sm text-gray-700">{{ $d->rental->member->nama_pelanggan ?? '-' }}</span>
+                                    <span class="text-sm text-gray-700">{{ $d->rental->pelanggan->nama_pelanggan ?? '-' }}</span>
                                 </div>
                             </td>
                             <td class="px-4 py-3.5">
@@ -423,7 +423,7 @@
                                             data-id_rental="{{ $d->id_rental }}"
                                             data-no_kontrak="{{ $d->kontrak->no_kontrak ?? '-' }}"
                                             data-nopol="{{ $d->rental->kendaraan->nopol ?? '-' }}"
-                                            data-penyewa="{{ $d->rental->member->nama_pelanggan ?? '-' }}"
+                                            data-penyewa="{{ $d->rental->pelanggan->nama_pelanggan ?? '-' }}"
                                             data-jam_masuk="{{ $d->jam_masuk }}"
                                             data-kondisi_kendaraan_masuk="{{ $d->kondisi_kendaraan_masuk }}"
                                             data-kilometer_masuk="{{ $d->kilometer_masuk }}"
@@ -445,7 +445,7 @@
                                         data-no_rental="{{ $d->rental->no_rental ?? '-' }}"
                                         data-nopol="{{ $d->rental->kendaraan->nopol ?? '-' }}"
                                         data-merk="{{ $d->rental->kendaraan->merk ?? '-' }}"
-                                        data-penyewa="{{ $d->rental->member->nama_pelanggan ?? '-' }}"
+                                        data-penyewa="{{ $d->rental->pelanggan->nama_pelanggan ?? '-' }}"
                                         data-tanggal_keluar="{{ $d->tanggal_keluar?->format('d/m/Y') }}"
                                         data-jam_keluar="{{ $d->jam_keluar }}"
                                         data-tanggal_masuk="{{ $d->tanggal_masuk?->format('d/m/Y') }}"

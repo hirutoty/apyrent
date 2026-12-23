@@ -107,10 +107,10 @@
 
   <table class="info-table">
     <tr><td class="lbl">No. Order</td><td class="sep">:</td><td>INV-RENTAL-{{ str_pad($rental->id, 4, '0', STR_PAD_LEFT) }}</td></tr>
-    <tr><td class="lbl">Nama Customer</td><td class="sep">:</td><td><strong>{{ $rental->member->nama_pelanggan ?? '-' }}</strong></td></tr>
-    <tr><td class="lbl">Alamat</td><td class="sep">:</td><td>{{ $rental->member->alamat ?? '-' }}</td></tr>
-    <tr><td class="lbl">Contact Person</td><td class="sep">:</td><td>{{ $rental->member->kontak_pelanggan ?? '-' }}</td></tr>
-    <tr><td class="lbl">Telephone</td><td class="sep">:</td><td>{{ $rental->member->kontak_pelanggan ?? '-' }}</td></tr>
+    <tr><td class="lbl">Nama Customer</td><td class="sep">:</td><td><strong>{{ $rental->pelanggan->nama_pelanggan ?? '-' }}</strong></td></tr>
+    <tr><td class="lbl">Alamat</td><td class="sep">:</td><td>{{ $rental->pelanggan->alamat ?? '-' }}</td></tr>
+    <tr><td class="lbl">Contact Person</td><td class="sep">:</td><td>{{ $rental->pelanggan->kontak_pelanggan ?? '-' }}</td></tr>
+    <tr><td class="lbl">Telephone</td><td class="sep">:</td><td>{{ $rental->pelanggan->kontak_pelanggan ?? '-' }}</td></tr>
     <tr><td class="lbl">Kendaraan</td><td class="sep">:</td><td>{{ $kendaraanMerk }} {{ $kendaraanNopol }}</td></tr>
   </table>
 
@@ -153,11 +153,11 @@
     // Ambil harga sesuai satuan durasi
     $hargaPerSatuan = 0; // Harga PER satuan (hari/bulan/tahun)
     if ($rental->durasi_bulan) {
-        $hargaPerSatuan = (float) ($rental->kendaraan->harga_sewa_per_jam ?? 0); // Jam = Bulan (per kesepakatan)
+        $hargaPerSatuan = (float) ($rental->kendaraan->harga_sewa_per_bulan ?? 0); // Jam = Bulan (per kesepakatan)
     } elseif ($rental->durasi_hari) {
         $hargaPerSatuan = (float) ($rental->kendaraan->harga_sewa_per_hari ?? 0);
     } elseif ($rental->durasi_tahun) {
-        $hargaBulan = (float) ($rental->kendaraan->harga_sewa_per_jam ?? 0);
+        $hargaBulan = (float) ($rental->kendaraan->harga_sewa_per_bulan ?? 0);
         $hargaPerSatuan = $hargaBulan * 12; // Tahun = Bulan × 12
     }
     
@@ -380,7 +380,7 @@
           <div style="font-size:11pt; margin-bottom:6px;">&nbsp;</div>
           <div style="font-style:italic; font-size:11pt;">Approved By,</div>
           <div class="sign-spacer" style="text-align:right;"></div>
-          <div class="" style="text-align:right;">{{ $rental->member->nama_pelanggan ?? '' }}</div>
+          <div class="" style="text-align:right;">{{ $rental->pelanggan->nama_pelanggan ?? '' }}</div>
           <div class="sign-pos" style="text-align:right;">Customer</div>
         </td>
       </tr>

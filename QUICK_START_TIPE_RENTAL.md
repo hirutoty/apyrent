@@ -84,7 +84,7 @@ Total Auto-Calculate (Rate × Durasi)
 ### Case 1: Rental Bulanan (Standard)
 1. Pilih Kendaraan: **Toyota Avanza**
 2. Tipe Rental: **Bulanan**
-3. Rate auto-fill: **Rp 5.000.000** ← dari `kendaraan.harga_sewa_per_jam`
+3. Rate auto-fill: **Rp 5.000.000** ← dari `kendaraan.harga_sewa_per_bulan`
 4. Durasi: **3 bulan**
 5. **Total**: Rp 5.000.000 × 3 = **Rp 15.000.000**
 
@@ -99,7 +99,7 @@ Total Auto-Calculate (Rate × Durasi)
 ### Case 3: Rental Tahunan
 1. Pilih Kendaraan: **Toyota Innova**
 2. Tipe Rental: **Tahunan**
-3. Rate auto-fill: **Rp 60.000.000** ← dari `kendaraan.harga_sewa_per_jam × 12`
+3. Rate auto-fill: **Rp 60.000.000** ← dari `kendaraan.harga_sewa_per_bulan × 12`
 4. Durasi: **2 tahun**
 5. **Total**: Rp 60.000.000 × 2 = **Rp 120.000.000**
 
@@ -131,8 +131,8 @@ Total Auto-Calculate (Rate × Durasi)
 Tipe Rental  →  Ambil dari Field Kendaraan
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 Harian       →  harga_sewa_per_hari
-Bulanan      →  harga_sewa_per_jam (typo di DB, sebenarnya bulanan)
-Tahunan      →  harga_sewa_per_jam × 12
+Bulanan      →  harga_sewa_per_bulan
+Tahunan      →  harga_sewa_per_bulan × 12
 ```
 
 ### Field Naming
