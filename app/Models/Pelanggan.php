@@ -40,7 +40,6 @@ class Pelanggan extends Model
         'copy_pbb',
         'surat_sewa_tempat',
         'copy_rekening_listrik',
-        'nib',
         'nomor_akta',
         'nomor_siup',
         'nomor_nib',

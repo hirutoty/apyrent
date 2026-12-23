@@ -101,6 +101,21 @@ class PelangganController extends Controller
         return back()->with('success', 'Pelanggan berhasil dihapus');
     }
 
+    // ✅ NEW: Search pelanggan for autocomplete
+    public function search(Request $request)
+    {
+        $q = trim($request->get('q', ''));
+
+        $pelanggans = Pelanggan::where('nama_pelanggan', 'like', '%' . $q . '%')
+            ->orWhere('kontak_pelanggan', 'like', '%' . $q . '%')
+            ->orWhere('email_pelanggan', 'like', '%' . $q . '%')
+            ->orderBy('nama_pelanggan')
+            ->limit(10)
+            ->get(['id', 'nama_pelanggan as nama', 'kontak_pelanggan as kontak', 'email_pelanggan as email', 'alamat', 'jenis_pelanggan']);
+
+        return response()->json($pelanggans);
+    }
+
     public function pdf(Request $request)
     {
         $query = Pelanggan::query();

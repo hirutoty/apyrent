@@ -41,8 +41,7 @@ return new class extends Migration
             $table->text('copy_rekening_listrik')->nullable()->after('surat_sewa_tempat');
             
             // Dokumen khusus badan usaha
-            $table->string('nib')->nullable()->after('copy_rekening_listrik');
-            $table->string('nomor_akta')->nullable()->after('nib');
+            $table->string('nomor_akta')->nullable()->after('copy_rekening_listrik');
             $table->string('nomor_siup')->nullable()->after('nomor_akta');
             $table->string('nomor_nib')->nullable()->after('nomor_siup');
 
@@ -123,7 +122,6 @@ return new class extends Migration
                 'nomor_nib',
                 'nomor_siup',
                 'nomor_akta',
-                'nib',
                 'copy_rekening_listrik',
                 'surat_sewa_tempat',
                 'copy_pbb',
