@@ -18,7 +18,7 @@ class PembayaranSopirController extends Controller
      */
     public function index(Request $request)
     {
-        $query = PembayaranSopir::with(['sopir', 'rental.kendaraan', 'rental.member']);
+        $query = PembayaranSopir::with(['sopir', 'rental.kendaraan', 'rental.pelanggan']);
 
         if ($request->search) {
             $query->whereHas('sopir', function($q) use ($request) {
@@ -141,7 +141,7 @@ class PembayaranSopirController extends Controller
      */
     public function show($id)
     {
-        $pembayaran = PembayaranSopir::with(['sopir', 'rental.kendaraan', 'rental.member'])
+        $pembayaran = PembayaranSopir::with(['sopir', 'rental.kendaraan', 'rental.pelanggan'])
             ->findOrFail($id);
 
         return view('admin.pembayaran-sopir.show', compact('pembayaran'));

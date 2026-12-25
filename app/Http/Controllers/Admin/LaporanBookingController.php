@@ -16,7 +16,7 @@ class LaporanBookingController extends Controller
      */
     public function index(Request $request)
     {
-        $query = LaporanBooking::with(['rental.member', 'rental.kendaraan']);
+        $query = LaporanBooking::with(['rental.pelanggan', 'rental.kendaraan']);
 
         // Filter by rental
         if ($request->filled('rental_id')) {
@@ -290,7 +290,7 @@ class LaporanBookingController extends Controller
      */
     public function show($id)
     {
-        $laporanBooking = LaporanBooking::with(['rental.member', 'rental.kendaraan'])->findOrFail($id);
+        $laporanBooking = LaporanBooking::with(['rental.pelanggan', 'rental.kendaraan'])->findOrFail($id);
         return view('admin.laporan_booking.show', compact('laporanBooking'));
     }
 
@@ -299,8 +299,8 @@ class LaporanBookingController extends Controller
      */
     public function edit($id)
     {
-        $laporanBooking = LaporanBooking::with(['rental.member', 'rental.kendaraan'])->findOrFail($id);
-        $rentals = Rental::with(['member', 'kendaraan'])->latest()->get();
+        $laporanBooking = LaporanBooking::with(['rental.pelanggan', 'rental.kendaraan'])->findOrFail($id);
+        $rentals = Rental::with(['pelanggan', 'kendaraan'])->latest()->get();
         return view('admin.laporan_booking.edit', compact('laporanBooking', 'rentals'));
     }
 

@@ -821,8 +821,8 @@
                     @endforeach
                 </select>
             </td>
-            <td class="border p-2 karoseri-cell">
-                <input type="text" name="karoseri_display[]" class="karoseri-display w-full border rounded p-2 bg-gray-100 text-gray-500 text-xs" placeholder="—" readonly>
+            <td class="border p-2">
+                <input type="text" name="karoseri_display[]" class="karoseri-display w-full border rounded p-2 bg-gray-100 text-gray-500 text-xs" value="—" readonly>
             </td>
             <td class="border p-2">
                 <input type="number" name="qty[]" value="1" min="1"
@@ -1101,8 +1101,7 @@
             function buildEditRow(item = {}) {
                 const kend = kendaraanOptions.find(k => String(k.id) === String(item.kendaraan_id ?? ''));
                 const tahun = kend ? kend.tahun : (item.tahun_unit ?? '');
-                const karoseri = kend?.karoseri || '';
-                const karoseriDisplay = karoseri ? `style=""` : `style="display:none"`;
+                const karoseri = kend?.karoseri || '—';
                 const satuan = item.satuan_durasi ?? 'Bulan';
                 const durasi = item.durasi ?? 1;
                 // ✅ CHANGED: Use item.price directly (from penawaran item), not calculated
@@ -1117,8 +1116,8 @@
                     </select>
                     <input type="hidden" name="rental_id[]" class="rental-id" value="${rentalId}">
                 </td>
-                <td class="border p-2 karoseri-cell-edit" ${karoseriDisplay}>
-                    <input type="text" class="karoseri-display-edit w-full border rounded p-2 bg-gray-100 text-gray-500 text-xs" value="${karoseri || '—'}" readonly>
+                <td class="border p-2">
+                    <input type="text" class="karoseri-display-edit w-full border rounded p-2 bg-gray-100 text-gray-500 text-xs" value="${karoseri}" readonly>
                 </td>
                 <td class="border p-2">
                     <input type="number" name="qty[]" value="1" min="1" class="qty w-full border rounded p-2 bg-gray-50" readonly>
@@ -1153,18 +1152,10 @@
                 // Auto-fill tahun
                 row.querySelector('.tahun-unit').value = kend ? kend.tahun : '';
                 
-                // Auto-fill karoseri (jika ada)
+                // Auto-fill karoseri (selalu tampil dengan tanda -)
                 const karoseriDisplay = row.querySelector('.karoseri-display-edit');
-                const karoseriCell = row.querySelector('.karoseri-cell-edit');
-                if (karoseriDisplay && karoseriCell) {
-                    const karoseriValue = kend?.karoseri || '';
-                    if (karoseriValue) {
-                        karoseriDisplay.value = karoseriValue;
-                        karoseriCell.style.display = '';
-                    } else {
-                        karoseriDisplay.value = '—';
-                        karoseriCell.style.display = 'none';
-                    }
+                if (karoseriDisplay) {
+                    karoseriDisplay.value = kend?.karoseri || '—';
                 }
                 
                 updateRowPrice(row);
@@ -1261,19 +1252,11 @@
                     newRow.querySelector('.tahun-unit').value = kend.tahun || '';
                     console.log('Tahun set:', kend.tahun);
                     
-                    // Set karoseri
+                    // Set karoseri (selalu tampil dengan tanda -)
                     const karoseriDisplay = newRow.querySelector('.karoseri-display');
-                    const karoseriCell = newRow.querySelector('.karoseri-cell');
-                    if (karoseriDisplay && karoseriCell) {
-                        const karoseriValue = kend.karoseri || '';
-                        if (karoseriValue) {
-                            karoseriDisplay.value = karoseriValue;
-                            karoseriCell.style.display = '';
-                        } else {
-                            karoseriDisplay.value = '—';
-                            karoseriCell.style.display = 'none';
-                        }
-                        console.log('Karoseri set:', karoseriValue || '(none)');
+                    if (karoseriDisplay) {
+                        karoseriDisplay.value = kend.karoseri || '—';
+                        console.log('Karoseri set:', kend.karoseri || '—');
                     }
                 } else {
                     newRow.querySelector('.tahun-unit').value = '';
@@ -1330,18 +1313,10 @@
                 // Auto-fill tahun
                 row.querySelector('.tahun-unit').value = kend ? kend.tahun : '';
                 
-                // Auto-fill karoseri (jika ada)
+                // Auto-fill karoseri (selalu tampil dengan tanda -)
                 const karoseriDisplay = row.querySelector('.karoseri-display');
-                const karoseriCell = row.querySelector('.karoseri-cell');
-                if (karoseriDisplay && karoseriCell) {
-                    const karoseriValue = kend?.karoseri || '';
-                    if (karoseriValue) {
-                        karoseriDisplay.value = karoseriValue;
-                        karoseriCell.style.display = '';
-                    } else {
-                        karoseriDisplay.value = '—';
-                        karoseriCell.style.display = 'none';
-                    }
+                if (karoseriDisplay) {
+                    karoseriDisplay.value = kend?.karoseri || '—';
                 }
                 
                 updateTambahRowPrice(row);
@@ -1706,15 +1681,14 @@
                     const subtotal = qty * price * durasi; // Grand Total = qty × price × durasi
                     total += subtotal;
                     
-                    // Get karoseri data
+                    // Get karoseri data (selalu tampil dengan tanda -)
                     const kend = kendaraanOptions.find(k => String(k.id) === String(item.kendaraan_id));
-                    const karoseri = kend?.karoseri || '';
-                    const karoseriCell = karoseri ? `<td class="border p-2 text-center">${karoseri}</td>` : `<td class="border p-2 text-center text-gray-400">—</td>`;
+                    const karoseri = kend?.karoseri || '—';
 
                     showItemContainer.innerHTML += `
             <tr>
                 <td class="border p-2">${getKendaraanName(item.kendaraan_id)}</td>
-                ${karoseriCell}
+                <td class="border p-2 text-center">${karoseri}</td>
                 <td class="border p-2 text-center">${item.qty ?? 0}</td>
                 <td class="border p-2 text-center">${item.tahun_unit ?? '-'}</td>
                 <td class="border p-2 text-right">${formatRupiah(item.price)}</td>

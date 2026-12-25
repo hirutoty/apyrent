@@ -51,7 +51,7 @@ class KendaraanController extends Controller
 
     public function show($merk)
     {
-        $data = Kendaraan::with(['user', 'jenis', 'member', 'rentals', 'rentals.member'])
+        $data = Kendaraan::with(['user', 'jenis', 'member', 'rentals', 'rentals.pelanggan'])
             ->where('merk', $merk)
             ->latest()
             ->get();

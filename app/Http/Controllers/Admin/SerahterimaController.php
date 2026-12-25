@@ -21,7 +21,7 @@ class SerahterimaController extends Controller
         $tab = $request->get('tab', 'booking'); // default tab
 
         if ($tab === 'booking') {
-            $query = SerahterimaBook::with(['rental.kendaraan', 'rental.member'])->latest('tanggal_keluar');
+            $query = SerahterimaBook::with(['rental.kendaraan', 'rental.pelanggan'])->latest('tanggal_keluar');
 
             if ($request->filled('search')) {
                 $s = $request->search;
@@ -29,7 +29,7 @@ class SerahterimaController extends Controller
                     $q->where('tanggal_keluar', 'like', "%{$s}%")
                         ->orWhere('tanggal_masuk', 'like', "%{$s}%")
                         ->orWhereHas('rental.kendaraan', fn($k) => $k->where('nopol', 'like', "%{$s}%"))
-                        ->orWhereHas('rental.member', fn($m) => $m->where('nama_pelanggan', 'like', "%{$s}%"));
+                        ->orWhereHas('rental.pelanggan', fn($m) => $m->where('nama_pelanggan', 'like', "%{$s}%"));
                 });
             }
 
@@ -41,7 +41,7 @@ class SerahterimaController extends Controller
             $totalFileMasuk = SerahterimaBook::whereNotNull('file_masuk')->count();
             $totalFileKeluar = SerahterimaBook::whereNotNull('file_keluar')->count();
         } else {
-            $query = SerahterimaKontrak::with(['kontrak', 'rental.kendaraan', 'rental.member'])->latest('tanggal_keluar');
+            $query = SerahterimaKontrak::with(['kontrak', 'rental.kendaraan', 'rental.pelanggan'])->latest('tanggal_keluar');
 
             if ($request->filled('search')) {
                 $s = $request->search;
@@ -49,7 +49,7 @@ class SerahterimaController extends Controller
                     $q->where('tanggal_keluar', 'like', "%{$s}%")
                         ->orWhere('tanggal_masuk', 'like', "%{$s}%")
                         ->orWhereHas('rental.kendaraan', fn($k) => $k->where('nopol', 'like', "%{$s}%"))
-                        ->orWhereHas('rental.member', fn($m) => $m->where('namapelanggan', 'like', "%{$s}%"))
+                        ->orWhereHas('rental.pelanggan', fn($m) => $m->where('namapelanggan', 'like', "%{$s}%"))
                         ->orWhereHas('kontrak', fn($kt) => $kt->where('no_kontrak', 'like', "%{$s}%"));
                 });
             }

@@ -61,7 +61,7 @@ class HistoryController extends Controller
 
      public function exportPdf($id)
 {
-    $kendaraan = Kendaraan::with(['rentals.member'])->findOrFail($id);
+    $kendaraan = Kendaraan::with(['rentals.pelanggan'])->findOrFail($id);
 
     $rentals = $kendaraan->rentals;
 

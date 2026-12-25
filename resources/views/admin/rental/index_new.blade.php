@@ -275,9 +275,32 @@ const memberResult = document.getElementById('member-result');
 if (memberInput && memberResult) {
     memberInput.addEventListener('keyup', function() {
         const keyword = this.value.toLowerCase().trim();
+        const currentMemberId = document.getElementById('member_id').value;
+        
+        // ✅ RESET DATA: Jika nama berubah dan berbeda dari member yang terpilih, reset semua
+        if (currentMemberId) {
+            const selectedMember = members.find(m => m.id == currentMemberId);
+            if (selectedMember && memberInput.value.toLowerCase() !== selectedMember.nama_pelanggan.toLowerCase()) {
+                // Nama berubah, reset data
+                document.getElementById('member_id').value = '';
+                document.getElementById('kontak_pelanggan').value = '';
+                document.getElementById('alamat_pelanggan').value = '';
+                document.getElementById('email_pelanggan').value = '';
+                document.getElementById('jenis_pelanggan').value = '';
+                
+                // ✅ Clear data identitas pelanggan di section data identitas
+                if (typeof clearIdentitasPelanggan === 'function') {
+                    clearIdentitasPelanggan();
+                }
+                
+                // Trigger sync untuk clear data di section pelanggan
+                if (typeof onSection1PelangganChange === 'function') {
+                    onSection1PelangganChange();
+                }
+            }
+        }
+        
         memberResult.innerHTML = '';
-        const mid = document.getElementById('member_id');
-        if (mid) mid.value = '';
         
         if (keyword.length < 2) {
             memberResult.classList.add('hidden');
@@ -328,6 +351,52 @@ if (memberInput && memberResult) {
             memberResult.classList.add('hidden');
         }
     });
+}
+
+/**
+ * ✅ NEW: Clear/reset semua data identitas pelanggan di section data identitas
+ */
+function clearIdentitasPelanggan() {
+    const firstItem = document.querySelector('.kendaraan-item');
+    if (!firstItem) return;
+
+    const pelangganSection = firstItem.querySelector('.pelanggan-section');
+    if (!pelangganSection || pelangganSection.classList.contains('hidden')) return;
+
+    // Clear semua text input, textarea, select yang syncable
+    firstItem.querySelectorAll('.plg-syncable').forEach(el => {
+        el.value = '';
+        // Trigger sync ke kendaraan lain
+        el.dispatchEvent(new Event('input'));
+    });
+
+    // Clear semua file input dan badge
+    firstItem.querySelectorAll('.plg-file-wrapper').forEach(wrapper => {
+        // Hapus badge "File tersimpan" jika ada
+        wrapper.querySelector('.plg-existing-file-badge')?.remove();
+        
+        // Reset file input
+        const fileInput = wrapper.querySelector('input[type="file"]');
+        if (fileInput) {
+            fileInput.value = '';
+            // Update file name span
+            const fileNameSpan = wrapper.querySelector('.plg-file-name');
+            if (fileNameSpan) {
+                fileNameSpan.textContent = 'Belum dipilih';
+                fileNameSpan.classList.add('text-gray-400');
+                fileNameSpan.classList.remove('text-gray-700');
+            }
+        }
+    });
+
+    // Reset dropdown provinsi & kota
+    const provSelect = firstItem.querySelector('.plg-province');
+    const citySelect = firstItem.querySelector('.plg-city');
+    if (provSelect) provSelect.value = '';
+    if (citySelect) {
+        citySelect.innerHTML = '<option value="">-- Pilih Provinsi dulu --</option>';
+        citySelect.value = '';
+    }
 }
 
 /**

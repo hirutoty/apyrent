@@ -1,0 +1,105 @@
+═══════════════════════════════════════════════════════════════════════
+✅ SEEDER SUDAH DIPERBAIKI!
+═══════════════════════════════════════════════════════════════════════
+
+Error sudah diperbaiki:
+- ✅ Tambah field 'user_id' ke semua tabel master data
+- ✅ Fix nama tabel (pelanggan, kendaraan, dll)
+- ✅ Fix nama field (nama_pelanggan, kontak_pelanggan, dll)
+- ✅ Fix field kendaraan (tahun_pembuatan, status_kendaraan, dll)
+
+═══════════════════════════════════════════════════════════════════════
+🚀 CARA MENJALANKAN (Pilih Salah Satu)
+═══════════════════════════════════════════════════════════════════════
+
+OPSI 1: Via Script Windows (TERMUDAH)
+─────────────────────────────────────
+1. Klik 2x file: run-demo-seeder.bat
+2. Pilih opsi [1] untuk seed saja
+3. Tunggu proses selesai
+4. Login ke aplikasi
+
+
+OPSI 2: Via Command Line
+─────────────────────────────────────
+php artisan db:seed --class=MasterOperasiDemoSeeder
+
+
+OPSI 3: Fresh Database (Hapus semua data dulu)
+─────────────────────────────────────
+php artisan migrate:fresh
+php artisan db:seed --class=MasterOperasiDemoSeeder
+
+═══════════════════════════════════════════════════════════════════════
+📊 YANG AKAN DI-SEED
+═══════════════════════════════════════════════════════════════════════
+
+Master Data (20 records):
+✓ 6 Jenis Kendaraan
+✓ 3 Jenis Asuransi
+✓ 3 Provider Asuransi
+✓ 3 Provider GPS
+✓ 3 Supplier
+
+Data Operasi (28 records):
+✓ 5 Kendaraan (dengan status berbeda)
+✓ 3 Pelanggan
+✓ 3 Sopir
+✓ 3 Pajak Kendaraan
+✓ 3 Asuransi Kendaraan
+✓ 3 GPS Kendaraan
+✓ 3 KIR
+✓ 1 Rental Aktif (booking)
+✓ 1 Service History
+
+TOTAL: 48 RECORDS
+
+═══════════════════════════════════════════════════════════════════════
+👀 HALAMAN UNTUK DICEK SETELAH SEEDING
+═══════════════════════════════════════════════════════════════════════
+
+Login dulu:
+- Username: testuser
+- Password: admin123
+
+Lalu buka halaman:
+
+Master Data:
+- /admin/jenis → 6 jenis kendaraan
+- /admin/jenis-asuransi → 3 jenis asuransi
+- /admin/asuransi → 3 provider asuransi
+- /admin/gps → 3 provider GPS
+- /admin/supplier → 3 supplier
+
+Operasi:
+- /admin/kendaraan → 5 kendaraan (3 tersedia, 1 disewa, 1 service)
+- /admin/pelanggan → 3 customer
+- /admin/sopir → 3 sopir
+- /admin/pajak → 3 pajak
+- /admin/asuransi-kendaraan → 3 asuransi
+- /admin/gps-kendaraan → 3 GPS
+- /admin/kir → 3 KIR
+- /admin/rental → 1 booking aktif
+- /admin/service-history → 1 service
+
+═══════════════════════════════════════════════════════════════════════
+🎯 HIGHLIGHT DATA DEMO
+═══════════════════════════════════════════════════════════════════════
+
+🚐 Kendaraan Disewa:
+- Toyota Hiace (B 9999 DEF)
+- Customer: PT. Maju Bersama
+- Sopir: Agus Wijaya
+- Total: Rp 20.450.000 (belum lunas)
+
+🔧 Kendaraan Service:
+- Mitsubishi L300 (B 7777 GHI)
+- Service 45.000 km
+- Biaya: Rp 2.500.000
+
+⚠️ Alert:
+- Pajak Toyota Hiace jatuh tempo 2 bulan lagi!
+
+═══════════════════════════════════════════════════════════════════════
+
+Selamat Mencoba! 🚀

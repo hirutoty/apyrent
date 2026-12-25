@@ -1608,8 +1608,10 @@
                 const selectedOption = select.options[select.selectedIndex];
                 const namaJenis = selectedOption.getAttribute('data-nama') || '';
                 
-                // Cek apakah nama jenis mengandung kata 'truk' atau 'truck' (case insensitive)
-                if (namaJenis.toLowerCase().includes('truk') || namaJenis.toLowerCase().includes('truck')) {
+                // Cek apakah nama jenis mengandung kata 'truk', 'truck', atau 'pickup' (case insensitive)
+                if (namaJenis.toLowerCase().includes('truk') || 
+                    namaJenis.toLowerCase().includes('truck') || 
+                    namaJenis.toLowerCase().includes('pickup')) {
                     wrapper.style.display = '';
                 } else {
                     wrapper.style.display = 'none';
@@ -1662,12 +1664,14 @@
                     document.getElementById('d_warna').textContent = d.warna || '�';
                     document.getElementById('d_nopol').textContent = d.nopol || '�';
                     document.getElementById('d_nama_pemilik').textContent = d.nama_pemilik || '�';
-                    document.getElementById('d_alamat').textContent = d.alamat || '�';
+                    document.getElementById('d_alamat').textContent = d.alamat || '—';
                     document.getElementById('d_harga_jam').textContent = fmtRupiah(d.harga_jam);
                     
-                    // Karoseri: hanya tampilkan jika jenis = Truck atau Truk
+                    // Karoseri: hanya tampilkan jika jenis = Truck, Truk, atau Pickup
                     var karoseriWrapper = document.getElementById('d_karoseri_wrapper');
-                    if (d.jenis && (d.jenis.toLowerCase().includes('truk') || d.jenis.toLowerCase().includes('truck'))) {
+                    if (d.jenis && (d.jenis.toLowerCase().includes('truk') || 
+                                   d.jenis.toLowerCase().includes('truck') || 
+                                   d.jenis.toLowerCase().includes('pickup'))) {
                         document.getElementById('d_karoseri').textContent = d.karoseri || '-';
                         karoseriWrapper.style.display = '';
                     } else {

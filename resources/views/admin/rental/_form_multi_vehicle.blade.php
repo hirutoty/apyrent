@@ -263,7 +263,7 @@
                         </select>
                     </div>
 
-                    {{-- Karoseri (hanya tampil jika jenis = Truk) --}}
+                    {{-- Karoseri (hanya tampil jika jenis = Truk/Pickup) --}}
                     <div class="karoseri-wrapper-rental" style="display:none;">
                         <label class="text-xs font-bold text-gray-700 mb-1 block">
                             Karoseri
@@ -1580,6 +1580,7 @@ function togglePelangganSection(item, statusKunci) {
 function syncNamaJenisDariSection1(item) {
     const namaPelanggan = document.getElementById('nama_pelanggan')?.value ?? '';
     const jenisPelanggan = document.getElementById('jenis_pelanggan')?.value ?? '';
+    const memberId = document.getElementById('member_id')?.value ?? ''; // ✅ CEK MEMBER ID
 
     // Tampilkan nama di header section
     const namaDisplay = item.querySelector('.pelanggan-nama-display');
@@ -1595,6 +1596,12 @@ function syncNamaJenisDariSection1(item) {
     if (isFirst) {
         // Kendaraan 1: aktifkan semua input (tidak readonly)
         setPelangganItemMode(item, 'editable');
+        
+        // ✅ CLEAR DATA: Jika tidak ada member_id (pelanggan baru), reset semua field identitas
+        if (!memberId) {
+            clearAllIdentitasFields(item);
+        }
+        
         // Pasang event listener sync ke kendaraan lain
         attachPelangganSyncListeners(item);
     } else {
@@ -1602,6 +1609,44 @@ function syncNamaJenisDariSection1(item) {
         setPelangganItemMode(item, 'readonly');
         // Langsung salin nilai dari kendaraan 1
         copyPelangganValuesFromFirst(item);
+    }
+}
+
+/**
+ * ✅ NEW: Clear semua field identitas di item (tanpa sync ke kendaraan lain)
+ */
+function clearAllIdentitasFields(item) {
+    // Clear semua text input, textarea, select yang syncable
+    item.querySelectorAll('.plg-syncable').forEach(el => {
+        el.value = '';
+    });
+
+    // Clear semua file input dan badge
+    item.querySelectorAll('.plg-file-wrapper').forEach(wrapper => {
+        // Hapus badge "File tersimpan" jika ada
+        wrapper.querySelector('.plg-existing-file-badge')?.remove();
+        
+        // Reset file input
+        const fileInput = wrapper.querySelector('input[type="file"]');
+        if (fileInput) {
+            fileInput.value = '';
+            // Update file name span
+            const fileNameSpan = wrapper.querySelector('.plg-file-name');
+            if (fileNameSpan) {
+                fileNameSpan.textContent = 'Belum dipilih';
+                fileNameSpan.classList.add('text-gray-400');
+                fileNameSpan.classList.remove('text-gray-700');
+            }
+        }
+    });
+
+    // Reset dropdown provinsi & kota
+    const provSelect = item.querySelector('.plg-province');
+    const citySelect = item.querySelector('.plg-city');
+    if (provSelect) provSelect.value = '';
+    if (citySelect) {
+        citySelect.innerHTML = '<option value="">-- Pilih Provinsi dulu --</option>';
+        citySelect.value = '';
     }
 }
 
@@ -1970,8 +2015,10 @@ function toggleKaroseriRental(selectElement) {
     const selectedOption = selectElement.options[selectElement.selectedIndex];
     const namaJenis = selectedOption.getAttribute('data-nama') || '';
     
-    // Cek apakah jenis mengandung kata 'truk' atau 'truck' (case insensitive)
-    if (namaJenis.toLowerCase().includes('truk') || namaJenis.toLowerCase().includes('truck')) {
+    // Cek apakah jenis mengandung kata 'truk', 'truck', atau 'pickup' (case insensitive)
+    if (namaJenis.toLowerCase().includes('truk') || 
+        namaJenis.toLowerCase().includes('truck') || 
+        namaJenis.toLowerCase().includes('pickup')) {
         karoseriWrapper.style.display = '';
         // Hanya enable jika manual mode active
         const checkbox = item.querySelector('.checkbox-manual-kendaraan');

@@ -31,6 +31,14 @@ class DatabaseSeeder extends Seeder
         );
 
         $this->call([
+            // ═══════════════════════════════════════════════════════════
+            // 🎯 DEMO SEEDER - Master Data + Operasi (Uncomment untuk demo)
+            // ═══════════════════════════════════════════════════════════
+            // MasterOperasiDemoSeeder::class,  // ← Aktifkan untuk demo lengkap
+            
+            // ═══════════════════════════════════════════════════════════
+            // 📦 SEEDERS LAMA (untuk development)
+            // ═══════════════════════════════════════════════════════════
              JenisSeeder::class,
              KendaraanSeeder::class,
             // StnkSeeder::class,               // Tambah: butuh Kendaraan

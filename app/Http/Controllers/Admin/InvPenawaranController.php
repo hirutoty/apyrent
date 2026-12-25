@@ -1054,19 +1054,31 @@ class InvPenawaranController
                     
                     // ✅ Jika nopol NULL dan merk ada, cari kendaraan serupa di group yang sama
                     if (is_null($nopol) && !empty($merk)) {
+                        $tahun = $kendaraan->tahun_pembuatan ?? '';
+                        $karoseri = $kendaraan->karoseri ?? '';
+                        
                         \Log::info('DEBUG GROUPING', [
                             'current_rental_id' => $rental->id,
                             'merk' => $merk,
+                            'tahun' => $tahun,
+                            'karoseri' => $karoseri,
                             'nopol' => $nopol,
                             'processed_ids' => $processed,
                             'total_in_group' => $group->count()
                         ]);
                         
-                        // Cari semua rental dengan merk sama + nopol NULL di group ini
-                        $similarRentals = $group->filter(function($r) use ($merk) {
-                            return $r->kendaraan 
-                                && $r->kendaraan->merk === $merk 
-                                && is_null($r->kendaraan->nopol);
+                        // ✅ UPDATED: Cari semua rental dengan merk, tahun, dan karoseri sama + nopol NULL di group ini
+                        $similarRentals = $group->filter(function($r) use ($merk, $tahun, $karoseri) {
+                            if (!$r->kendaraan || !is_null($r->kendaraan->nopol)) {
+                                return false;
+                            }
+                            
+                            $rTahun = $r->kendaraan->tahun_pembuatan ?? '';
+                            $rKaroseri = $r->kendaraan->karoseri ?? '';
+                            
+                            return $r->kendaraan->merk === $merk 
+                                && $rTahun === $tahun
+                                && $rKaroseri === $karoseri;
                         });
                         
                         \Log::info('AFTER FIRST FILTER', [
@@ -1096,6 +1108,12 @@ class InvPenawaranController
                         // Ambil data dari rental pertama sebagai representative
                         $firstRental = $similarRentals->first();
                         
+                        // ✅ Build display name dengan info merk, tahun, dan karoseri
+                        $displayParts = [$merk];
+                        if (!empty($tahun)) $displayParts[] = $tahun;
+                        if (!empty($karoseri)) $displayParts[] = $karoseri;
+                        $displayName = implode(' - ', $displayParts) . ' (' . $qty . ' unit)';
+                        
                         $grouped[] = [
                             'id' => $firstRental->id,
                             'rental_ids' => $rentalIds, // ✅ Array of rental IDs yang di-group
@@ -1111,9 +1129,9 @@ class InvPenawaranController
                             'biaya_dasar' => $firstRental->biaya_dasar,
                             'biaya_perkendaraan' => $firstRental->biaya_perkendaraan ?? 0,
                             'total_biaya' => $firstRental->total_biaya,
-                            'qty' => $qty, // ✅ Jumlah unit dengan merk sama
+                            'qty' => $qty, // ✅ Jumlah unit dengan merk, tahun, dan karoseri sama
                             'is_grouped' => true, // ✅ Flag untuk frontend
-                            'display_name' => $merk . ' (' . $qty . ' unit)', // ✅ Display name
+                            'display_name' => $displayName, // ✅ Display name dengan merk, tahun, karoseri
                         ];
                         
                         \Log::info('GROUPED ITEM CREATED', [

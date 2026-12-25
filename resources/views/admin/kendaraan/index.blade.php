@@ -1367,15 +1367,17 @@
             return n.toLocaleString('id-ID') + ' km';
         }
 
-        // -- TOGGLE KAROSERI (hanya untuk Truck) --------------------------------------
+        // -- TOGGLE KAROSERI (hanya untuk Truck & Pickup) --------------------------------------
         function toggleKaroseriTambah() {
             const select = document.getElementById('jenis_id_tambah');
             const wrapper = document.getElementById('karoseri_wrapper_tambah');
             const selectedOption = select.options[select.selectedIndex];
             const namaJenis = selectedOption.getAttribute('data-nama') || '';
             
-            // Cek apakah nama jenis mengandung kata 'truk' atau 'truck' (case insensitive)
-            if (namaJenis.toLowerCase().includes('truk') || namaJenis.toLowerCase().includes('truck')) {
+            // Cek apakah nama jenis mengandung kata 'truk', 'truck', atau 'pickup' (case insensitive)
+            if (namaJenis.toLowerCase().includes('truk') || 
+                namaJenis.toLowerCase().includes('truck') || 
+                namaJenis.toLowerCase().includes('pickup')) {
                 wrapper.style.display = '';
             } else {
                 wrapper.style.display = 'none';
@@ -1389,8 +1391,10 @@
             const selectedOption = select.options[select.selectedIndex];
             const namaJenis = selectedOption.getAttribute('data-nama') || '';
             
-            // Cek apakah nama jenis mengandung kata 'truk' atau 'truck' (case insensitive)
-            if (namaJenis.toLowerCase().includes('truk') || namaJenis.toLowerCase().includes('truck')) {
+            // Cek apakah nama jenis mengandung kata 'truk', 'truck', atau 'pickup' (case insensitive)
+            if (namaJenis.toLowerCase().includes('truk') || 
+                namaJenis.toLowerCase().includes('truck') || 
+                namaJenis.toLowerCase().includes('pickup')) {
                 wrapper.style.display = '';
             } else {
                 wrapper.style.display = 'none';
