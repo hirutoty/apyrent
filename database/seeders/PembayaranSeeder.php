@@ -106,18 +106,40 @@ class PembayaranSeeder extends Seeder
                         'no_pr'              => $noPr,
                         'tanggal'            => $tgl->toDateString(),
                         'departemen'         => $dept,
+                        'tipe_pembayaran'    => 'belanja', // ✅ Added: tipe pembayaran
                         'pemohon'            => $pemohonList[array_rand($pemohonList)],
+                        'supplier_id'        => null, // ✅ Added: supplier (null for now)
                         'barang_jasa'        => $items[0]['nama_barang'] . ($jumlahItem > 1 ? ' +' . ($jumlahItem - 1) . ' lainnya' : ''),
                         'kode_barang'        => 'KB-' . strtoupper(substr($dept, 0, 3)) . '-' . str_pad($prCounter, 3, '0', STR_PAD_LEFT),
                         'qty'                => array_sum(array_column($items, 'qty')),
                         'satuan'             => $items[0]['satuan'],
                         'alasan_permintaan'  => $alasanList[array_rand($alasanList)],
+                        'keterangan'         => null,
                         'nominal'            => $totalNominal,
+                        'nominal_original'   => $totalNominal, // ✅ Added: nominal original (before changes)
                         'status'             => $status,
-                        'disetujui_oleh'     => in_array($status, ['Disetujui', 'Ditolak']) ? 'Admin' : null,
-                        'tanggal_persetujuan'=> in_array($status, ['Disetujui', 'Ditolak']) ? $tgl->copy()->addDays(rand(1, 3))->toDateString() : null,
+                        'disetujui_oleh'     => in_array($status, ['Disetujui', 'Ditolak']) ? 1 : null, // ✅ Changed: use user_id
+                        'tanggal_persetujuan'=> in_array($status, ['Disetujui', 'Ditolak']) ? $tgl->copy()->addDays(rand(1, 3)) : null,
                         'catatan'            => $status === 'Ditolak' ? 'Tidak sesuai kebutuhan saat ini' : null,
                         'terakhir_diajukan'  => in_array($status, ['Diajukan', 'Disetujui', 'Ditolak']) ? $tgl->copy()->addDay() : null,
+                        // ✅ New approval system fields (null for belanja type)
+                        'kendaraan_id'       => null,
+                        'tanggal_service'    => null,
+                        'kilometer'          => null,
+                        'keluhan'            => null,
+                        'bukti_pembayaran'   => null,
+                        'lampiran_tambahan'  => null,
+                        'nama_penerima'      => null,
+                        'nama_bank'          => null,
+                        'no_rekening'        => null,
+                        'source_type'        => null, // null = belanja biasa (not pengeluaran)
+                        'source_data'        => null,
+                        'target_id'          => null,
+                        'linked_record_id'   => null,
+                        'linked_record_type' => null,
+                        'can_edit'           => false, // ✅ Added: can_edit flag
+                        'nama_rekening'      => null,
+                        'informasi'          => null,
                     ]);
 
                     foreach ($items as $item) {

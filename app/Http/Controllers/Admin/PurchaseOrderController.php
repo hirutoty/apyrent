@@ -53,8 +53,9 @@ class PurchaseOrderController extends Controller
                   });
             });
         } elseif ($statusFilter === 'Pending') {
-            // Tab Pending: exclude PO yang total_barang = 0 (semua item sudah locked/approved)
-            $query->where('status', 'Pending')->where('total_barang', '>', 0);
+            // Tab Pending: hanya tampilkan PO dengan status Pending
+            // (dalam sistem 1 PO = 1 item, tidak perlu cek total_barang lagi)
+            $query->where('status', 'Pending');
         } elseif ($statusFilter !== 'semua') {
             $query->where('status', $statusFilter);
         }
@@ -200,7 +201,7 @@ class PurchaseOrderController extends Controller
 
         // ── Count per PO untuk badge di tab nav (terpisah dari per-item stats) ──────
         $totalPoForTab      = (clone $statsQuery)->count();
-        $totalPendingPoTab  = (clone $statsQuery)->where('status', 'Pending')->where('total_barang', '>', 0)->count();
+        $totalPendingPoTab  = (clone $statsQuery)->where('status', 'Pending')->count();
         $totalApprovedPoTab = (clone $statsQuery)->where(function ($q) {
             $q->where('status', 'Disetujui')
               ->orWhere(function ($q2) {
@@ -299,7 +300,7 @@ class PurchaseOrderController extends Controller
                     'vendor'             => $po->vendor,
                     'pemohon'            => $po->pemohon,
                     'departemen'         => $po->departemen,
-                    'total_barang'       => $po->total_barang,
+                    'total_barang'       => 1, // 1 PO = 1 item in new system
                     'total_harga'        => $po->total_harga,
                     'tanggal_po'         => $po->tanggal_po ? $po->tanggal_po->format('d M Y') : '-',
                     'status'             => $po->status,
@@ -1394,7 +1395,7 @@ class PurchaseOrderController extends Controller
             'tanggal_persetujuan' => now(),
             'catatan_approval'    => $catatan,
             'total_harga'         => $totalNominalApproved, // total approved (locked + baru)
-            'total_barang'        => $totalApprovedItems,   // total approved items
+            // Note: total_barang column removed in migration (1 PO = 1 item system)
             'can_edit'            => $hasRejected, // dapat diajukan ulang jika ada yang ditolak
             'source_data'         => array_merge($sourceData, [
                 'gps_items'               => $gpsItems, // keep ALL items untuk history

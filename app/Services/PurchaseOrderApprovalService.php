@@ -1290,7 +1290,6 @@ class PurchaseOrderApprovalService
 
         // Tipe lain (stnk, dll) tidak punya linked record eksternal — tidak ada aksi
     }
-}
 
     /**
      * Reject PO (NEW SIMPLIFIED VERSION for split-item system)
@@ -1398,3 +1397,4 @@ class PurchaseOrderApprovalService
             throw $e;
         }
     }
+}

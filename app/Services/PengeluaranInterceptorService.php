@@ -806,7 +806,7 @@ class PengeluaranInterceptorService
                 $po->update([
                     'source_data'         => $oldPoSourceData,
                     'total_harga'         => $nominalApprovedLocked,
-                    'total_barang'        => count($approvedParts),
+                    // Note: total_barang column removed (1 PO = 1 item system)
                     'can_edit'            => false,
                 ]);
 
@@ -828,7 +828,7 @@ class PengeluaranInterceptorService
                     'vendor'            => $vendor,
                     'pemohon'           => $newSourceData['pemohon'] ?? $po->pemohon ?? null,
                     'departemen'        => $newSourceData['departemen'] ?? $po->departemen ?? null,
-                    'total_barang'      => count($newPartsForNewPO),
+                    // Note: total_barang column removed (1 PO = 1 item system)
                     'total_harga'       => collect($newPartsForNewPO)->sum(fn($p) => (int)($p['biaya'] ?? 0)),
                     'status_po'         => 'Pending',
                     'catatan'           => $interceptedData['informasi'] ?? $newSourceData['keterangan'] ?? null,
@@ -888,7 +888,7 @@ class PengeluaranInterceptorService
             $po->update([
                 'source_data'         => array_merge($newSourceData, ['temp_files' => $mergedTempFiles]),
                 'vendor'              => $vendor,
-                'total_barang'        => $totalItemsResubmit,
+                // Note: total_barang column removed (1 PO = 1 item system)
                 'total_harga'         => $nominalResubmit, // hanya rejected parts; chart summary card tambahkan nominal_approved_locked terpisah
                 'catatan'             => $interceptedData['informasi'] ?? $interceptedData['source_data']['keterangan'] ?? null,
                 'keterangan'          => $interceptedData['source_data']['keterangan'] ?? null,
@@ -935,7 +935,7 @@ class PengeluaranInterceptorService
                 'pemohon'           => $data['source_data']['pemohon'] ?? $data['pemohon'] ?? null,
                 'departemen'        => $data['source_data']['departemen'] ?? $data['departemen'] ?? null,
                 'terkait_rfq'       => $data['source_data']['terkait_rfq'] ?? null,
-                'total_barang'      => $totalItems,
+                // Note: total_barang column removed (1 PO = 1 item system)
                 'total_harga'       => (int) $data['nominal'],
                 'status_po'         => 'Pending',
                 'catatan'           => $data['informasi'] ?? $data['source_data']['keterangan'] ?? null,

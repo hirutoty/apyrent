@@ -27,7 +27,7 @@ class PurchaseOrderSeeder extends Seeder
                     'tanggal_po'     => $tglPo,
                     'vendor'         => $vendors[($i - 1) % count($vendors)],
                     'terkait_rfq'    => 'RFQ-' . str_pad($i, 3, '0', STR_PAD_LEFT),
-                    'total_barang'   => rand(1, 50),
+                    // 'total_barang' column removed in migration 2026_12_17_234158 (1 PO = 1 item)
                     'total_harga'    => rand(500000, 50000000),
                     'status_po'      => $statusList[($i - 1) % count($statusList)],
                     'tanggal_kirim'  => $tglKirim,

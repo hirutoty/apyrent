@@ -57,9 +57,12 @@ class ServiceHistorySeeder extends Seeder
             ['keluhan' => 'Service tune up lengkap',                         'biaya' => 3000000],
         ];
 
-        $statusOptions       = ['selesai', 'selesai', 'selesai', 'proses', 'limit'];
+        // Status ENUM updated: 'aktif','terpasang','selesai','limit','tidak_aktif'
+        // Migration 2026_09_16_185357 removed 'proses', added 'aktif','terpasang','tidak_aktif'
+        $statusOptions       = ['selesai', 'selesai', 'selesai', 'aktif', 'terpasang', 'limit'];
         $statusPengeluaran   = ['stabil', 'stabil', 'stabil', 'overservice'];
         $statusApproval      = ['approved', 'approved', 'approved', 'pending', 'rejected', null, null];
+        $persetujuanStatus   = ['Disetujui', 'Pending', 'Ditolak', null];
 
         $year = 2026;
         $data = [];
@@ -81,6 +84,16 @@ class ServiceHistorySeeder extends Seeder
                 $isRequest   = (bool) rand(0, 1);
                 $approval    = $statusApproval[array_rand($statusApproval)];
                 $biayaVariasi = $keluhan['biaya'] + rand(-50000, 300000);
+                
+                // Persetujuan: jika approved maka Disetujui, jika pending maka Pending, sisanya null
+                $persetujuan = null;
+                if ($approval === 'approved') {
+                    $persetujuan = 'Disetujui';
+                } elseif ($approval === 'pending') {
+                    $persetujuan = 'Pending';
+                } elseif ($approval === 'rejected') {
+                    $persetujuan = 'Ditolak';
+                }
 
                 $data[] = [
                     'kendaraan_id'      => $kendaraanId,
@@ -98,6 +111,8 @@ class ServiceHistorySeeder extends Seeder
                         ? Carbon::parse($tanggal)->addDays(rand(1, 3))
                         : null,
                     'is_request'        => $isRequest,
+                    'persetujuan'       => $persetujuan,
+                    'pembayaran_id'     => null, // Will be linked after Pembayaran seeder runs
                     'tanggal_service'   => $tanggal,
                 ];
             }
